@@ -67,6 +67,12 @@ env:
   VCPKG_CMAKE_VERSION: "4.3.0"
   ARMV7_VCPKG_COMMIT_ID: "6f29f12e82a8293156836ad81cc9bf5af41fe836" # 2025.01.13, got "/opt/artifacts/vcpkg/vcpkg: No such file or directory" with latest version
   VERSION: "1.5.5"
+  # Virtux Desk: embedded self-hosted server. hbb_common's config.rs has no
+  # option_env support (RENDEZVOUS_SERVERS / RS_PUB_KEY are consts), so the
+  # Windows flutter job patches the checked-out submodule with these values
+  # before building. The key is the server's PUBLIC key, public by design.
+  RENDEZVOUS_SERVER: "172.16.40.55"
+  RS_PUB_KEY: "YmaYwDtCyRKgWzxjztV2UdRvGMuC7AkygvdLgrY46UY="
   NDK_VERSION: "r28c"
   #signing keys env variable checks
   ANDROID_SIGNING_KEY: "${{ secrets.ANDROID_SIGNING_KEY }}"
@@ -226,6 +232,21 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+
+      - name: Apply Virtux Desk embedded server
+        shell: pwsh
+        run: |
+          $cfg = "libs/hbb_common/src/config.rs"
+          $content = Get-Content $cfg -Raw
+          $oldServer = 'pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];'
+          $newServer = 'pub const RENDEZVOUS_SERVERS: &[&str] = &["' + $env:RENDEZVOUS_SERVER + '"];'
+          $oldKey = 'pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";'
+          $newKey = 'pub const RS_PUB_KEY: &str = "' + $env:RS_PUB_KEY + '";'
+          if (-not $content.Contains($oldServer)) { throw "RENDEZVOUS_SERVERS constant not found in $cfg" }
+          if (-not $content.Contains($oldKey)) { throw "RS_PUB_KEY constant not found in $cfg" }
+          $content = $content.Replace($oldServer, $newServer).Replace($oldKey, $newKey)
+          Set-Content $cfg $content -NoNewline
+          Write-Host "Virtux Desk embedded rendezvous server: $env:RENDEZVOUS_SERVER"
 
       - name: Restore bridge files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
