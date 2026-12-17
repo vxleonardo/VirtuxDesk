@@ -11,6 +11,11 @@ on:
 
 jobs:
   run-flutter-tag-build:
+    # Virtux Desk: o fork roda com o token padrao so de leitura; os jobs de
+    # release do flutter-build.yml pedem contents: write, entao o chamador
+    # precisa conceder explicitamente senao o run morre com startup_failure.
+    permissions:
+      contents: write
     uses: ./.github/workflows/flutter-build.yml
     secrets: inherit
     with:
