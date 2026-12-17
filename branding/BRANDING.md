@@ -38,9 +38,12 @@ Nesta versão, o `libs/hbb_common` é um submódulo e o `src/config.rs` dele **n
 1. As variáveis `RENDEZVOUS_SERVER` e `RS_PUB_KEY` declaradas no `env` global do workflow;
 2. Um passo **"Apply Virtux Desk embedded server"** no job `build-for-windows-flutter`, logo após o checkout, que substitui as duas constantes no `libs/hbb_common/src/config.rs` **da cópia de trabalho do CI** (o submódulo não é alterado no Git) e falha o build se a substituição não acontecer.
 
+**BLOQUEIO (17/12/2026):** o workflow já editado está pronto nesta pasta como `flutter-build.yml.virtuxdesk`, mas o push direto pra `.github/workflows/flutter-build.yml` foi negado pelo GitHub (403 "Resource not accessible by integration": o app do conector não tem a permissão *workflows*). Pra concluir: substituir o conteúdo de `.github/workflows/flutter-build.yml` pelo desse arquivo, via upload na web do GitHub ou por clone local com git. Enquanto isso não for feito, o build sai com o servidor público padrão do RustDesk.
+
 ## O que falta
 
 - [ ] Subir os binários desta pasta (`*.png`, `virtux-desk.ico`) e trocar `flutter/windows/runner/resources/app_icon.ico` — bloqueado no conector atual (só texto), fazer pela web do GitHub ou clone local.
+- [ ] Mover `branding/flutter-build.yml.virtuxdesk` pra `.github/workflows/flutter-build.yml` (bloqueio de permissão do conector, ver acima).
 - [ ] Disparar o build: GitHub → Actions → **Flutter Tag Build** → *Run workflow* (ou publicar uma tag de versão `vX.Y.Z`). Não há disparo automático configurado neste passo.
 - [ ] Testar o `.exe` gerado contra o servidor `172.16.40.55` na rede local.
 - [ ] Fora da rede local, o cliente só alcança o servidor se houver IP público/DDNS ou VPN; hoje o endereço embutido é o IP interno.
