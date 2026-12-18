@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -856,6 +857,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
     }
     if (!isWeb) toolbarItems.add(_RecordMenu());
+    if (!isWeb) toolbarItems.add(_AssistantMenu(ffi: widget.ffi));
     toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
     final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
     // innerAxis: how the toolbar icons themselves flow.
@@ -3001,6 +3003,391 @@ class _RecordMenu extends StatelessWidget {
       hoverColor: recordingModel.start
           ? _ToolbarTheme.hoverRedColor
           : _ToolbarTheme.hoverBlueColor,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Virtux Desk AI Assistant. Provider side only: this button and panel live in
+// the session window of the one who controls, never on the controlled side.
+//
+// The assistant itself is a companion process (Freefall, a separate MIT
+// project) that the panel locates, configures and launches through plain
+// files in the assistant folder: freefall-virtux.json (config), request.txt
+// (the provider's request), stop.flag (stop request) and the session log
+// named by the config. There is no extra protocol and no real-time feed:
+// the panel shows the real process state and the tail of the log file.
+// See assistant/README.md in the repository root.
+// ---------------------------------------------------------------------------
+
+class _AssistantRuntime {
+  _AssistantRuntime._();
+
+  static final _AssistantRuntime instance = _AssistantRuntime._();
+
+  /// Bumped whenever the visible state changes (start, stop, exit).
+  final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  Process? _process;
+  bool running = false;
+
+  /// Last configuration problem found, as a translate key.
+  String? problem;
+
+  String? _dir;
+  Map<String, dynamic>? _config;
+
+  void _notify() => revision.value++;
+
+  bool get enabled => _config?['enabled'] == true;
+
+  String get model {
+    final m = (_config?['model'] as String?)?.trim() ?? '';
+    return m;
+  }
+
+  String get mode {
+    final m = (_config?['mode'] as String?)?.trim() ?? '';
+    return m.isEmpty ? 'dry-run' : m;
+  }
+
+  String get _logName {
+    final name = (_config?['log_file'] as String?)?.trim() ?? '';
+    return name.isEmpty ? 'assistant.log' : name;
+  }
+
+  File _file(String name) => File('$_dir${Platform.pathSeparator}$name');
+
+  /// Finds the assistant folder: the VIRTUX_ASSISTANT_DIR environment
+  /// variable, then an `assistant` folder next to the executable, then one
+  /// in the current working directory.
+  Future<String?> resolveDir() async {
+    if (_dir != null) return _dir;
+    final sep = Platform.pathSeparator;
+    final candidates = <String>[];
+    final env = Platform.environment['VIRTUX_ASSISTANT_DIR'];
+    if (env != null && env.trim().isNotEmpty) candidates.add(env.trim());
+    candidates
+        .add('${File(Platform.resolvedExecutable).parent.path}${sep}assistant');
+    candidates.add('${Directory.current.path}${sep}assistant');
+    for (final dir in candidates) {
+      if (await File('$dir${sep}launch_assistant.py').exists()) {
+        _dir = dir;
+        return _dir;
+      }
+    }
+    return null;
+  }
+
+  /// (Re)loads freefall-virtux.json and updates [problem]. Returns the
+  /// problem translate key, or null when the assistant is ready to start.
+  Future<String?> loadConfig() async {
+    problem = null;
+    _config = null;
+    final dir = await resolveDir();
+    if (dir == null) {
+      problem = 'Assistant not configured';
+      return problem;
+    }
+    try {
+      final raw = await _file('freefall-virtux.json').readAsString();
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        _config = decoded;
+      }
+    } catch (e) {
+      debugPrint('Failed to read assistant config: $e');
+    }
+    if (_config == null || !enabled || model.isEmpty) {
+      problem = 'Assistant not configured';
+    }
+    return problem;
+  }
+
+  /// Writes the request file and launches launch_assistant.py. Returns a
+  /// translate key describing the problem, or null when it started.
+  Future<String?> start(String request) async {
+    if (running) return null;
+    final cfgProblem = await loadConfig();
+    if (cfgProblem != null) {
+      _notify();
+      return cfgProblem;
+    }
+    if (request.trim().isEmpty) return 'Type a request first';
+    try {
+      await _file('request.txt').writeAsString(request.trim());
+      final flag = _file('stop.flag');
+      if (await flag.exists()) await flag.delete();
+    } catch (e) {
+      debugPrint('Failed to write assistant request: $e');
+      return 'Assistant not configured';
+    }
+    Process? proc;
+    for (final python in ['python', 'python3', 'py']) {
+      try {
+        proc = await Process.start(
+          python,
+          ['launch_assistant.py'],
+          workingDirectory: _dir,
+          environment: {'VIRTUX_PARENT_PID': '$pid'},
+        );
+        break;
+      } catch (_) {
+        proc = null;
+      }
+    }
+    if (proc == null) {
+      problem = 'Assistant not configured';
+      _notify();
+      return problem;
+    }
+    _process = proc;
+    running = true;
+    problem = null;
+    // Drain the launcher output; the session log file is the real record.
+    proc.stdout.listen((_) {});
+    proc.stderr.listen((_) {});
+    proc.exitCode.then((_) {
+      if (identical(_process, proc)) {
+        _process = null;
+        running = false;
+        _notify();
+      }
+    });
+    _notify();
+    return null;
+  }
+
+  /// Asks the launcher to stop (stop.flag) and kills it if it does not
+  /// leave on its own.
+  Future<void> stop() async {
+    if (_dir == null) return;
+    try {
+      await _file('stop.flag').writeAsString('stop');
+    } catch (e) {
+      debugPrint('Failed to write assistant stop flag: $e');
+    }
+    final proc = _process;
+    if (proc != null) {
+      Future.delayed(const Duration(seconds: 3), () {
+        if (identical(_process, proc)) {
+          proc.kill();
+        }
+      });
+    }
+  }
+
+  /// Last [count] lines of the session log, oldest first.
+  Future<List<String>> logTail([int count = 9]) async {
+    if (_dir == null) return const [];
+    try {
+      final f = _file(_logName);
+      if (!await f.exists()) return const [];
+      final lines = await f.readAsLines();
+      final start = lines.length > count ? lines.length - count : 0;
+      return lines.sublist(start);
+    } catch (_) {
+      return const [];
+    }
+  }
+}
+
+void _showAssistantPanel(FFI ffi) {
+  ffi.dialogManager.show((setState, close, context) {
+    return CustomAlertDialog(
+      title: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.auto_awesome, size: 20, color: MyTheme.vdLime),
+          const SizedBox(width: 8),
+          Text(translate('AI Assistant')),
+        ],
+      ),
+      content: const _AssistantPanel(),
+      actions: [
+        dialogButton('Close', onPressed: close, isOutline: true),
+      ],
+      onCancel: () => close(),
+    );
+  }, clickMaskDismiss: true, backDismiss: true, tag: 'vd-assistant-panel');
+}
+
+class _AssistantMenu extends StatelessWidget {
+  final FFI ffi;
+  const _AssistantMenu({Key? key, required this.ffi}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: _AssistantRuntime.instance.revision,
+      builder: (context, _, __) {
+        final running = _AssistantRuntime.instance.running;
+        return _IconMenuButton(
+          icon: const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
+          tooltip: 'AI Assistant',
+          onPressed: () => _showAssistantPanel(ffi),
+          color: running ? MyTheme.vdLime : _ToolbarTheme.blueColor,
+          hoverColor: running ? MyTheme.vdLime : _ToolbarTheme.hoverBlueColor,
+        );
+      },
+    );
+  }
+}
+
+class _AssistantPanel extends StatefulWidget {
+  const _AssistantPanel({Key? key}) : super(key: key);
+
+  @override
+  State<_AssistantPanel> createState() => _AssistantPanelState();
+}
+
+class _AssistantPanelState extends State<_AssistantPanel> {
+  final _requestController = TextEditingController();
+  final _logScrollController = ScrollController();
+  Timer? _timer;
+  List<String> _logLines = const [];
+  String? _messageKey;
+
+  _AssistantRuntime get _rt => _AssistantRuntime.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+    _timer = Timer.periodic(const Duration(seconds: 2), (_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _requestController.dispose();
+    _logScrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    await _rt.loadConfig();
+    final lines = await _rt.logTail();
+    if (!mounted) return;
+    setState(() => _logLines = lines);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_logScrollController.hasClients) {
+        _logScrollController
+            .jumpTo(_logScrollController.position.maxScrollExtent);
+      }
+    });
+  }
+
+  Future<void> _onStart() async {
+    final problem = await _rt.start(_requestController.text);
+    if (!mounted) return;
+    setState(() => _messageKey = problem);
+    await _refresh();
+  }
+
+  Future<void> _onStop() async {
+    await _rt.stop();
+    if (!mounted) return;
+    setState(() => _messageKey = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final running = _rt.running;
+    final problemKey = _messageKey ?? _rt.problem;
+    final statusColor = running
+        ? MyTheme.vdLime
+        : (problemKey != null ? MyTheme.vdError : Colors.grey);
+    final statusText = running
+        ? translate('Assistant is running')
+        : (problemKey != null
+            ? translate(problemKey)
+            : translate('Assistant is off'));
+    return SizedBox(
+      width: 460,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 9,
+                height: 9,
+                decoration:
+                    BoxDecoration(color: statusColor, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                  child:
+                      Text(statusText, style: const TextStyle(fontSize: 13))),
+              if (_rt.enabled)
+                Text('${translate('Assistant mode')}: ${_rt.mode}',
+                    style: TextStyle(
+                        fontSize: 12, color: MyTheme.vdTextSecondary)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _requestController,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(
+              hintText: translate('What should the assistant do?'),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              ElevatedButton(
+                onPressed: running ? null : _onStart,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: MyTheme.vdLime,
+                  foregroundColor: MyTheme.vdTextDark,
+                ),
+                child: Text(translate('Start assistant')),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: running ? _onStop : null,
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: MyTheme.vdError),
+                child: Text(translate('Stop assistant')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(translate('Recent assistant actions'),
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Container(
+            height: 132,
+            width: double.infinity,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: MyTheme.vdDarkSurface,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: _logLines.isEmpty
+                ? Text(translate('No assistant actions yet'),
+                    style: const TextStyle(
+                        fontSize: 12, color: MyTheme.vdTextOnDark))
+                : SingleChildScrollView(
+                    controller: _logScrollController,
+                    child: Text(
+                      _logLines.join('\n'),
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          color: MyTheme.vdTextOnDark,
+                          height: 1.35),
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
