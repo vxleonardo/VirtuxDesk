@@ -81,7 +81,7 @@ Nesta versão, o `libs/hbb_common` é um submódulo e o `src/config.rs` dele **n
   - `res/tray-icon.ico` — ícone da bandeja do Windows, embutido por `src/tray.rs`. Substituir por versão do `virtux-desk.ico` com tamanhos pequenos (16/20/24 px). Observação: em execução, a bandeja tenta primeiro `data/flutter_assets/assets/icon.png`, então o `icon.png` acima também cobre a bandeja.
   - `res/icon.ico` e `res/icon.png` — ícones usados por instalador/serviço; avaliar a troca pelo `virtux-desk.ico` e pelo `01-icone-app.png`.
 - [ ] **Nome do app na janela e na tela Sobre**: vem de `hbb_common::config::APP_NAME` (`libs/hbb_common/src/config.rs`, linha 71, padrão `"RustDesk"`), exposto por `src/common.rs::get_app_name` e, no Windows, por `get_rustdesk_app_name` (`src/flutter.rs`, linha 228). Pra virar "Virtux Desk", acrescentar no passo de CI "Apply Virtux Desk embedded server" a substituição do valor inicial de `APP_NAME` no `config.rs` do submódulo, com a mesma técnica das constantes do servidor. Não editar o submódulo no Git.
-- [ ] **Links da tela Sobre**: a tela Sobre (desktop) ainda aponta pra `https://rustdesk.com` e `https://rustdesk.com/privacy.html` (`flutter/lib/desktop/pages/desktop_setting_page.dart`) e mostra "Copyright © Purslane Tech Pte. Ltd." (licença AGPL — manter o copyright). Trocar os links por páginas da Virtux é uma decisão separada.
+- [x] **Links da tela Sobre**: ~~a tela Sobre (desktop) ainda aponta pra `https://rustdesk.com` e `https://rustdesk.com/privacy.html`~~ — **resolvido na Etapa 10 (18/12/2026)**: os dois links passaram pras constantes únicas `kVirtuxWebsiteUrl`/`kVirtuxPrivacyUrl` (`flutter/lib/common.dart`, hoje ambas `https://virtux.com.br`) e a aba foi refeita no formato da referência, mantido o "Copyright © Purslane Tech Pte. Ltd." (licença AGPL). Ver o registro da Etapa 10 no fim deste arquivo.
 
 ## Etapa 01 — Design tokens, fonte e componentes compartilhados (18/12/2026)
 
@@ -430,4 +430,37 @@ Registro da Etapa 09 do PROMPT MASTER (TELA 07). A aba Impressora (`_Printer`/`_
 
 - Sem toolchain local: conferência sintática (delimitadores balanceados no arquivo inteiro pós-edição: `{}` 465/465, `()` 2149/2149, `[]` 207/207) e relida do remoto pós-push, byte a byte idêntica à edição local.
 - A aba só existe no Windows e os estados do card Enviados dependem da máquina (instalado × driver instalado): o estado da referência (cliente não instalado) é um dos quatro reais e foi o que ganhou o ícone; os outros três estados só aparecem nas condições correspondentes.
+- A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
+
+## Etapa 10 — Sobre: card da referência, links da Virtux e atribuição preservada (18/12/2026)
+
+Registro da Etapa 10 do PROMPT MASTER (TELA 08). A aba Sobre (`_About`/`_AboutState` em `desktop_setting_page.dart`) saiu do `_Card` com linhas de texto soltas e da faixa petróleo antiga pro formato da referência: painel `_VdPanel` (o componente criado pras páginas sem a linha de título do `_Card` — o comentário dele já citava o About) com logo oficial no topo, título de seção, linhas rotuladas com divisores, links com ícone de abrir e rodapé de atribuição em texto simples.
+
+**Auditoria contra o código real (conferido nesta etapa, sem confiar em memória):**
+
+- Os dados são os mesmos de antes, das mesmas chamadas: `bind.mainGetVersion()`, `bind.mainGetBuildDate()`, `bind.mainGetFingerprint()`, `bind.mainGetMyId()` e `bind.mainGetLicense()` — o `futureBuilder` não mudou.
+- **Links antes:** `Privacy Statement` → `https://rustdesk.com/privacy.html` e `Website` → `https://rustdesk.com`, fixos no código da aba. **Links depois:** `launchUrlString(kVirtuxPrivacyUrl)` e `launchUrlString(kVirtuxWebsiteUrl)` — as constantes únicas da rodada 3 em `flutter/lib/common.dart` (linhas 249–250), hoje **ambas** valendo `https://virtux.com.br` (a constante de privacidade não tem caminho próprio; se a Virtux publicar uma página de privacidade, é uma linha em `common.dart`). O comportamento de abrir o link não mudou (nesta página sempre foi `launchUrlString`, da `url_launcher`). A pendência antiga "Links da tela Sobre" deste arquivo foi marcada como resolvida.
+- O nome exibido vem da própria arte oficial: `loadLogo()` resolve `assets/logo_light.png` → `assets/logo.png` no claro e `assets/logo_dark.png` → `assets/logo.png` no escuro; só o `logo.png` existe no repo (a logo horizontal oficial, símbolo V + "Virtux Desk"). O nome que o app reporta (`bind.mainGetAppNameSync()`, exposto pelo getter `appName` de `common.dart`) é "Virtux Desk" pelo passo de marca do build — bate com a wordmark da arte.
+- Chaves de idioma conferidas e reutilizadas, nenhuma criada: `About RustDesk` → "About Virtux Desk"/"Sobre o Virtux Desk" (título da seção, como na referência), `Version`, `Build Date`, `Fingerprint`, `ID`, `Privacy Statement`, `Website`, `Based on RustDesk` → "Baseado no RustDesk", `Copy Fingerprint` (tooltip do botão de copiar, já existia) e `Copied` (toast).
+
+### Auditoria item a item
+
+| Item | Resultado | Evidência / correção |
+|---|---|---|
+| 1. Card no formato da referência com logo, nome, versão e data reais | Corrigido | `_VdPanel` com `loadLogo()` no topo (máx. 300×60, asset oficial), título `translate('About RustDesk')` em 17 px negrito e linhas `Version`/`Build Date` com os valores reais das mesmas chamadas `bind.*`, ainda selecionáveis (`SelectionArea`, como antes). |
+| 2. Impressão digital e ID do dispositivo | Corrigido (novo, da referência e do mapa) | Os dois valores, que antes ficavam em texto aberto, agora são exibidos **mascarados** no ritmo da referência: fingerprint agrupado de 4 em 4 (`•••• •••• …`) e ID de 3 em 3, gerados do comprimento real de cada valor (função `_masked`), sem expor o conteúdo. O fingerprint ganhou o botão de copiar da referência: copia o valor **real** pra área de transferência (`Clipboard.setData`) com toast `Copied`. A linha do fingerprint segue condicionada a `!isWeb`, como antes. |
+| 3. Linhas de atribuição preservadas e legíveis (AGPL) | Conforme | A faixa petróleo (`Color(0xFF016A7E)`) saiu e o conteúdo dela virou linhas simples no rodapé do card, como a referência mostra: `Based on RustDesk` ("Baseado no RustDesk"), `Copyright © {ano} Purslane Tech Pte. Ltd.` + o texto da licença (`mainGetLicense()`), e o `Slogan_tip` que também morava na faixa. Nada foi apagado nem escondido. |
+| 4. Botões Website e Privacidade pras constantes da Virtux | Corrigido | Ver auditoria acima: antes `rustdesk.com`/`rustdesk.com/privacy.html` fixos; depois `kVirtuxWebsiteUrl`/`kVirtuxPrivacyUrl` (= `https://virtux.com.br`). As linhas viraram linhas de navegação com `Icons.open_in_new` à direita, sem o sublinhado antigo — comportamento de abertura idêntico. Não restou nenhuma ocorrência de `rustdesk.com` em `desktop_setting_page.dart`. |
+| 5. Nada some | Conforme | Os cinco dados buscados continuam buscados e exibidos (versão, data, fingerprint, ID, licença); os dois links continuam abrindo os mesmos tipos de página (privacidade e website); o slogan e o copyright seguem visíveis. Nenhuma outra aba foi tocada. |
+| 6. Responsivo / tema escuro | Conforme com ressalva | Linhas em `Row` com `Expanded` flex 2/3 (rótulo/valor) — sem corte em janela estreita; cores derivadas do tema e dos tokens vd (`vdTextDark`, `vdTextSecondary`, `vdBorder`; no escuro, brancos equivalentes). **Ressalva:** no tema escuro a logo cai pro mesmo `logo.png` (não existe `assets/logo_dark.png` no repo), cuja wordmark é petróleo escuro sobre o card escuro — contraste baixo até existir a variante clara da logo; registrar pra Etapa 19 (tema escuro) ou pra uma rodada de assets. Sem redesenho escuro nesta etapa. |
+
+### Commits da Etapa 10
+
+- `caa23f9` — aba Sobre no formato da referência (painel com logo oficial, valores mascarados com copiar no fingerprint, links pras constantes da Virtux, rodapé de atribuição)
+
+### Riscos pro build
+
+- Sem toolchain local: conferência sintática (delimitadores balanceados no arquivo inteiro pós-edição: `{}` 467/467, `()` 2188/2188, `[]` 209/209) e relida do remoto pós-push, byte a byte idêntica à edição local.
+- As APIs usadas seguem padrões já presentes no arquivo/projeto: `_VdPanel` e `loadLogo()` (rodada 3/`common.dart`), `Clipboard.setData` (`flutter/services.dart` já importado nesta página), `showToast` (já usado nesta página), `Tooltip` + `InkWell` pro botão de copiar.
+- O mascaramento é só de exibição: o fingerprint real continua acessível pelo botão de copiar e o ID real continua visível no cartão "Seu dispositivo" da tela inicial — nenhuma função depende do texto aberto que a aba mostrava.
 - A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
