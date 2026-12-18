@@ -1348,67 +1348,99 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
           break;
       }
 
-      return _Card(title: 'Permissions', children: [
-        ComboBox(
-            keys: [
-              defaultOptionAccessMode,
-              'full',
-              'view',
-            ],
-            values: [
-              translate('Custom'),
-              translate('Full Access'),
-              translate('Screen Share'),
-            ],
-            enabled: enabled && !isOptionFixed(kOptionAccessMode),
-            initialKey: initialKey,
-            onChanged: (mode) async {
-              await bind.mainSetOption(key: kOptionAccessMode, value: mode);
-              setState(() {});
-            }).marginOnly(left: _kContentHMargin),
-        Column(
-          children: [
-            _OptionCheckBox(
-                context, 'Enable keyboard/mouse', kOptionEnableKeyboard,
-                enabled: enabled, fakeValue: fakeValue),
-            if (isWindows)
-              _OptionCheckBox(
-                  context, 'Enable remote printer', kOptionEnableRemotePrinter,
-                  enabled: enabled, fakeValue: fakeValue),
-            _OptionCheckBox(context, 'Enable clipboard', kOptionEnableClipboard,
-                enabled: enabled, fakeValue: fakeValue),
-            _OptionCheckBox(
-                context, 'Enable file transfer', kOptionEnableFileTransfer,
-                enabled: enabled, fakeValue: fakeValue),
-            _OptionCheckBox(context, 'Enable audio', kOptionEnableAudio,
-                enabled: enabled, fakeValue: fakeValue),
-            _OptionCheckBox(context, 'Enable camera', kOptionEnableCamera,
-                enabled: enabled, fakeValue: fakeValue),
-            _OptionCheckBox(context, 'Enable terminal', kOptionEnableTerminal,
-                enabled: enabled, fakeValue: fakeValue),
-            _OptionCheckBox(
-                context, 'Enable TCP tunneling', kOptionEnableTunnel,
-                enabled: enabled, fakeValue: fakeValue),
-            _OptionCheckBox(
-                context, 'Enable remote restart', kOptionEnableRemoteRestart,
-                enabled: enabled, fakeValue: fakeValue),
-            _OptionCheckBox(
-                context, 'Enable recording session', kOptionEnableRecordSession,
-                enabled: enabled, fakeValue: fakeValue),
-            if (isWindows)
-              _OptionCheckBox(context, 'Enable blocking user input',
-                  kOptionEnableBlockInput,
-                  enabled: enabled, fakeValue: fakeValue),
-            if (bind.mainSupportedPrivacyModeImpls() != '[]')
-              _OptionCheckBox(
-                  context, 'Enable privacy mode', kOptionEnablePrivacyMode,
-                  enabled: enabled, fakeValue: fakeValue),
-            _OptionCheckBox(context, 'Enable remote configuration modification',
-                kOptionAllowRemoteConfigModification,
-                enabled: enabled, fakeValue: fakeValue),
+      // Virtux Desk (Etapa 05): profile selector in the card title row
+      // and the permissions as switches in two columns, in the order of
+      // the reference. The switches always reflect the real saved values;
+      // fakeValue only comes from the access-mode profile, as before.
+      Widget perm(String label, String key) => _OptionSwitch(context, label,
+          key,
+          enabled: enabled, fakeValue: fakeValue);
+
+      final column1 = <Widget>[
+        perm('Keyboard and mouse', kOptionEnableKeyboard),
+        if (isWindows) perm('Remote printer', kOptionEnableRemotePrinter),
+        perm('Clipboard', kOptionEnableClipboard),
+        perm('File transfer', kOptionEnableFileTransfer),
+        perm('Audio', kOptionEnableAudio),
+        perm('Camera', kOptionEnableCamera),
+        perm('Terminal', kOptionEnableTerminal),
+      ];
+      final column2 = <Widget>[
+        perm('TCP tunneling', kOptionEnableTunnel),
+        perm('Remote restart', kOptionEnableRemoteRestart),
+        perm('Session recording', kOptionEnableRecordSession),
+        if (isWindows) perm('Blocking user input', kOptionEnableBlockInput),
+        if (bind.mainSupportedPrivacyModeImpls() != '[]')
+          perm('Privacy mode', kOptionEnablePrivacyMode),
+        perm('Remote configuration modification',
+            kOptionAllowRemoteConfigModification),
+      ];
+
+      List<Widget> divided(List<Widget> rows) {
+        final dividerColor =
+            Theme.of(context).brightness == Brightness.dark
+                ? Colors.white12
+                : MyTheme.vdBorder;
+        return [
+          for (int i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              Divider(height: 1, thickness: 1, color: dividerColor)
+                  .marginOnly(left: _kCheckBoxLeftMargin, right: 4),
+            rows[i],
           ],
-        ),
-      ]);
+        ];
+      }
+
+      return _Card(
+        title: 'Permissions',
+        title_suffix: [
+          SizedBox(
+            width: 230,
+            child: ComboBox(
+                keys: [
+                  defaultOptionAccessMode,
+                  'full',
+                  'view',
+                ],
+                values: [
+                  translate('Custom'),
+                  translate('Full Access'),
+                  translate('Screen Share'),
+                ],
+                enabled: enabled && !isOptionFixed(kOptionAccessMode),
+                initialKey: initialKey,
+                onChanged: (mode) async {
+                  await bind.mainSetOption(
+                      key: kOptionAccessMode, value: mode);
+                  setState(() {});
+                }),
+          ),
+        ],
+        children: [
+          LayoutBuilder(builder: (context, constraints) {
+            // Narrow content: a single column with all the permissions,
+            // in the same order.
+            if (constraints.maxWidth < 700) {
+              return Column(children: divided([...column1, ...column2]));
+            }
+            final dividerColor =
+                Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white12
+                    : MyTheme.vdBorder;
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: Column(children: divided(column1))),
+                  Container(width: 1, color: dividerColor)
+                      .marginOnly(left: 8, right: 8),
+                  Expanded(child: Column(children: divided(column2))),
+                ],
+              ),
+            );
+          }),
+        ],
+      );
     }
 
     return tmpWrapper();
