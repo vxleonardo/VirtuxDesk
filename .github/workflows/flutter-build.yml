@@ -246,9 +246,12 @@ jobs:
           $newServer = 'pub const RENDEZVOUS_SERVERS: &[&str] = &["' + $env:RENDEZVOUS_SERVER + '"];'
           $oldKey = 'pub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";'
           $newKey = 'pub const RS_PUB_KEY: &str = "' + $env:RS_PUB_KEY + '";'
+          $oldName = 'APP_NAME: RwLock<String> = RwLock::new("RustDesk".to_owned());'
+          $newName = 'APP_NAME: RwLock<String> = RwLock::new("Virtux Desk".to_owned());'
           if (-not $content.Contains($oldServer)) { throw "RENDEZVOUS_SERVERS constant not found in $cfg" }
           if (-not $content.Contains($oldKey)) { throw "RS_PUB_KEY constant not found in $cfg" }
-          $content = $content.Replace($oldServer, $newServer).Replace($oldKey, $newKey)
+          if (-not $content.Contains($oldName)) { throw "APP_NAME constant not found in $cfg" }
+          $content = $content.Replace($oldServer, $newServer).Replace($oldKey, $newKey).Replace($oldName, $newName)
           Set-Content $cfg $content -NoNewline
           Write-Host "Virtux Desk embedded rendezvous server: $env:RENDEZVOUS_SERVER"
 
