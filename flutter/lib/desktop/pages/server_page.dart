@@ -94,7 +94,7 @@ class _DesktopServerPageState extends State<DesktopServerPage>
       child: Consumer<ServerModel>(
         builder: (context, serverModel, child) {
           final body = Scaffold(
-            backgroundColor: Theme.of(context).colorScheme.background,
+            backgroundColor: MyTheme.vdDarkSurface,
             body: ConnectionManager(),
           );
           return isLinux
@@ -189,7 +189,8 @@ class ConnectionManagerState extends State<ConnectionManager>
               buildTitleBar(),
               Expanded(
                 child: Center(
-                  child: Text(translate("Waiting")),
+                  child: Text(translate("Waiting"),
+                      style: TextStyle(color: MyTheme.vdTextOnDark)),
                 ),
               ),
             ],
@@ -204,7 +205,7 @@ class ConnectionManagerState extends State<ConnectionManager>
               showClose: true,
               onWindowCloseButton: handleWindowCloseButton,
               controller: serverModel.tabController,
-              selectedBorderColor: MyTheme.accent,
+              selectedBorderColor: MyTheme.vdLime,
               maxLabelWidth: 100,
               tail: null, //buildScrollJumper(),
               tabBuilder: (key, icon, label, themeConf) {
@@ -267,7 +268,7 @@ class ConnectionManagerState extends State<ConnectionManager>
                                   ))),
                   ]);
                   return Container(
-                    color: Theme.of(context).scaffoldBackgroundColor,
+                    color: MyTheme.vdDarkSurface,
                     child: row,
                   );
                 },
@@ -306,7 +307,7 @@ class ConnectionManagerState extends State<ConnectionManager>
                 windowManager.startDragging();
               },
               child: Container(
-                color: Theme.of(context).colorScheme.background,
+                color: MyTheme.vdDarkSurface,
               ),
             ),
           ),
@@ -409,6 +410,7 @@ class _CloseButton extends StatelessWidget {
       icon: const Icon(
         IconFont.close,
         size: 18,
+        color: MyTheme.vdTextOnDark,
       ),
       splashColor: Colors.transparent,
       hoverColor: Colors.transparent,
@@ -457,20 +459,21 @@ class _CmHeaderState extends State<_CmHeader>
     super.build(context);
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10.0),
+        borderRadius: BorderRadius.circular(12.0),
+        border: Border.all(color: MyTheme.vdPetrolLight),
         gradient: LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
           colors: [
-            Color(0xff5E940F),
-            Color(0xff016A7E),
+            MyTheme.vdPetrolLight,
+            MyTheme.vdDarkSurface,
           ],
         ),
       ),
       margin: EdgeInsets.symmetric(horizontal: 5.0, vertical: 10.0),
       padding: EdgeInsets.only(
-        top: 10.0,
-        bottom: 10.0,
+        top: 8.0,
+        bottom: 8.0,
         left: 10.0,
         right: 5.0,
       ),
@@ -487,7 +490,7 @@ class _CmHeaderState extends State<_CmHeader>
                     child: Text(
                   client.name,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: MyTheme.vdTextOnDark,
                     fontWeight: FontWeight.bold,
                     fontSize: 20,
                     overflow: TextOverflow.ellipsis,
@@ -497,48 +500,58 @@ class _CmHeaderState extends State<_CmHeader>
                 FittedBox(
                   child: Text(
                     "(${client.peerId})",
-                    style: TextStyle(color: Colors.white, fontSize: 14),
+                    style: TextStyle(color: MyTheme.vdTextOnDark, fontSize: 14),
                   ),
                 ),
                 if (client.type_() == ClientType.terminal)
                   FittedBox(
                     child: Text(
                       translate("Terminal"),
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                      style: TextStyle(color: MyTheme.vdTextOnDark.withOpacity(0.72), fontSize: 12),
                     ),
                   ),
                 if (client.type_() == ClientType.file)
                   FittedBox(
                     child: Text(
                       translate("Transfer file"),
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                      style: TextStyle(color: MyTheme.vdTextOnDark.withOpacity(0.72), fontSize: 12),
                     ),
                   ),
                 if (client.type_() == ClientType.camera)
                   FittedBox(
                     child: Text(
                       translate("View camera"),
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                      style: TextStyle(color: MyTheme.vdTextOnDark.withOpacity(0.72), fontSize: 12),
                     ),
                   ),
                 if (client.portForward.isNotEmpty)
                   FittedBox(
                     child: Text(
                       "Port Forward: ${client.portForward}",
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
+                      style: TextStyle(color: MyTheme.vdTextOnDark.withOpacity(0.72), fontSize: 12),
                     ),
                   ),
-                SizedBox(height: 10.0),
+                SizedBox(height: 6.0),
                 FittedBox(
                     child: Row(
                   children: [
+                    Container(
+                      width: 8.0,
+                      height: 8.0,
+                      decoration: BoxDecoration(
+                        color: client.authorized && client.disconnected
+                            ? MyTheme.vdError
+                            : MyTheme.vdLime,
+                        shape: BoxShape.circle,
+                      ),
+                    ).marginOnly(right: 6.0),
                     Text(
                       client.authorized
                           ? client.disconnected
                               ? translate("Disconnected")
                               : translate("Connected")
                           : "${translate("Request access to your device")}...",
-                      style: TextStyle(color: Colors.white),
+                      style: TextStyle(color: MyTheme.vdTextOnDark),
                     ).marginOnly(right: 8.0),
                     if (client.authorized)
                       Obx(
@@ -546,7 +559,7 @@ class _CmHeaderState extends State<_CmHeader>
                           formatDurationToTime(
                             Duration(seconds: _time.value),
                           ),
-                          style: TextStyle(color: Colors.white),
+                          style: TextStyle(color: MyTheme.vdTextOnDark),
                         ),
                       )
                   ],
@@ -585,8 +598,8 @@ class _CmHeaderState extends State<_CmHeader>
   Widget _buildClientAvatar() {
     return buildAvatarWidget(
           avatar: client.avatar,
-          size: 70,
-          borderRadius: 15,
+          size: 56,
+          borderRadius: 28,
           fallback: _buildInitialAvatar(),
         ) ??
         _buildInitialAvatar();
@@ -594,19 +607,19 @@ class _CmHeaderState extends State<_CmHeader>
 
   Widget _buildInitialAvatar() {
     return Container(
-      width: 70,
-      height: 70,
+      width: 56,
+      height: 56,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: str2color(client.name),
-        borderRadius: BorderRadius.circular(15.0),
+        color: MyTheme.vdPetrolLight,
+        borderRadius: BorderRadius.circular(28.0),
       ),
       child: Text(
         client.name.isNotEmpty ? client.name[0] : '?',
         style: TextStyle(
           fontWeight: FontWeight.bold,
-          color: Colors.white,
-          fontSize: 55,
+          color: MyTheme.vdTextOnDark,
+          fontSize: 30,
         ),
       ),
     );
