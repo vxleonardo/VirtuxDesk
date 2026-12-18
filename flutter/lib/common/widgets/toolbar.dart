@@ -158,12 +158,18 @@ class TTextMenu {
   Widget? trailingIcon;
   bool divider;
   final String? actionId;
+  // Virtux Desk (ETAPA 15): optional leading icon for the session actions
+  // menu, rendered only by the desktop toolbar renderer (_ControlMenu in
+  // remote_toolbar.dart). Other renderers ignore it, so the mobile and
+  // web menus built from the same items are unchanged.
+  final IconData? icon;
   TTextMenu(
       {required this.child,
       required this.onPressed,
       this.trailingIcon,
       this.divider = false,
-      this.actionId});
+      this.actionId,
+      this.icon});
 
   Widget getChild() {
     if (trailingIcon != null) {
@@ -471,6 +477,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Request Elevation')),
+          icon: Icons.shield_outlined,
           onPressed: () =>
               showRequestElevationDialog(sessionId, ffi.dialogManager)),
     );
@@ -484,6 +491,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
         child: Row(children: [
           Text(translate('OS Password')),
         ]),
+        icon: Icons.key_outlined,
         trailingIcon: Transform.scale(
           scale: (isDesktop || isWebDesktop) ? 0.8 : 1,
           child: IconButton(
@@ -500,6 +508,12 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       ),
     );
   }
+  // Virtux Desk (ETAPA 15): group divider after the elevation/password
+  // group (Tela 11 grouping). Desktop only, like the divider below;
+  // dividers that end up dangling are dropped before returning.
+  if (isDefaultConn && (isDesktop || isWebDesktop)) {
+    v.add(TTextMenu(child: Offstage(), onPressed: () {}, divider: true));
+  }
   // paste
   if (isDefaultConn &&
       pi.platform != kPeerPlatformAndroid &&
@@ -508,6 +522,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
           'Y') {
     v.add(TTextMenu(
         child: Text(translate('Send clipboard keystrokes')),
+        icon: Icons.content_paste_outlined,
         onPressed: () async {
           Future<void> sendClipboardKeystrokes() async {
             ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -544,6 +559,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
               sessionId.toString()))) {
     v.add(TTextMenu(
         child: Text(translate('wayland-keyboard-input-reset-choice-tip')),
+        icon: Icons.keyboard_outlined,
         onPressed: () async {
           var persistedCleared = false;
           try {
@@ -597,6 +613,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Transfer file')),
+          icon: Icons.folder_outlined,
           onPressed: () => connectWithToken(isFileTransfer: true)),
     );
     if (bind.mainGetBuildinOption(key: kOptionHideToolbarViewCamera) != 'Y' &&
@@ -604,14 +621,20 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       v.add(
         TTextMenu(
             child: Text(translate('View camera')),
+            icon: Icons.camera_alt_outlined,
             onPressed: () => connectWithToken(isViewCamera: true)),
       );
     }
+    // Virtux Desk (ETAPA 15): group divider between the connection
+    // actions and the terminal/tunnel group (Tela 11). This block is
+    // already desktop-only.
+    v.add(TTextMenu(child: Offstage(), onPressed: () {}, divider: true));
     if (bind.mainGetBuildinOption(key: kOptionHideToolbarTerminal) != 'Y' &&
         !isTerminalMenuHidden()) {
       v.add(
         TTextMenu(
             child: Text('${translate('Terminal')} (beta)'),
+            icon: Icons.terminal,
             onPressed: () => connectWithToken(isTerminal: true)),
       );
     }
@@ -620,6 +643,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       v.add(
         TTextMenu(
             child: Text(translate('TCP tunneling')),
+            icon: Icons.hub_outlined,
             onPressed: () => connectWithToken(isTcpTunneling: true)),
       );
     }
@@ -629,6 +653,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Note')),
+          icon: Icons.note_alt_outlined,
           onPressed: () async {
             bool isLogin =
                 bind.mainGetLocalOption(key: 'access_token').isNotEmpty;
@@ -659,6 +684,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text('${translate("Insert Ctrl + Alt + Del")}'),
+          icon: Icons.keyboard_outlined,
           onPressed: () => bind.sessionCtrlAltDel(sessionId: sessionId),
           actionId: kShortcutActionSendCtrlAltDel),
     );
@@ -672,6 +698,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Restart remote device')),
+          icon: Icons.restart_alt,
           onPressed: () =>
               showRestartRemoteDevice(pi, id, sessionId, ffi.dialogManager),
           actionId: kShortcutActionRestartRemote),
@@ -682,6 +709,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Insert Lock')),
+          icon: Icons.lock_outline,
           onPressed: () => bind.sessionLockScreen(sessionId: sessionId),
           actionId: kShortcutActionInsertLock),
     );
@@ -695,6 +723,13 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(TTextMenu(
         child: Obx(() => Text(translate(
             '${BlockInputState.find(id).value ? 'Unb' : 'B'}lock user input'))),
+        // Virtux Desk (ETAPA 15): the icon follows the same real state
+        // as the label (read at menu build time, like the label's Obx
+        // initial value): person_off when the action blocks the input,
+        // person when it unblocks.
+        icon: BlockInputState.find(id).value
+            ? Icons.person_outlined
+            : Icons.person_off_outlined,
         onPressed: () {
           RxBool blockInput = BlockInputState.find(id);
           bind.sessionToggleOption(
@@ -703,6 +738,13 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
           blockInput.value = !blockInput.value;
         },
         actionId: kShortcutActionToggleBlockInput));
+  }
+  // Virtux Desk (ETAPA 15): group divider after the session-control
+  // group (Ctrl+Alt+Del / restart / lock / block input), before the
+  // switch-sides group (Tela 11). Desktop only; dropped later if it
+  // ends up dangling.
+  if (isDefaultConn && (isDesktop || isWebDesktop)) {
+    v.add(TTextMenu(child: Offstage(), onPressed: () {}, divider: true));
   }
   // switchSides
   if (isDefaultConn &&
@@ -714,6 +756,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       bind.peerGetSessionsCount(id: id, connType: ffi.connType.index) == 1) {
     v.add(TTextMenu(
         child: Text(translate('Switch Sides')),
+        icon: Icons.swap_horiz,
         onPressed: () =>
             showConfirmSwitchSidesDialog(sessionId, id, ffi.dialogManager),
         actionId: kShortcutActionSwitchSides));
@@ -722,6 +765,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   if (pi.version.isNotEmpty) {
     v.add(TTextMenu(
       child: Text(translate('Refresh')),
+      icon: Icons.refresh,
       onPressed: () => sessionRefreshVideo(sessionId, pi),
       actionId: kShortcutActionRefresh,
     ));
@@ -760,6 +804,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
         sessionId: sessionId, key: 'is_screenshot_supported', param: '');
     if ('true' == isScreenshotSupported) {
       v.add(TTextMenu(
+        icon: Icons.photo_camera_outlined,
         child: Text(ffi.ffiModel.timerScreenshot != null
             ? '${translate('Taking screenshot')} ...'
             : translate('Take screenshot')),
@@ -802,6 +847,22 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       onPressed: () => onCopyFingerprint(FingerprintState.find(id).value),
     ));
   }
+  // Virtux Desk (ETAPA 15): the grouping dividers added above are hints
+  // for the desktop menu only. Drop any that ended up leading, trailing
+  // or back-to-back because the neighbouring items are unavailable in
+  // this session (permissions, platform, build-in options). Items,
+  // order and actions are untouched.
+  final grouped = <TTextMenu>[];
+  for (final item in v) {
+    if (item.divider && (grouped.isEmpty || grouped.last.divider)) {
+      continue;
+    }
+    grouped.add(item);
+  }
+  while (grouped.isNotEmpty && grouped.last.divider) {
+    grouped.removeLast();
+  }
+  v = grouped;
   // Register tagged TTextMenu callbacks. The else-unregister is defense in
   // depth for actionIds tagged but missing from `_kToolbarOwnedActionIds`.
   for (final menu in v) {
