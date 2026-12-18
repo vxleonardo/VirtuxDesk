@@ -1289,11 +1289,17 @@ void showRequestElevationDialog(
   Widget UacNote = Container(
     padding: EdgeInsets.fromLTRB(10, 8, 8, 8),
     decoration: BoxDecoration(
+      // Virtux Desk (ETAPA 19): the dark note box uses the vd petrol
+      // tones instead of the old neutral grey; the light values are
+      // unchanged.
       color: MyTheme.currentThemeMode() == ThemeMode.dark
-          ? Color.fromARGB(135, 87, 87, 90)
+          ? MyTheme.vdPetrolLight.withOpacity(0.55)
           : Colors.grey[100],
       borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: Colors.grey),
+      border: Border.all(
+          color: MyTheme.currentThemeMode() == ThemeMode.dark
+              ? MyTheme.vdPetrolLight
+              : Colors.grey),
     ),
     child: Row(
       children: [
