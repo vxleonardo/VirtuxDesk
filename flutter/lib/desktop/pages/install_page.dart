@@ -73,12 +73,6 @@ class _InstallPageBodyState extends State<_InstallPageBody>
   final RxBool btnEnabled = true.obs;
   final RxBool cancelEnabled = true.obs;
 
-  // todo move to theme.
-  final buttonStyle = OutlinedButton.styleFrom(
-    textStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
-    padding: EdgeInsets.symmetric(vertical: 15, horizontal: 12),
-  );
-
   _InstallPageBodyState() {
     controller = TextEditingController(text: bind.installInstallPath());
     final installOptions = jsonDecode(bind.installInstallOptions());
@@ -138,11 +132,20 @@ class _InstallPageBodyState extends State<_InstallPageBody>
       child: Row(
         children: [
           Obx(
-            () => Checkbox(
-              visualDensity: VisualDensity(horizontal: -4, vertical: -4),
-              value: option.value,
-              onChanged: (v) =>
-                  btnEnabled.value ? option.value = !option.value : null,
+            () => CheckboxTheme(
+              data: CheckboxTheme.of(context).copyWith(
+                fillColor: MaterialStateProperty.resolveWith((states) =>
+                    states.contains(MaterialState.selected)
+                        ? MyTheme.vdLime
+                        : null),
+                checkColor: const MaterialStatePropertyAll(Colors.white),
+              ),
+              child: Checkbox(
+                visualDensity: VisualDensity(horizontal: -4, vertical: -4),
+                value: option.value,
+                onChanged: (v) =>
+                    btnEnabled.value ? option.value = !option.value : null,
+              ),
             ).marginOnly(right: 8),
           ),
           Expanded(
@@ -157,6 +160,30 @@ class _InstallPageBodyState extends State<_InstallPageBody>
   Widget build(BuildContext context) {
     final double em = 13;
     final isDarkTheme = MyTheme.currentThemeMode() == ThemeMode.dark;
+    // Virtux Desk: install window buttons in the vd pattern. The primary
+    // action (Accept and Install) is lime with deep-petrol text; the
+    // secondary actions are vd outline buttons in both themes.
+    final outlineButtonStyle = OutlinedButton.styleFrom(
+      textStyle:
+          const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
+      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
+      foregroundColor:
+          isDarkTheme ? MyTheme.vdTextOnDark : MyTheme.vdTextDark,
+      backgroundColor:
+          isDarkTheme ? MyTheme.vdDarkSurface : MyTheme.vdSurface,
+      side: BorderSide(
+          color: isDarkTheme ? MyTheme.vdPetrolLight : MyTheme.vdBorder),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    );
+    final primaryButtonStyle = ElevatedButton.styleFrom(
+      textStyle:
+          const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
+      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
+      backgroundColor: MyTheme.vdLime,
+      foregroundColor: MyTheme.vdPetrolDeep,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+    );
     return Scaffold(
         backgroundColor: null,
         body: SingleChildScrollView(
@@ -188,7 +215,7 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                           icon: Icon(Icons.folder_outlined, size: 16),
                           onPressed:
                               btnEnabled.value ? selectInstallPath : null,
-                          style: buttonStyle,
+                          style: outlineButtonStyle,
                           label: Text(translate('Change Path')),
                         ),
                       ),
@@ -216,10 +243,13 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                   padding: EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: isDarkTheme
-                        ? Color.fromARGB(135, 87, 87, 90)
-                        : Colors.grey[100],
+                        ? MyTheme.vdPetrolLight.withOpacity(0.35)
+                        : MyTheme.vdSurface,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey),
+                    border: Border.all(
+                        color: isDarkTheme
+                            ? MyTheme.vdPetrolLight
+                            : MyTheme.vdBorder),
                   ),
                   child: Row(
                     children: [
@@ -266,7 +296,7 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                       onPressed: cancelEnabled.value
                           ? () => windowManager.close()
                           : null,
-                      style: buttonStyle,
+                      style: outlineButtonStyle,
                     ).marginOnly(right: 10),
                   ),
                   Obx(
@@ -274,7 +304,7 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                       icon: Icon(Icons.done_rounded, size: 16),
                       label: Text(translate('Accept and Install')),
                       onPressed: btnEnabled.value ? install : null,
-                      style: buttonStyle,
+                      style: primaryButtonStyle,
                     ),
                   ),
                   Offstage(
@@ -286,7 +316,7 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                         onPressed: btnEnabled.value
                             ? () => bind.installRunWithoutInstall()
                             : null,
-                        style: buttonStyle,
+                        style: outlineButtonStyle,
                       ).marginOnly(left: 10),
                     ),
                   ),
