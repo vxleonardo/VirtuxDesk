@@ -180,6 +180,9 @@ flutter:
     - family: More
       fonts:
         - asset: assets/more.ttf
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/assets-and-images/#resolution-aware.
