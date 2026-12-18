@@ -166,7 +166,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Point relative_origin(10, 10);
 
   Win32Window::Point origin(workarea_origin.x + relative_origin.x, workarea_origin.y + relative_origin.y);
-  Win32Window::Size size(800u, 600u);
+  // Virtux Desk: the main window opens wide by default (1280x800) so the
+  // full sidebar and the side-by-side cards show on first run. This is
+  // only the creation size used when no window geometry was saved;
+  // saved geometry is restored by the Dart side and always wins.
+  // FitToWorkArea below clamps the size on smaller screens. The
+  // connection manager and install windows keep the compact 800x600
+  // creation size (their Dart sides manage their own sizes).
+  Win32Window::Size size =
+      (is_cm_page || is_install_page) ? Win32Window::Size(800u, 600u)
+                                      : Win32Window::Size(1280u, 800u);
 
   // Fit the window to the monitor's work area.
   Win32Desktop::FitToWorkArea(origin, size);
