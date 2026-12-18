@@ -589,7 +589,10 @@ class _DesktopTabState extends State<DesktopTab>
               }
             }())));
     if (tabType == DesktopTabType.remoteScreen) {
-      return Container(color: kColorCanvas, child: child);
+      // Virtux Desk (ETAPA 13): the surround of the remote area uses the vd
+      // dark surface instead of plain black. Scoped to remoteScreen tabs, so
+      // the main window and the other tab types keep the shared theme.
+      return Container(color: MyTheme.vdDarkSurface, child: child);
     } else {
       return child;
     }

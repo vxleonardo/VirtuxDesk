@@ -734,8 +734,11 @@ class _RemotePageState extends State<RemotePage>
     bodyWidget() {
       return Stack(
         children: [
+          // Virtux Desk (ETAPA 13): dark vd frame around the remote area
+          // (was kColorCanvas/black). Color only; the canvas, input and
+          // resize behavior are untouched.
           Container(
-              color: kColorCanvas,
+              color: MyTheme.vdDarkSurface,
               child: RawKeyFocusScope(
                   focusNode: _rawKeyFocusNode,
                   onFocusChange: (bool imageFocused) {
