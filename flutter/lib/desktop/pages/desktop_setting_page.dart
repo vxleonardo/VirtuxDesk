@@ -2210,10 +2210,10 @@ class _DisplayState extends State<_Display> {
   Widget build(BuildContext context) {
     final scrollController = ScrollController();
     return ListView(controller: scrollController, children: [
-      viewStyle(context),
-      scrollStyle(context),
-      imageQuality(context),
-      codec(context),
+      _cardRow((m) => viewStyle(context, cardMargin: m),
+          (m) => scrollStyle(context, cardMargin: m)),
+      _cardRow((m) => imageQuality(context, cardMargin: m),
+          (m) => codec(context, cardMargin: m)),
       if (isDesktop) trackpadSpeed(context),
       if (shouldShowKeyboardModeSetting()) keyboardMode(),
       if (!isWeb) privacyModeImpl(context),
@@ -2221,7 +2221,31 @@ class _DisplayState extends State<_Display> {
     ]).marginOnly(bottom: _kListViewBottomMargin);
   }
 
-  Widget viewStyle(BuildContext context) {
+  // Virtux Desk: two settings cards side by side on wide content
+  // (the 2x2 grid of the reference), stacked in one column when the
+  // content is narrow so no radio label is ever squeezed or cut.
+  Widget _cardRow(Widget Function(EdgeInsetsGeometry? cardMargin) left,
+      Widget Function(EdgeInsetsGeometry? cardMargin) right) {
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth < 900) {
+        return Column(children: [left(null), right(null)]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+              child:
+                  left(const EdgeInsets.only(left: 24, right: 12, top: 16))),
+          Expanded(
+              child:
+                  right(const EdgeInsets.only(left: 12, right: 24, top: 16))),
+        ],
+      );
+    });
+  }
+
+  Widget viewStyle(BuildContext context,
+      {EdgeInsetsGeometry? cardMargin}) {
     final isOptFixed = isOptionFixed(kOptionViewStyle);
     onChanged(String value) async {
       await bind.mainSetUserDefaultOption(key: kOptionViewStyle, value: value);
@@ -2229,13 +2253,13 @@ class _DisplayState extends State<_Display> {
     }
 
     final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
-    return _Card(title: 'Default View Style', children: [
-      _Radio(context,
+    return _Card(title: 'Default View Style', margin: cardMargin, children: [
+      _VdRadio(context,
           value: kRemoteViewStyleOriginal,
           groupValue: groupValue,
           label: 'Scale original',
           onChanged: isOptFixed ? null : onChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: kRemoteViewStyleAdaptive,
           groupValue: groupValue,
           label: 'Scale adaptive',
@@ -2243,7 +2267,8 @@ class _DisplayState extends State<_Display> {
     ]);
   }
 
-  Widget scrollStyle(BuildContext context) {
+  Widget scrollStyle(BuildContext context,
+      {EdgeInsetsGeometry? cardMargin}) {
     final isOptFixed = isOptionFixed(kOptionScrollStyle);
     onChanged(String value) async {
       await bind.mainSetUserDefaultOption(
@@ -2259,19 +2284,19 @@ class _DisplayState extends State<_Display> {
       setState(() {});
     }
 
-    return _Card(title: 'Default Scroll Style', children: [
-      _Radio(context,
+    return _Card(title: 'Default Scroll Style', margin: cardMargin, children: [
+      _VdRadio(context,
           value: kRemoteScrollStyleAuto,
           groupValue: groupValue,
           label: 'ScrollAuto',
           onChanged: isOptFixed ? null : onChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: kRemoteScrollStyleBar,
           groupValue: groupValue,
           label: 'Scrollbar',
           onChanged: isOptFixed ? null : onChanged),
       if (!isWeb) ...[
-        _Radio(context,
+        _VdRadio(context,
             value: kRemoteScrollStyleEdge,
             groupValue: groupValue,
             label: 'ScrollEdge',
@@ -2896,7 +2921,8 @@ class _AboutState extends State<_About> {
 Widget _Card(
     {required String title,
     required List<Widget> children,
-    List<Widget>? title_suffix}) {
+    List<Widget>? title_suffix,
+    EdgeInsetsGeometry? margin}) {
   return Builder(builder: (context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final titleColor = isDark
@@ -2904,7 +2930,7 @@ Widget _Card(
         : MyTheme.vdTextDark;
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(left: 24, right: 24, top: 16),
+      margin: margin ?? const EdgeInsets.only(left: 24, right: 24, top: 16),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       decoration: BoxDecoration(
         color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
