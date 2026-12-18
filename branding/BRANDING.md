@@ -226,3 +226,30 @@ Registro da Etapa 04 do PROMPT MASTER (TELA 02). A aba Geral refeita na rodada 3
 - Sem toolchain local: conferência sintática (delimitadores balanceados no arquivo inteiro pós-edição: `{}` 442/442, `()` 2033/2033, `[]` 188/188) e relida do remoto pós-push, idêntica às edições locais.
 - O `LayoutBuilder` novo do `theme()` está dentro do `_Card` (largura limitada pela moldura) e dentro de um `ListView` (altura ilimitada, mas o builder só devolve `Row`/`Column` de altura intrínseca) — mesmo padrão dos `LayoutBuilder` da Etapa 03.
 - A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
+
+## Etapa 05 — Segurança: card Permissões em duas colunas com switches (18/12/2026)
+
+Registro da Etapa 05 do PROMPT MASTER (TELA 03). A aba Segurança foi auditada contra a referência e contra o mapa da Etapa 00 (item 3). A trava `locked` (`mainIsInstalled()` + `_lock` "Unlock Security Settings") e o `preventMouseKeyBuilder` seguem intocados.
+
+### Auditoria item a item
+
+| Item | Resultado | Evidência / correção |
+|---|---|---|
+| 1. Card Permissões + perfil | Corrigido | O seletor de perfil saiu do corpo do card pro `title_suffix` (ComboBox real de `kOptionAccessMode` em `SizedBox` de 230 px, padrão do card Idioma da Etapa 04): `''` = Custom ("Personalizada"), `full` = Full Access, `view` = Screen Share, gravando via `mainSetOption` + `setState`, desabilitado com `isOptionFixed(kOptionAccessMode)` ou com a aba travada. A semântica do perfil está preservada: em full/view, o `fakeValue` (true/false) força os switches e os desabilita; em custom, `fakeValue` é nulo e valem os valores salvos de cada permissão. |
+| 2. Permissões em switches, duas colunas | Corrigido | As 13 permissões trocaram `_OptionCheckBox` por `_OptionSwitch` (mesma semântica: optGetter/optSetter, reverse, isOptionFixed, fakeValue; trilho ativo `vdLime`), com divisores finos entre as linhas (`vdBorder` no claro, `white12` no escuro) e divisor vertical entre as colunas. Ordem exata da referência — coluna 1: Teclado e mouse, Impressora remota, Área de transferência, Transferência de arquivos, Áudio, Câmera, Terminal; coluna 2: Tunelamento TCP, Reinicialização remota, Gravação da sessão, Bloqueio da entrada do usuário, Modo de privacidade, Modificações de configuração remotas. Condições de visibilidade preservadas: impressora remota e bloqueio de entrada só no Windows (`isWindows`); modo de privacidade só com `mainSupportedPrivacyModeImpls() != '[]'`. Nenhum valor foi forçado a partir da imagem: os switches leem as opções reais (`mainGetBoolOptionSync`); a última permissão aparece desligada na referência só como desenho. |
+| 3. Rótulos das permissões | Corrigido | Os rótulos antigos eram frases "Habilitar ..." (chaves `Enable ...`); a referência usa substantivos curtos. Foram criadas chaves novas no bloco Virtux de `en.rs`/`pt_BR.rs`, no padrão das etapas anteriores: Keyboard and mouse, Remote printer, Clipboard, File transfer, Audio, Camera, Remote restart, Session recording, Blocking user input, Remote configuration modification. Três rótulos reusam chaves existentes: `Terminal` ("Terminal"), `TCP tunneling` ("Tunelamento TCP") e `Privacy mode`. Divergência registrada: o pt_BR de `Privacy mode` é "Modo privado" (a referência desta tela diz "Modo de privacidade"), mas a chave é compartilhada com o menu de exibição da sessão, cuja própria referência (Tela 12) usa "Modo privado" — a tradução compartilhada foi mantida. |
+| 4. Nada some | Conforme | Auditoria dos demais blocos da aba contra a master, sem tocar em nenhum: `password()` (ComboBox do modo de aprovação `kOptionApproveMode`, rádios do método de verificação via `ServerModel`, comprimento da senha temporária 6/8/10, OTP numérico, botão Set permanent password → `setPasswordDialog`), `tfa()` (2FA, bot do Telegram, dispositivos confiáveis + gerenciar + expiração), `changeId()` (botão Change ID, some com `isChangeIdDisabled()`) e `more()` (card Security: share RDP, Deny LAN discovery com reverse, IP direto + porta com Apply, whitelist de IP, whitelist de ID, auto-disconnect + timeout, keep-awake, allow-only-conn-window-open e unlock PIN quando instalado). Todos já estavam em `_Card` desde a rodada 3; nenhuma opção se perdeu. |
+| 5. Responsivo | Corrigido | O grid de permissões usa `LayoutBuilder`: abaixo de 700 px de largura de conteúdo, as duas colunas viram uma só, na mesma ordem de leitura (coluna 1 seguida da coluna 2), com os mesmos divisores. Os rótulos ficam no `Expanded` do `_OptionSwitch`, sem corte de controles; a rolagem continua sendo a do `SingleChildScrollView` da aba. |
+| 6. Tema escuro | Conforme | Sem redesenho (Etapa 19): card, título e ComboBox derivam do tema no escuro (padrão do `_Card`/`ComboBox`); os divisores novos usam `white12` no escuro e `vdBorder` no claro; o switch usa `vdLime` no trilho ativo e `vdBorder` no inativo, legível nos dois temas; os rótulos herdam o `disabledTextColor` do tema. |
+
+### Commits da Etapa 05
+
+- `104d331` — chaves de idioma novas dos rótulos de permissão (en + pt_BR)
+- `a29227f` — card Permissões com perfil no título e switches em duas colunas
+
+### Riscos pro build
+
+- Sem toolchain local: conferência sintática (delimitadores balanceados no arquivo inteiro pós-edição: `{}` 445/445, `()` 2057/2057, `[]` 195/195) e relida do remoto pós-push, idêntica às edições locais (Dart e os dois arquivos de idioma).
+- O `LayoutBuilder` novo está dentro do `_Card` (largura limitada pela moldura) e o `IntrinsicHeight` envolve só o `Row` das colunas (altura intrínseca das linhas) — mesmo padrão das Etapas 03/04.
+- As chaves novas de idioma vivem no bloco Virtux no topo de `en.rs`/`pt_BR.rs`; os demais idiomas caem pro texto em inglês da chave até serem traduzidos, como nas etapas anteriores.
+- A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
