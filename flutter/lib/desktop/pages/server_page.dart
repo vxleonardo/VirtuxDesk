@@ -499,8 +499,11 @@ class _CmHeaderState extends State<_CmHeader>
                 )),
                 FittedBox(
                   child: Text(
-                    "(${client.peerId})",
-                    style: TextStyle(color: MyTheme.vdTextOnDark, fontSize: 14),
+                    "ID ${client.peerId}",
+                    style: TextStyle(
+                        color: MyTheme.vdTextOnDark,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600),
                   ),
                 ),
                 if (client.type_() == ClientType.terminal)
@@ -1184,6 +1187,11 @@ class _CmControlPanel extends StatelessWidget {
                 color: Colors.transparent,
                 border: Border.all(color: MyTheme.vdError),
                 onClick: handleDisconnect,
+                icon: Icon(
+                  Icons.close,
+                  color: MyTheme.vdError,
+                  size: 14,
+                ),
                 text: 'Cancel',
                 textColor: MyTheme.vdError,
               ),
