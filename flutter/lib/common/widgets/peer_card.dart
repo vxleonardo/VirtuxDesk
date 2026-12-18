@@ -572,6 +572,26 @@ abstract class BasePeerCard extends StatelessWidget {
   @protected
   Future<List<MenuEntryBase<String>>> _buildMenuItems(BuildContext context);
 
+  // Virtux Desk (ETAPA 11): leading icon + label row shared by the peer
+  // context menu entries, following the Tela 16 reference layout (icon
+  // column, label, optional trailing widget). Actions are unchanged.
+  Widget _menuIconText(IconData icon, String text, TextStyle? style,
+      {Color? iconColor, Widget? trailing}) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: iconColor),
+        const SizedBox(width: 12),
+        Text(text, style: style),
+        if (trailing != null)
+          Expanded(
+              child: Align(
+            alignment: Alignment.centerRight,
+            child: trailing,
+          )),
+      ],
+    );
+  }
+
   @protected
   Future<List<MenuEntryBase<String>>> _buildConnectionMenuItems(
       BuildContext context) async {
@@ -616,8 +636,32 @@ abstract class BasePeerCard extends StatelessWidget {
     bool isTerminalRunAsAdmin = false,
     String loginMethod = '',
   }) {
+    // Virtux Desk (ETAPA 11): one leading icon per connection action,
+    // following the Tela 16 reference. The Connect arrow keeps the
+    // reference green (idColor in light theme, vdLime in dark theme).
+    final IconData icon;
+    Color? iconColor;
+    if (isTerminalRunAsAdmin) {
+      icon = Icons.admin_panel_settings_outlined;
+    } else if (isTerminal) {
+      icon = Icons.terminal;
+    } else if (isFileTransfer) {
+      icon = Icons.folder_outlined;
+    } else if (isViewCamera) {
+      icon = Icons.camera_alt_outlined;
+    } else if (isTcpTunneling) {
+      icon = Icons.hub_outlined;
+    } else if (isRDP) {
+      icon = Icons.desktop_windows_outlined;
+    } else {
+      icon = Icons.arrow_forward;
+      iconColor = Theme.of(context).brightness == Brightness.dark
+          ? MyTheme.vdLime
+          : MyTheme.idColor;
+    }
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(title, style: style),
+      childBuilder: (TextStyle? style) =>
+          _menuIconText(icon, title, style, iconColor: iconColor),
       proc: () {
         if (isTerminalRunAsAdmin) {
           setEnvTerminalAdmin();
@@ -665,6 +709,7 @@ abstract class BasePeerCard extends StatelessWidget {
       text: translate('Request approval'),
       dismissParentOnCanceled: true,
       arrowScale: 1.0,
+      icon: Icons.verified_user_outlined,
       padding: menuPadding,
       entries: [
         action('Connect'),
@@ -743,37 +788,24 @@ abstract class BasePeerCard extends StatelessWidget {
   @protected
   MenuEntryBase<String> _rdpAction(BuildContext context, String id) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Container(
-          alignment: AlignmentDirectional.center,
-          height: CustomPopupMenuTheme.height,
-          child: Row(
-            children: [
-              Text(
-                translate('RDP'),
-                style: style,
-              ),
-              Expanded(
-                  child: Align(
-                alignment: Alignment.centerRight,
-                child: Transform.scale(
-                    scale: 0.8,
-                    child: IconButton(
-                      icon: const Icon(Icons.edit),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: kMinInteractiveDimension - 8,
-                        minHeight: kMinInteractiveDimension,
-                      ),
-                      onPressed: () {
-                        if (Navigator.canPop(context)) {
-                          Navigator.pop(context);
-                        }
-                        _rdpDialog(id);
-                      },
-                    )),
-              ))
-            ],
-          )),
+      childBuilder: (TextStyle? style) => _menuIconText(
+          Icons.desktop_windows_outlined, translate('RDP'), style,
+          trailing: Transform.scale(
+              scale: 0.8,
+              child: IconButton(
+                icon: const Icon(Icons.edit),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: kMinInteractiveDimension - 8,
+                  minHeight: kMinInteractiveDimension,
+                ),
+                onPressed: () {
+                  if (Navigator.canPop(context)) {
+                    Navigator.pop(context);
+                  }
+                  _rdpDialog(id);
+                },
+              ))),
       proc: () {
         connectInPeerTab(context, peer, tab, isRDP: true);
       },
@@ -785,10 +817,8 @@ abstract class BasePeerCard extends StatelessWidget {
   @protected
   MenuEntryBase<String> _wolAction(String id) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate('WOL'),
-        style: style,
-      ),
+      childBuilder: (TextStyle? style) =>
+          _menuIconText(Icons.power_settings_new, translate('WOL'), style),
       proc: () {
         bind.mainWol(id: id);
       },
@@ -801,10 +831,8 @@ abstract class BasePeerCard extends StatelessWidget {
   @protected
   MenuEntryBase<String> _createShortCutAction(String id) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate('Create desktop shortcut'),
-        style: style,
-      ),
+      childBuilder: (TextStyle? style) => _menuIconText(
+          Icons.launch, translate('Create desktop shortcut'), style),
       proc: () {
         bind.mainCreateShortcut(id: id);
         showToast(translate('Successful'));
@@ -853,6 +881,7 @@ abstract class BasePeerCard extends StatelessWidget {
     return MenuEntrySwitch<String>(
       switchType: SwitchType.scheckbox,
       text: translate('Always connect via relay'),
+      icon: Icons.repeat,
       getter: () async {
         return await _isForceAlwaysRelay(id);
       },
@@ -871,10 +900,8 @@ abstract class BasePeerCard extends StatelessWidget {
   @protected
   MenuEntryBase<String> _renameAction(String id) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate('Rename'),
-        style: style,
-      ),
+      childBuilder: (TextStyle? style) =>
+          _menuIconText(Icons.edit_outlined, translate('Rename'), style),
       proc: () async {
         String oldName = await _getAlias(id);
         renameDialog(
@@ -900,22 +927,13 @@ abstract class BasePeerCard extends StatelessWidget {
   @protected
   MenuEntryBase<String> _removeAction(String id) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Row(
-        children: [
-          Text(
-            translate('Delete'),
-            style: style?.copyWith(color: Colors.red),
-          ),
-          Expanded(
-              child: Align(
-            alignment: Alignment.centerRight,
-            child: Transform.scale(
-              scale: 0.8,
-              child: Icon(Icons.delete_forever, color: Colors.red),
-            ),
-          ).marginOnly(right: 4)),
-        ],
-      ),
+      // Virtux Desk (ETAPA 11): destructive entry last, fully in vdError
+      // with the leading trash icon, as in the Tela 16 reference.
+      childBuilder: (TextStyle? style) => _menuIconText(
+          Icons.delete_outline,
+          translate('Delete'),
+          style?.copyWith(color: MyTheme.vdError),
+          iconColor: MyTheme.vdError),
       proc: () {
         onSubmit() async {
           switch (tab) {
@@ -956,10 +974,8 @@ abstract class BasePeerCard extends StatelessWidget {
   @protected
   MenuEntryBase<String> _unrememberPasswordAction(String id) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate('Forget Password'),
-        style: style,
-      ),
+      childBuilder: (TextStyle? style) => _menuIconText(
+          Icons.key_off_outlined, translate('Forget Password'), style),
       proc: () async {
         bool succ = await gFFI.abModel.changePersonalHashPassword(id, '');
         await bind.mainForgetPassword(id: id);
@@ -980,22 +996,8 @@ abstract class BasePeerCard extends StatelessWidget {
   @protected
   MenuEntryBase<String> _addFavAction(String id) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Row(
-        children: [
-          Text(
-            translate('Add to Favorites'),
-            style: style,
-          ),
-          Expanded(
-              child: Align(
-            alignment: Alignment.centerRight,
-            child: Transform.scale(
-              scale: 0.8,
-              child: Icon(Icons.star_outline),
-            ),
-          ).marginOnly(right: 4)),
-        ],
-      ),
+      childBuilder: (TextStyle? style) => _menuIconText(
+          Icons.star_outline, translate('Add to Favorites'), style),
       proc: () {
         () async {
           final favs = (await bind.mainGetFav()).toList();
@@ -1015,22 +1017,8 @@ abstract class BasePeerCard extends StatelessWidget {
   MenuEntryBase<String> _rmFavAction(
       String id, Future<void> Function() reloadFunc) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Row(
-        children: [
-          Text(
-            translate('Remove from Favorites'),
-            style: style,
-          ),
-          Expanded(
-              child: Align(
-            alignment: Alignment.centerRight,
-            child: Transform.scale(
-              scale: 0.8,
-              child: Icon(Icons.star),
-            ),
-          ).marginOnly(right: 4)),
-        ],
-      ),
+      childBuilder: (TextStyle? style) => _menuIconText(
+          Icons.star, translate('Remove from Favorites'), style),
       proc: () {
         () async {
           final favs = (await bind.mainGetFav()).toList();
@@ -1049,10 +1037,8 @@ abstract class BasePeerCard extends StatelessWidget {
   @protected
   MenuEntryBase<String> _addToAb(Peer peer) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate('Add to address book'),
-        style: style,
-      ),
+      childBuilder: (TextStyle? style) => _menuIconText(
+          Icons.contacts_outlined, translate('Add to address book'), style),
       proc: () {
         () async {
           addPeersToAbDialog([Peer.copy(peer)]);
@@ -1251,10 +1237,8 @@ class AddressBookPeerCard extends BasePeerCard {
   @protected
   MenuEntryBase<String> _editTagAction(String id) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate('Edit Tag'),
-        style: style,
-      ),
+      childBuilder: (TextStyle? style) =>
+          _menuIconText(Icons.label_outlined, translate('Edit Tag'), style),
       proc: () {
         editAbTagDialog(gFFI.abModel.getPeerTags(id), (selectedTag) async {
           await gFFI.abModel.changeTagForPeers([id], selectedTag);
@@ -1268,10 +1252,8 @@ class AddressBookPeerCard extends BasePeerCard {
   @protected
   MenuEntryBase<String> _editNoteAction(String id) {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate('Edit note'),
-        style: style,
-      ),
+      childBuilder: (TextStyle? style) =>
+          _menuIconText(Icons.note_alt_outlined, translate('Edit note'), style),
       proc: () {
         editAbPeerNoteDialog(id);
       },
@@ -1287,11 +1269,11 @@ class AddressBookPeerCard extends BasePeerCard {
 
   MenuEntryBase<String> _changeSharedAbPassword() {
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate(
-            peer.password.isEmpty ? 'Set shared password' : 'Change Password'),
-        style: style,
-      ),
+      childBuilder: (TextStyle? style) => _menuIconText(
+          Icons.key_outlined,
+          translate(
+              peer.password.isEmpty ? 'Set shared password' : 'Change Password'),
+          style),
       proc: () {
         setSharedAbPasswordDialog(gFFI.abModel.currentName.value, peer);
       },
@@ -1304,10 +1286,8 @@ class AddressBookPeerCard extends BasePeerCard {
     final names = gFFI.abModel.idExistIn(peer.id);
     final text = names.join(', ');
     return MenuEntryButton<String>(
-      childBuilder: (TextStyle? style) => Text(
-        translate('Exist in'),
-        style: style,
-      ),
+      childBuilder: (TextStyle? style) =>
+          _menuIconText(Icons.list_alt_outlined, translate('Exist in'), style),
       proc: () {
         gFFI.dialogManager.show((setState, close, context) {
           return CustomAlertDialog(
