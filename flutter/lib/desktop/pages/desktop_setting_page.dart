@@ -572,7 +572,7 @@ class _GeneralState extends State<_General> {
       title: 'Language',
       title_suffix: [
         SizedBox(
-          width: 280,
+          width: 300,
           child: language(),
         ),
       ],
