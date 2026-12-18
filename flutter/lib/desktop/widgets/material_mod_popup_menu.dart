@@ -396,15 +396,18 @@ class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
           style: ButtonStyle(
             shape: const MaterialStatePropertyAll(RoundedRectangleBorder()),
             overlayColor: MaterialStateProperty.resolveWith((states) {
-              final color = theme.colorScheme.onSurface;
+              // Virtux Desk design system (ETAPA 11): menu hover, press and
+              // focus use a soft petrol tint instead of the neutral
+              // onSurface wash, in both themes.
+              final color = MyTheme.vdPetrolLight;
               if (states.contains(MaterialState.pressed)) {
-                return color.withOpacity(0.1);
+                return color.withOpacity(0.22);
               }
               if (states.contains(MaterialState.hovered)) {
-                return color.withOpacity(0.08);
+                return color.withOpacity(0.14);
               }
               if (states.contains(MaterialState.focused)) {
-                return color.withOpacity(0.1);
+                return color.withOpacity(0.18);
               }
               return Colors.transparent;
             }),
