@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/audio_input.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
+import 'package:flutter_hbb/common/widgets/vd_breadcrumb.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/page_body.dart';
@@ -324,7 +325,6 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
     final titleColor = isDark
         ? Theme.of(context).textTheme.titleLarge?.color
         : MyTheme.vdTextDark;
-    final mutedColor = titleColor?.withOpacity(0.55);
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 14, 28, 0),
       child: Column(
@@ -341,25 +341,19 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
                   },
                   icon: const Icon(Icons.arrow_back),
                 ),
-              InkWell(
-                onTap: () {
-                  try {
-                    Get.find<DesktopTabController>()
-                        .jumpToByKey(kTabLabelHomePage);
-                  } catch (_) {}
-                },
-                child: Icon(Icons.home_outlined, size: 18, color: mutedColor),
-              ),
-              Icon(Icons.chevron_right, size: 16, color: mutedColor),
-              Text(
-                translate('Settings'),
-                style: TextStyle(fontSize: 13.5, color: mutedColor),
-              ),
-              Icon(Icons.chevron_right, size: 16, color: mutedColor),
-              Obx(() => Text(
-                    _vdTabLabel(selectedTab.value),
-                    style: TextStyle(fontSize: 13.5, color: mutedColor),
-                  )),
+              Obx(() => VdBreadcrumb(crumbs: [
+                    VdCrumb(
+                      icon: Icons.home_outlined,
+                      onTap: () {
+                        try {
+                          Get.find<DesktopTabController>()
+                              .jumpToByKey(kTabLabelHomePage);
+                        } catch (_) {}
+                      },
+                    ),
+                    VdCrumb(label: translate('Settings')),
+                    VdCrumb(label: _vdTabLabel(selectedTab.value)),
+                  ])),
             ],
           ),
           const SizedBox(height: 8),
@@ -588,7 +582,7 @@ class _GeneralState extends State<_General> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: serviceStop.value
-                      ? const Color(0xFFE04F5F)
+                      ? MyTheme.vdError
                       : MyTheme.vdLime,
                 ),
               ),
@@ -2815,10 +2809,10 @@ Widget _Card(
       margin: const EdgeInsets.only(left: 24, right: 24, top: 16),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       decoration: BoxDecoration(
-        color: isDark ? Theme.of(context).cardColor : Colors.white,
+        color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
+          color: isDark ? Colors.white12 : MyTheme.vdBorder,
         ),
       ),
       child: Column(
@@ -2856,10 +2850,10 @@ Widget _VdPanel({required List<Widget> children}) {
       margin: const EdgeInsets.only(left: 24, right: 24, top: 16),
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
       decoration: BoxDecoration(
-        color: isDark ? Theme.of(context).cardColor : Colors.white,
+        color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
+          color: isDark ? Colors.white12 : MyTheme.vdBorder,
         ),
       ),
       child: Column(
@@ -2948,7 +2942,7 @@ Widget _VdThemeOption({
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: selected ? MyTheme.vdLime : const Color(0xFFE3E0DA),
+                color: selected ? MyTheme.vdLime : MyTheme.vdBorder,
                 width: selected ? 2 : 1,
               ),
             ),
@@ -3002,7 +2996,7 @@ Widget _VdThemeOption({
 Widget _VdThemePreview({required bool? dark}) {
   Widget mini(bool isDark) {
     return Container(
-      color: isDark ? const Color(0xFF14313A) : Colors.white,
+      color: isDark ? MyTheme.vdTextDark : MyTheme.vdSurface,
       child: Row(
         children: [
           Container(width: 16, color: MyTheme.vdPetrol),
@@ -3113,7 +3107,7 @@ Widget _OptionSwitch(
             activeColor: Colors.white,
             activeTrackColor: MyTheme.vdLime,
             inactiveThumbColor: Colors.white,
-            inactiveTrackColor: const Color(0xFFD8D8D8),
+            inactiveTrackColor: MyTheme.vdBorder,
           ),
         ],
       ).marginOnly(left: _kCheckBoxLeftMargin, right: 4),
