@@ -441,6 +441,16 @@ class MyTheme {
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
             ),
+            // Virtux Desk premium: consistent vd border and a lime
+            // focus ring on text fields.
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: vdBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: vdLime, width: 1.5),
+            ),
           )
         : null,
     textTheme: const TextTheme(
@@ -543,6 +553,16 @@ class MyTheme {
             isDense: true,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
+            ),
+            // Virtux Desk premium: consistent vd border and a lime
+            // focus ring on text fields.
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: vdPetrolLight),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: vdLime, width: 1.5),
             ),
           )
         : null,
