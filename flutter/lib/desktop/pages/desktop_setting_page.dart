@@ -2835,10 +2835,16 @@ class __PrinterState extends State<_Printer> {
     }
 
     Widget tipClientNotInstalled() {
-      return Align(
-        alignment: Alignment.topLeft,
-        child:
-            Text(translate('printer-requires-installed-{$appName}-client-tip')),
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, color: MyTheme.vdWarn, size: 20)
+              .marginOnly(right: 10, top: 1),
+          Expanded(
+            child: Text(translate(
+                'printer-requires-installed-{$appName}-client-tip')),
+          ),
+        ],
       ).marginOnly(left: _kCardLeftMargin);
     }
 
