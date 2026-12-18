@@ -20,6 +20,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Based on RustDesk", "Based on RustDesk"),
         ("Not logged in", "Not logged in"),
         ("Sign in", "Sign in"),
+        ("account_tip", "An account connects this app to the Virtux server. This server does not provide accounts, so Virtux Desk works normally without signing in."),
         ("Keyboard and mouse", "Keyboard and mouse"),
         ("Remote printer", "Remote printer"),
         ("Clipboard", "Clipboard"),
