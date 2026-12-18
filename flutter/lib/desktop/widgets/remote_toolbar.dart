@@ -1340,12 +1340,26 @@ class _ControlMenu extends StatelessWidget {
                 final hint = e.actionId == null
                     ? null
                     : ShortcutDisplay.formatFor(e.actionId!);
+                // Virtux Desk (ETAPA 15): leading icon column from the
+                // Tela 11 reference, when the item declares an icon.
+                // Items without one render exactly as before.
+                Widget content = e.child;
+                if (e.icon != null) {
+                  content = Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(e.icon, size: 20),
+                      const SizedBox(width: 12),
+                      Flexible(child: content),
+                    ],
+                  );
+                }
                 final child = hint == null
-                    ? e.child
+                    ? content
                     : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Flexible(child: e.child),
+                          Flexible(child: content),
                           Flexible(
                             child: Padding(
                               padding: const EdgeInsets.only(left: 16),
