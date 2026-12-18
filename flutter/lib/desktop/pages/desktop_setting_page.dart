@@ -2967,6 +2967,22 @@ class _About extends StatefulWidget {
 }
 
 class _AboutState extends State<_About> {
+  // Virtux Desk (Etapa 10): the About card follows the reference
+  // layout — the official logo at the top, real version and build
+  // date rows, fingerprint and device ID masked (with a copy button
+  // for the fingerprint), the brand link rows and the attribution
+  // footer. The data still comes from the same bind calls as before
+  // and the AGPL attribution lines stay visible, as the reference
+  // itself shows. Nothing here invents values.
+  String _masked(String value, int groupSize) {
+    final buffer = StringBuffer();
+    for (var i = 0; i < value.length; i++) {
+      if (i > 0 && i % groupSize == 0) buffer.write(' ');
+      buffer.write('•');
+    }
+    return buffer.toString();
+  }
+
   @override
   Widget build(BuildContext context) {
     return futureBuilder(future: () async {
@@ -2988,75 +3004,157 @@ class _AboutState extends State<_About> {
       final buildDate = data['buildDate'].toString();
       final fingerprint = data['fingerprint'].toString();
       final myId = data['myId'].toString();
-      const linkStyle = TextStyle(decoration: TextDecoration.underline);
       final scrollController = ScrollController();
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final labelColor = isDark ? Colors.white70 : MyTheme.vdTextDark;
+      final valueColor = isDark ? Colors.white : MyTheme.vdTextDark;
+      final mutedColor = isDark ? Colors.white54 : MyTheme.vdTextSecondary;
+      final dividerColor = isDark ? Colors.white12 : MyTheme.vdBorder;
+
+      Widget divider() => Divider(
+            height: 1,
+            thickness: 1,
+            color: dividerColor,
+          );
+
+      Widget infoRow(String label, String value,
+          {bool selectable = false, Widget? trailing}) {
+        final valueText = Text(
+          value,
+          style: TextStyle(fontSize: 14, color: valueColor),
+        );
+        return Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: Text(
+                translate(label),
+                style: TextStyle(fontSize: 14, color: labelColor),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: selectable
+                        ? SelectionArea(child: valueText)
+                        : valueText,
+                  ),
+                  if (trailing != null) trailing,
+                ],
+              ),
+            ),
+          ],
+        ).marginSymmetric(vertical: 10);
+      }
+
+      Widget linkRow(String label, String url) {
+        return InkWell(
+          onTap: () {
+            launchUrlString(url);
+          },
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  translate(label),
+                  style: TextStyle(fontSize: 14, color: labelColor),
+                ),
+              ),
+              Icon(
+                Icons.open_in_new,
+                size: 18,
+                color: mutedColor,
+              ),
+            ],
+          ).marginSymmetric(vertical: 10),
+        );
+      }
+
       return SingleChildScrollView(
         controller: scrollController,
-        child: _Card(title: translate('About RustDesk'), children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(
-                height: 8.0,
-              ),
-              SelectionArea(
-                  child: Text('${translate('Version')}: $version')
-                      .marginSymmetric(vertical: 4.0)),
-              SelectionArea(
-                  child: Text('${translate('Build Date')}: $buildDate')
-                      .marginSymmetric(vertical: 4.0)),
-              if (!isWeb)
-                SelectionArea(
-                    child: Text('${translate('Fingerprint')}: $fingerprint')
-                        .marginSymmetric(vertical: 4.0)),
-              SelectionArea(
-                  child: Text('${translate('ID')}: $myId')
-                      .marginSymmetric(vertical: 4.0)),
-              InkWell(
-                  onTap: () {
-                    launchUrlString('https://rustdesk.com/privacy.html');
+        child: _VdPanel(children: [
+          // Official brand logo (symbol + wordmark) — the brand
+          // asset already in the repo, never redrawn from the
+          // reference renders.
+          loadLogo(),
+          const SizedBox(height: 16),
+          Text(
+            translate('About RustDesk'),
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: isDark
+                  ? Theme.of(context).textTheme.titleLarge?.color
+                  : MyTheme.vdTextDark,
+            ),
+          ),
+          const SizedBox(height: 6),
+          infoRow('Version', version, selectable: true),
+          divider(),
+          infoRow('Build Date', buildDate, selectable: true),
+          if (!isWeb) ...[
+            divider(),
+            infoRow(
+              'Fingerprint',
+              _masked(fingerprint, 4),
+              trailing: Tooltip(
+                message: translate('Copy Fingerprint'),
+                child: InkWell(
+                  onTap: () async {
+                    await Clipboard.setData(
+                        ClipboardData(text: fingerprint));
+                    showToast(translate('Copied'));
                   },
-                  child: Text(
-                    translate('Privacy Statement'),
-                    style: linkStyle,
-                  ).marginSymmetric(vertical: 4.0)),
-              InkWell(
-                  onTap: () {
-                    launchUrlString('https://rustdesk.com');
-                  },
-                  child: Text(
-                    translate('Website'),
-                    style: linkStyle,
-                  ).marginSymmetric(vertical: 4.0)),
-              Container(
-                decoration: const BoxDecoration(color: Color(0xFF016A7E)),
-                padding:
-                    const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
-                child: SelectionArea(
-                    child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          Text(
-                            translate('Slogan_tip'),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white),
-                          )
-                        ],
-                      ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.content_copy,
+                      size: 18,
+                      color: mutedColor,
                     ),
-                  ],
-                )),
-              ).marginSymmetric(vertical: 4.0)
-            ],
-          ).marginOnly(left: _kContentHMargin)
+                  ),
+                ),
+              ),
+            ),
+          ],
+          divider(),
+          infoRow('ID', _masked(myId, 3)),
+          const SizedBox(height: 6),
+          divider(),
+          linkRow('Privacy Statement', kVirtuxPrivacyUrl),
+          divider(),
+          linkRow('Website', kVirtuxWebsiteUrl),
+          const SizedBox(height: 18),
+          divider(),
+          const SizedBox(height: 14),
+          // Attribution required by the AGPL license: kept visible
+          // and readable (the old petroleum band became plain footer
+          // lines, exactly as the reference shows). The license text
+          // and the slogan that lived in the band move here too —
+          // nothing is dropped.
+          SelectionArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  translate('Based on RustDesk'),
+                  style: TextStyle(fontSize: 13, color: mutedColor),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.${license.isEmpty ? '' : '\n$license'}',
+                  style: TextStyle(fontSize: 13, color: mutedColor),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  translate('Slogan_tip'),
+                  style: TextStyle(fontSize: 13, color: mutedColor),
+                ),
+              ],
+            ),
+          ),
         ]),
       );
     });
