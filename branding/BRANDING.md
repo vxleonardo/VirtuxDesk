@@ -254,37 +254,30 @@ Registro da Etapa 05 do PROMPT MASTER (TELA 03). A aba Segurança foi auditada c
 - As chaves novas de idioma vivem no bloco Virtux no topo de `en.rs`/`pt_BR.rs`; os demais idiomas caem pro texto em inglês da chave até serem traduzidos, como nas etapas anteriores.
 - A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
 
-## Build — alvos Apple desligados por padrão (18/12/2026)
+## Etapa 06 — Rede: card único no formato da referência (18/12/2026)
 
-Correção do run 50152439934 (Flutter Tag Build, 17/12/2026), que fechou como **failure** sem nenhum job de build ter falhado.
+Registro da Etapa 06 do PROMPT MASTER (TELA 04). A aba Rede foi auditada contra a referência e contra o mapa da Etapa 00 (item 4): funcionalmente ela já era a referência (`_Network`/`_NetworkState` em `desktop_setting_page.dart`, com a trava própria `locked` de `mainIsInstalled()` + `_lock` "Unlock Network Settings" e o `preventMouseKeyBuilder`, intocados). Esta etapa foi só linguagem visual: **nenhum servidor, porta, protocolo, certificado, valor de opção ou padrão de segurança mudou** — só a apresentação das linhas dentro do card.
 
-### Causa
+### Auditoria item a item
 
-Nenhum job falhou de verdade (24 jobs success/skipped, incluindo o Windows x86_64 que gerou o exe entregue). Dois jobs foram **cancelados ainda na fila**, sem runner e sem nenhum step executado, no mesmo segundo (21:00:49Z, após ~15 min de fila): `aarch64-apple-darwin` (job do `build-for-macOS`) e `build rustdesk ios ipa` (`build-rustdesk-ios`) — os dois alvos Apple em runner macOS ARM. O macOS Intel (x86_64-apple-darwin) rodou e passou. Foi essa dupla de cancelamentos que rebaixou o run inteiro pra failure.
+| Item | Resultado | Evidência / correção |
+|---|---|---|
+| 1. Card único "Rede" | Corrigido | O `_Card(title: 'Network')` foi mantido; dentro dele, as linhas viraram linhas próprias (ícone 22 px em `_accentColor` + rótulo em `_kContentFontSize`) com divisor fino entre elas (`Divider` 1 px, `vdBorder` no claro e `white12` no escuro, recuado 38 px pra alinhar com o início do rótulo), no lugar dos `ListTile`s de Material com divisor de indent 16. |
+| 2. Servidor ID/Relay | Conforme (visual corrigido) | Linha de navegação com ícone `dns_outlined` (o mesmo de antes) e chevron à direita (`chevron_right` em `vdTextSecondary`/`white38`); o toque segue abrindo `showServerSettings(gFFI.dialogManager, setState)`, sem nenhuma alteração no diálogo nem nos valores. |
+| 3. Proxy Socks5/Http(s) | Conforme (visual corrigido) | Linha de navegação com chevron; o toque segue abrindo `changeSocks5Proxy()`. Ícone trocado de `network_ping_outlined` pra `account_tree_outlined`, que é o glifo de hierarquia da referência. Só o glifo mudou. |
+| 4. Switches no padrão vd + ajuda | Corrigido | Os três switches crus de Material viraram o padrão vd (trilho ativo `vdLime`, inativo `vdBorder`, thumb branca — os mesmos parâmetros do `_OptionSwitch` da Etapa 05). O ícone de ajuda ao lado do rótulo (`help_outline` 18 px) mostra o tooltip que já existia, com as mesmas mensagens compostas de antes; a espera do tooltip foi alinhada pros 350 ms do design system (Etapa 01; antes eram 1000 ms). Semântica preservada item a item: "Usar WebSocket" (`kOptionAllowWebSocket`) e "Permitir fallback TLS inseguro" (`kOptionAllowInsecureTLSFallback`) via `mainGetBoolOptionSync`/`mainSetBoolOption`; "Desabilitar UDP" (`kOptionDisableUdp`) lendo `mainGetOptionSync == 'Y'` e gravando `'Y'`/`'N'` via `mainSetOption`, exatamente como antes. Ícones aproximados dos da referência: WebSocket `web_asset_outlined` → `wifi`; TLS `no_encryption_outlined` → `lock_outlined`; UDP `lan_outlined` → `layers_outlined`. |
+| 5. Nada muda de comportamento | Conforme | Gates de visibilidade idênticos: `kOptionHideServerSetting`, `kOptionHideProxySetting`, `kOptionHideWebSocketSetting` (com `isWeb`), o `Offstage` quando os três estão ocultos, o bloco TLS/UDP dentro do `futureBuilder` de `mainIsUsingPublicServer()` (some em servidor público) e o "Desabilitar UDP" fora do modo `outgoingOnly`. Trava `locked` e `isOptionFixed` desabilitam os switches e as linhas de navegação como antes; os rótulos usam `disabledTextColor(context, !locked)`. |
+| 6. Nada some | Conforme | A aba Rede só tinha esses cinco itens (servidor, proxy, WebSocket, TLS, UDP) e os cinco continuam, na mesma ordem da referência. Nenhum outro bloco existia na aba. |
+| 7. Responsivo e tema escuro | Conforme | Rótulos em `Expanded`/`Flexible`, sem corte em janela estreita (quebram de linha em vez de sumir); chevron e switch com largura fixa. Divisores e cores derivam do tema/tokens (`vdBorder`/`white12`, `vdTextSecondary`/`white38`); sem redesenho do tema escuro (Etapa 19). |
 
-### Correção
+### Commits da Etapa 06
 
-Escopo de produto: o Virtux Desk é Windows-first (Android e Linux seguem no build); Apple está fora do produto. Os jobs Apple **não foram apagados** — foram desligados por condição, de forma reversível:
+- `a13bc70` — aba Rede no formato da referência (linhas com ícone, chevrons, switches vd)
 
-- `flutter-build.yml`: novo input de `workflow_call` **`build-apple`** (boolean, default `false`).
-- `flutter-build.yml`: `build-for-macOS` ganhou `if: ${{ inputs.build-apple }}`.
-- `flutter-build.yml`: `build-rustdesk-ios` passou a `if: ${{ inputs.upload-artifact && inputs.build-apple }}` (mantém a condição que já existia).
-- `flutter-tag.yml`: novo input de `workflow_dispatch` **`build_apple`** (boolean, default `false`), repassado ao build chamado como `build-apple: ${{ inputs.build_apple || false }}`. Em push de tag o input de dispatch não existe e o valor cai pra `false`.
+### Riscos pro build
 
-Com o input desligado, os dois jobs Apple nascem **skipped** — job skipped não rebaixa o run. Nenhum outro job, step ou permissão foi alterado (diff conferido linha a linha; parse YAML local OK nos dois arquivos).
-
-Efeitos colaterais esperados e aceitos:
-
-- `publish_unsigned` empacota os `.dmg` unsigned do macOS junto com os artefatos Windows, então fica skipped com Apple desligado. Ele já não rodava no run 50152439934 (o `needs` dele era justamente o job cancelado); o exe do Windows é publicado pelo próprio `build-for-windows-flutter`, sem depender dele.
-- `publish-signed-update-metadata` também tem `build-for-macOS` no `needs`, mas já é skipped neste fork (só roda em `rustdesk/rustdesk`).
-- Os outros chamadores do `flutter-build.yml` (`flutter-nightly.yml` e `flutter-ci.yml`) não foram tocados: herdam o default `false` e religam passando `build-apple: true` no `with:`.
-
-### Como reativar os alvos Apple
-
-- Disparo manual do **Flutter Tag Build**: marcar o input `build_apple = true`; ou
-- qualquer chamador do `flutter-build.yml`: passar `build-apple: true` no `with:`; ou
-- voltar o `default` do input pra `true` nos dois arquivos.
-
-### Aplicação
-
-Os dois arquivos de workflow foram editados e validados localmente, mas o conector GitHub não tem permissão de escrita em `.github/workflows` (403 nas APIs de git tree e de contents) — a subida deles é por **upload web no navegador**, como nas rodadas anteriores. Esta nota entra junto com essa subida. Nenhum build foi disparado: a prova do conserto é o próximo run autorizado fechar sem os jobs Apple (skipped) e sem o carimbo de failure pelos cancelamentos.
+- Sem toolchain local: conferência sintática (delimitadores balanceados no arquivo inteiro pós-edição: `{}` 450/450, `()` 2072/2072, `[]` 199/199) e relida do remoto pós-push, byte a byte idêntica à edição local.
+- As linhas novas são `Row`/`InkWell` comuns dentro do `_Card` existente, sem `LayoutBuilder` nem altura intrínseca — risco estrutural menor que o das Etapas 03–05.
+- Ícones usados são todos do conjunto Material padrão (`dns_outlined`, `account_tree_outlined`, `wifi`, `lock_outlined`, `layers_outlined`, `chevron_right`, `help_outline`).
+- Nenhuma chave de idioma nova: os rótulos reusam as chaves existentes (`Network`, `ID/Relay Server`, `Socks5/Http(s) Proxy`, `Use WebSocket`, `Allow insecure TLS fallback`, `Disable UDP` e as dicas `websocket_tip`, `allow-insecure-tls-fallback-tip`, `disable-udp-tip`).
+- A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
