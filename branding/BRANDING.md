@@ -82,3 +82,57 @@ Nesta versão, o `libs/hbb_common` é um submódulo e o `src/config.rs` dele **n
   - `res/icon.ico` e `res/icon.png` — ícones usados por instalador/serviço; avaliar a troca pelo `virtux-desk.ico` e pelo `01-icone-app.png`.
 - [ ] **Nome do app na janela e na tela Sobre**: vem de `hbb_common::config::APP_NAME` (`libs/hbb_common/src/config.rs`, linha 71, padrão `"RustDesk"`), exposto por `src/common.rs::get_app_name` e, no Windows, por `get_rustdesk_app_name` (`src/flutter.rs`, linha 228). Pra virar "Virtux Desk", acrescentar no passo de CI "Apply Virtux Desk embedded server" a substituição do valor inicial de `APP_NAME` no `config.rs` do submódulo, com a mesma técnica das constantes do servidor. Não editar o submódulo no Git.
 - [ ] **Links da tela Sobre**: a tela Sobre (desktop) ainda aponta pra `https://rustdesk.com` e `https://rustdesk.com/privacy.html` (`flutter/lib/desktop/pages/desktop_setting_page.dart`) e mostra "Copyright © Purslane Tech Pte. Ltd." (licença AGPL — manter o copyright). Trocar os links por páginas da Virtux é uma decisão separada.
+
+## Etapa 01 — Design tokens, fonte e componentes compartilhados (18/12/2026)
+
+Registro da Etapa 01 do PROMPT MASTER, executada sobre a master depois da auditoria da Etapa 00 (`branding/ETAPA-00-MAPA.md`). Nenhuma tela nova foi redesenhada nesta etapa.
+
+### Tokens finais (`MyTheme` em `flutter/lib/common.dart`)
+
+| Token | Valor | Aplicação |
+| --- | --- | --- |
+| `vdPetrol` | `#012933` | petróleo da marca (sidebar, cartão Nova conexão) |
+| `vdPetrolDeep` | `#01222A` | petróleo profundo (gradientes) |
+| `vdPetrolLight` | `#0A3D4D` | petróleo claro (item selecionado) |
+| `vdLime` | `#ABDF2E` | verde Virtux (ações, rádios, switches) |
+| `vdContentBg` | `#F5F4F0` | fundo claro das telas novas (era `#F7F5F1` na rodada 3) |
+| `vdSurface` | `#FFFFFF` | superfície dos cards novos |
+| `vdTextDark` | `#10242B` | texto principal no claro (era `#14313A` na rodada 3) |
+| `vdTextSecondary` | `#64748B` | texto secundário (novo; substitui as opacidades improvisadas da rodada 3) |
+| `vdBorder` | `#D6DBDD` | borda clara dos cards (substitui o literal `#E3E0DA`) |
+| `vdDarkSurface` | `#082F38` | superfície escura (criado; aplicação nas etapas 13/14/17) |
+| `vdTextOnDark` | `#F8FAFC` | texto sobre escuro (criado) |
+| `vdError` | `#DC4545` | erro/destrutivo nas telas novas (substitui o literal `#E04F5F` da rodada 3) |
+| `vdWarn` | `#D99B24` | avisos (ícone do banner de instalação; diferente de `kColorWarn` `#F5853B`, cor de status que fica) |
+| `vdBannerBg` | `#F3EDE2` | fundo do banner de instalação |
+| `vdFontFamily` | `Manrope` | fonte padrão do app (constante) |
+
+Tokens da rodada 2 (`accent #016A7E`, `accent50/80`, `idColor #5E940F`, `button`) mantidos intocados. As cores globais de erro do app (`Colors.redAccent`, `error` do tema e a cor de erro de `_msgboxColor` em `common.dart`) NÃO foram trocadas: fora do escopo da etapa, risco de regressão visual fora do redesign.
+
+### Fonte Manrope embutida (offline)
+
+- Arquivo variável (pesos 200–800) em `flutter/assets/fonts/Manrope.ttf`; família `Manrope` declarada no `flutter/pubspec.yaml`, no mesmo formato das demais fontes.
+- `MyTheme.lightTheme` e `MyTheme.darkTheme` com `fontFamily: 'Manrope'` (`MyTheme.vdFontFamily`). Se o arquivo não estiver presente, o Flutter cai pra fonte da plataforma.
+- IDs grandes com números tabulares (`FontFeature('tnum')`): ID do cartão "Seu dispositivo" (home), campo de ID do cartão "Nova conexão" e ID na linha de recentes (`PeerTableRow`). O campo do cartão Nova conexão trocou a fonte `WorkSans` por Manrope (a WorkSans não é mais referenciada em `lib/`).
+
+### Componentes compartilhados
+
+- **Breadcrumb unificado**: novo widget `VdBreadcrumb` (+ `VdCrumb`) em `flutter/lib/common/widgets/vd_breadcrumb.dart`, usado pela home desktop e pela página de configurações. Na rodada 3 o breadcrumb estava duplicado nos dois arquivos; o visual é idêntico.
+- Componentes novos da rodada 3 padronizados só nos tokens `vd*`: `_Card`, `_VdPanel`, `_VdRadio`, `_OptionSwitch` (track desligado agora é `vdBorder`), `_VdThemeOption`/`_VdThemePreview`, `RemoteIdConnectCard`, `PeerTableRow` e os cards/campos da home. Raios já consistentes (16 nos cards, 10 nos campos/botões) foram mantidos.
+- Tooltips dos componentes novos com `waitDuration` de 350 ms (padrão do documento): ajuda do cartão Nova conexão (era 300 ms) e os tooltips de atualizar/alterar senha do cartão "Seu dispositivo".
+- Ícones da marca conferidos, sem mudança: `loadIcon()` aponta pra `assets/icon.png` (fallback `assets/icon.svg`) e `loadLogo()` resolve `assets/logo_light.png`/`logo_dark.png`/`logo.png`.
+
+### Parcial / pendente (registrado no mapa da Etapa 00)
+
+- Durações de microinteração do documento (hover 120 ms, abertura de menu 140 ms, escala 0,98 etc.) não são configuráveis nos widgets padrão do Flutter nem no `mod_menu` sem trocar widgets; ficam pra auditoria da Etapa 20.
+- Literais decorativos internos da prévia de tema (`#E8E6E1`, barras da miniatura) mantidos: são o desenho da miniatura, não superfície da interface.
+- `vdDarkSurface` e `vdTextOnDark` criados e prontos, ainda não aplicados (sessão remota e CM são das etapas 13/14/17).
+
+### Commits da Etapa 01
+
+- `c42dca2` — tokens do documento + Manrope como fonte do tema (`flutter/lib/common.dart`)
+- `699a69a` — declaração da família Manrope (`flutter/pubspec.yaml`)
+- `14df9b0` — `VdBreadcrumb` novo + home nos tokens
+- `8abce9a` — configurações com `VdBreadcrumb` e tokens
+- `20557b5` — cartão Nova conexão (Manrope tabular, `vdSurface`, tooltip 350 ms)
+- `df1bf1f` — `PeerTableRow` com números tabulares
