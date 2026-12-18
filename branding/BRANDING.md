@@ -170,3 +170,32 @@ Registro da Etapa 02 do PROMPT MASTER: a moldura compartilhada (sidebar + estrut
 - `ade3f46` — `VdSidebar` compartilhada (`flutter/lib/common/widgets/vd_sidebar.dart`)
 - `993c097` — home usa a `VdSidebar` (breakpoint de 900 px, pedidos de seção entre páginas)
 - `80c4d80` — configurações com a `VdSidebar` e navegação de volta pras seções da home
+
+## Etapa 03 — Tela inicial: auditoria fina e correção de lacunas (18/12/2026)
+
+Registro da Etapa 03 do PROMPT MASTER (TELA 01). A home da rodada 3 foi auditada item a item contra a especificação e contra o layout antigo (`buildLeftPane`/`buildIDBoard`/`buildPasswordBoard2`, que seguem vivos só no modo incoming-only). Sem reconstrução: só correções pontuais.
+
+### Auditoria item a item
+
+| Item | Resultado | Evidência / correção |
+|---|---|---|
+| 1. Seu dispositivo | Conforme, com 1 absorção registrada | ID real (`serverModel.serverId`), copiar por botão e por toque duplo, senha temporária com olho (`_vdPasswordVisible`), regenerar (`mainUpdateTemporaryPassword`, só quando `showOneTime`, igual ao cartão antigo) e lápis pras configurações de segurança (`switch2page(SettingsTabKey.safety)`, oculto com `isDisableSettings`). O botão ⋮ do cartão de ID antigo só abria as Configurações: a função segue acessível pelo item Configurações da sidebar compartilhada (Etapa 02). O texto de dica `desk_tip` do painel antigo não foi carregado pro layout novo porque a referência da Tela 01 o substitui pela linha de status do dispositivo. Aviso de senha pré-definida (`buildPresetPasswordWarning`) segue renderizado no conteúdo novo. |
+| 2. Nova conexão | Conforme, com limitação registrada | `RemoteIdConnectCard`: autocomplete/histórico (`RawAutocomplete` + `AllPeersLoader`), Enter no campo dispara `onConnect()` (`onSubmitted`), botão Conectar lima + chevron com o menu real (transferir arquivo, câmera, terminal, tunelamento TCP — com os mesmos gates do app — e submenu Solicitar aprovação). Erros e diálogos continuam dentro do `connect()` existente, intocado. Limitação: o fluxo atual não expõe estado de "conectando" no botão (a conexão abre janela/diálogo próprios), então nenhum estado visual novo foi inventado. |
+| 3. Dispositivos recentes | Conforme, com correção | `PeerTableRow` reusa modelo, `connectInPeerTab` e o menu contextual real do `RecentPeerCard` (`_buildPopupMenuEntry`); nome cai alias → hostname → username → ID formatado; ícone do SO (`getPlatformImage`); status real com ponto + Online/Offline; busca ligada aos globais `peerSearchText`; alternância lista/grade persistida (`kOptionPeerCardUiType`); multisseleção preservada. Correção: o texto de status agora usa `Flexible` + ellipsis pra não estourar a coluna em janela estreita (commit `e2e722c`). |
+| 4. Aviso de instalação | Corrigido | O banner discreto já existia (só Windows não instalado, botão chama `mainGotoInstall()`), mas a explicação de UAC do cartão original (chave `install_tip`, presente em en + pt_BR) tinha se perdido. Restaurada como tooltip (350 ms) num ícone de informação do banner, sem texto novo (commit `e89c8da`). |
+| 5. Cartões de ajuda/estado | Corrigido | Os cartões de `buildHelpCards` (daemon não instalado, erro de sistema, permissões do macOS, Wayland/DRM, versão inferior) continuam renderizando na home nova via `_buildVdBottomCards`. Duas correções: (a) com Windows não instalado, o banner tinha prioridade sobre o cartão de erro de sistema — invertido pro comportamento do layout antigo, em que `systemError` aparece antes do cartão de instalação (commit `53ea4c4`); (b) `buildInstallCard` ainda usava o gradiente rosa do upstream — restilizado pra linguagem Virtux Desk (superfície + borda `vd*`, textos e botão em petróleo/tema), valendo também pro painel incoming-only, sem mudar estrutura, condições nem o botão de fechar (commit `53ea4c4`). O cartão de atualização do upstream segue inerte: a trava de atualização da rodada 2 impede a URL de update, como desenhado. |
+| 6. Responsivo do conteúdo | Corrigido | `_buildVdCardsRow` agora usa `LayoutBuilder`: abaixo de 700 px de largura de conteúdo, "Seu dispositivo" e "Nova conexão" empilham em uma coluna. Na seção de recentes, abaixo de 560 px a busca vai pra uma linha própria (com o alternador de visualização) e preenche a largura, sem sumir nem empurrar o título. Colunas da tabela (flex 5/3/3 + ações fixas de 76 px, alinhadas ao cabeçalho) mantêm nome/ID/status/botões visíveis, com ellipsis onde cabe (commit `09b3557`). A moldura (sidebar que recolhe aos 900 px) é da Etapa 02 e não foi tocada. |
+| 7. Tema escuro | Conforme | Cartões, busca, alternador, cabeçalhos e a tabela usam os equivalentes do tema no escuro (`cardColor`, texto do tema, `white12`), e o cartão de conexão mantém o gradiente petróleo nos dois temas, como na referência. O banner de instalação mantém fundo bege claro com texto escuro nos dois temas (legível por construção). Com o restyle do item 5, os cartões de ajuda também passaram a derivar cores do tema no escuro. O redesenho escuro completo continua sendo a Etapa 19. |
+
+### Commits da Etapa 03
+
+- `e89c8da` — banner de instalação mantém a explicação de UAC (`install_tip`) em tooltip de informação
+- `53ea4c4` — cartões de ajuda/instalação na linguagem vd; erro de sistema volta a ter prioridade sobre o banner
+- `09b3557` — responsivo do conteúdo da home (cards empilham < 700 px; busca dos recentes ganha linha própria < 560 px)
+- `e2e722c` — status da `PeerTableRow` com ellipsis em vez de overflow
+
+### Riscos pro build
+
+- Sem toolchain local: conferência sintática (delimitadores balanceados nos dois arquivos) e relida do remoto pós-push, idêntica às edições. Os pontos sensíveis são os dois `LayoutBuilder` novos na home (conteúdo e recentes): ambos recebem largura limitada pela moldura; a seção de recentes está dentro de `Expanded`, então a altura também é limitada.
+- O restyle de `buildInstallCard` muda o visual dos cartões de ajuda também no modo incoming-only (mesmo widget compartilhado) — mudança visual intencional e registrada, sem mudança de comportamento.
+- A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
