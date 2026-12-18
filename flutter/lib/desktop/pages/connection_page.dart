@@ -496,7 +496,7 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                 ),
               ),
               Tooltip(
-                waitDuration: Duration(milliseconds: 300),
+                waitDuration: const Duration(milliseconds: 350),
                 message: translate("id_input_tip"),
                 child: Icon(
                   Icons.help_outline_outlined,
@@ -515,7 +515,7 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
           ).marginOnly(bottom: 6),
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: MyTheme.vdSurface,
               borderRadius: BorderRadius.circular(10),
             ),
             child: RawAutocomplete<Peer>(
@@ -582,7 +582,8 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                       keyboardType: TextInputType.visiblePassword,
                       focusNode: fieldFocusNode,
                       style: const TextStyle(
-                        fontFamily: 'WorkSans',
+                        fontFamily: MyTheme.vdFontFamily,
+                        fontFeatures: [FontFeature('tnum')],
                         fontSize: 22,
                         height: 1.4,
                         color: MyTheme.vdTextDark,
