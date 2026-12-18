@@ -670,3 +670,78 @@ Registro da Etapa 15 do PROMPT MASTER (TELA 11, o menu do raio na barra flutuant
 - O ícone de Bloquear entrada é lido do `BlockInputState` na montagem do menu (o menu reconstrói a cada abertura); o rótulo continua reativo via `Obx` como antes — se o estado mudar com o menu aberto, o rótulo atualiza e o ícone acompanha na próxima abertura.
 - O passe de limpeza de divisores roda também nas chamadas de registro de atalhos (`registerToolbarShortcuts`), onde a lista é descartada: ele só filtra divisores, sem efeitos colaterais sobre itens ou registros.
 - A conferência visual real contra a referência (print do menu aberto nos dois temas, grupos com itens condicionais ausentes, dica de atalho ao lado do ícone) depende do build, conforme os critérios de aceite do documento.
+
+## Etapa 16 — Menu de exibição da sessão e submenus: indicadores vd, ícones e seleção de monitor legível (18/12/2026)
+
+Registro da Etapa 16 do PROMPT MASTER (TELA 12, o menu de exibição na barra flutuante e seus submenus). Etapa só de visual: **nenhum comportamento mudou** — cada escolha grava e aplica pelas mesmas vias de antes (`sessionSetViewStyle`, `sessionSetScrollStyle`, `sessionSetImageQuality`, `sessionPeerOption` + `sessionChangePreferCodec`, `sessionChangeResolution`, `sessionToggleOption`, `sessionSetDisplaysAsIndividualWindows`, `sessionSetUseAllMyDisplaysForTheRemoteSession`), nas mesmas condições de exibição. Arquivo único de código: `flutter/lib/desktop/widgets/remote_toolbar.dart`. `toolbar.dart` **não** foi tocado: os itens (`TRadioMenu`/`TToggleMenu`) são consumidos exatamente como já vinham.
+
+**Auditoria contra o código real (conferido nesta etapa, sem confiar em memória):**
+
+- **Onde o menu nasce:** `_DisplayMenu`/`_DisplayMenuState` monta, via `_IconSubmenuButton` (tooltip "Display Settings", `assets/display.svg`), a lista: `ScreenAdjustor.adjustWindow`, `viewStyle` (rádios de escala + controles de escala personalizada), `scrollStyle`, submenu Qualidade de imagem, submenu Codec, `_ResolutionsMenu` (submenu, só conexão padrão), submenu Tela virtual (condicional), `cursorToggles` (só conexão padrão), `Divider`, `toggles`, e o bloco do modo privado ao final (item único ou submenu). Os itens vêm das funções de `toolbar.dart` (`toolbarViewStyle`, `toolbarImageQuality`, `toolbarCodec`, `toolbarCursor`, `toolbarDisplayToggle`, `toolbarPrivacyMode`) — as mesmas que registram os atalhos da sessão.
+- **Como renderiza:** primitivas Material do MenuAnchor (`SubmenuButton`/`MenuItemButton`/`CheckboxMenuButton`/`RadioMenuButton`) embrulhadas nas primitivas locais `MenuButton`/`CkbMenuButton`/`RdoMenuButton`/`_SubmenuButton`. Superfície, borda e raio seguem o que as Etapas 11/14 deixaram (tema de menus do app + `_ToolbarTheme.defaultMenuStyle`) — esta etapa não mexeu em superfície.
+- **Divergência do briefing (1):** no mapa da Etapa 00 este menu é o **item 12** (o item 10 é a barra flutuante, Etapa 14). O briefing citava o item 10; o conteúdo auditado e alterado é o do item 12.
+- **Divergência do briefing (2): tela cheia NÃO é item deste menu.** Não existe item de fullscreen no `_DisplayMenu`; alternar tela cheia mora na alça da barra recolhida (`_DraggableShowHide`, botão "Fullscreen"/"Exit Fullscreen") e nos atalhos — território da Etapa 14, intocado. O `_DisplayMenu` só recebe `setFullscreen` como callback pro `ScreenAdjustor` sair da tela cheia ao ajustar a janela.
+- **Divergência do briefing (3): seleção de monitor NÃO mora dentro do menu de exibição** — é botão/menu próprio da barra (`_MainMonitorSwitchButton` + `_MonitorMenu`). Foi tratada nesta etapa porque o item 2 da tarefa a nomeia expressamente; dentro do menu de exibição, monitores só aparecem como os toggles "Mostrar telas como janelas individuais" e "Usar todas as telas na sessão remota".
+- **Inventário real × referência:** todos os itens da Tela 12 existem de verdade — Ajustar janela; Escala original/adaptada/personalizada; Rolagem automática/barra/nas bordas; Qualidade de imagem (submenu, com Personalizada abrindo o diálogo existente `customImageQualityDialog`); Codec (submenu: Automático — rotulado com o codec real da sessão quando ele é o ativo —, VP8, VP9, AV1, H264, H265, cada um condicionado aos codecs alternativos da sessão); Resolução (submenu: original, ajustar à local, personalizada em tela virtual, e a lista real de resoluções); Mostrar cursor remoto; Seguir cursor remoto; Seguir janela remota ativa; Exibir monitor de qualidade; Desativar som ("Mute"); Permitir copiar e colar arquivos; Desabilitar área de transferência; Bloquear após o fim da sessão; Usar todas as telas; Modo privado. **Itens reais que a referência não desenha (mantidos, nas mesmas condições):** "Ampliar cursor" (zoom cursor), "Mostrar telas como janelas individuais", "Cor verdadeira (4:4:4)" (condicional a codec AV1/VP9), submenu "Tela virtual" (condicional), controle de espessura da borda (junto de Rolagem nas bordas) e os controles da escala personalizada (slider com botões −/+).
+- **Grupos e divisores:** a estrutura já nascia agrupada como a referência (Ajustar janela + divisor; escala; rolagem + divisor; submenus; divisor; toggles de cursor; divisor; toggles; privacidade separada quando vira submenu) — nenhum divisor foi adicionado ou removido nesta etapa.
+- **Modo privado — estado real visível:** o valor do item continua sendo o estado verdadeiro (`privacyModeState.isNotEmpty` = ligado; inativo e sem permissão = o item nem aparece; com mais de uma implementação, vira submenu com um toggle por implementação). Com o indicador vd, ligado lê lima; nenhum estado foi inventado ou fixado.
+- **Sliders e sub-fluxos intocados (item 4 da tarefa):** o slider da escala personalizada (`_CustomScaleMenuControls`) e o da espessura da borda (`EdgeThicknessControl`) seguem com `colorScheme.primary` (accent). Pintar só a trilha de lima sem corrigir o contraste do polegar retangular (que desenha o valor em texto branco) recriaria o problema de legibilidade registrado na Etapa 14 — fica como está, registrado. O diálogo de qualidade personalizada não foi tocado.
+
+### Auditoria item a item (menu de exibição × referência)
+
+| Item | Resultado | Evidência / condição real (inalterada) |
+|---|---|---|
+| Ajustar janela | ✅ Ícone novo `Icons.crop_free` | `ScreenAdjustor.adjustWindow`; só aparece quando a janela pode ser ajustada; divisor próprio já existia |
+| Escala original / adaptada / personalizada | ✅ Indicador vd (rádio lima) | `toolbarViewStyle` → `RdoMenuButton`; valores `sessionGetViewStyle` reais; personalizada mantém o menu aberto e revela os controles (comportamento preservado) |
+| Controles da escala personalizada (slider + −/+) | ✅ Conforme (intocado de propósito) | `_CustomScaleMenuControls`; ver nota de sliders acima |
+| Rolagem automática | ✅ Ícone novo `Icons.play_arrow_outlined` + rádio vd | Só visível com escala original/personalizada e imagem transbordando; grava `sessionSetScrollStyle` |
+| Barra de rolagem | ✅ Ícone novo `Icons.view_sidebar_outlined` + rádio vd | Idem |
+| Rolagem nas bordas | ✅ Ícone novo `Icons.select_all` + rádio vd | Idem + `EdgeThicknessControl` intocado (não-web) |
+| Qualidade de imagem (submenu) | ✅ Ícone novo `Icons.image_outlined`; rádios vd dentro | `toolbarImageQuality`: Melhor/Balanceada/Otimizar resposta/Personalizada (abre o diálogo existente) |
+| Codec (submenu) | ✅ Ícone novo `Icons.movie_outlined`; rádios vd dentro | `toolbarCodec`: ativo vem da sessão real (`kOptionCodecPreference`); "Automático" rotulado com o codec em uso quando ativo; itens condicionados aos codecs da sessão |
+| Resolução (submenu) | ✅ Ícone novo `Icons.monitor_outlined`; rádios vd dentro | `_ResolutionsMenu`: original / ajustar à local / personalizada (tela virtual) / lista real; some quando não há o que escolher (≤1 resolução, todos os monitores, sem teclado) |
+| Tela virtual (submenu, condicional) | ✅ Ícone novo `Icons.devices_outlined` | `showVirtualDisplayMenu(ffi)` + conexão padrão; filhos intocados |
+| Mostrar cursor remoto | ✅ Indicador vd (checkbox lima, check petróleo) | `toolbarCursor`; condições de plataforma/cursor embutido/Wayland preservadas |
+| Seguir cursor remoto | ✅ Indicador vd | Idem; condições (versão do par ≥ 1.2.4, 2+ telas, fora de "todos os monitores") preservadas |
+| Seguir janela remota ativa | ✅ Indicador vd | Idem ("Follow remote window focus") |
+| Ampliar cursor (extra, fora da referência) | ✅ Indicador vd | Idem; só fora da escala original |
+| Exibir monitor de qualidade | ✅ Indicador vd | `toolbarDisplayToggle`; sempre presente |
+| Desativar som | ✅ Indicador vd | Conexão padrão + permissão de áudio |
+| Permitir copiar e colar arquivos | ✅ Indicador vd | Condições de versão/plataforma e permissão de arquivo preservadas; desabilitado em somente-visualização |
+| Desabilitar área de transferência | ✅ Indicador vd | Teclado + permissão de clipboard; em somente-visualização nasce marcado e desabilitado (estado real) |
+| Bloquear após o fim da sessão | ✅ Indicador vd | Teclado, par não-Android |
+| Mostrar telas como janelas individuais | ✅ Indicador vd | Multi-display + condições de privacidade/toolbar de monitores |
+| Usar todas as telas na sessão remota | ✅ Indicador vd | Multi-display + 2+ telas locais |
+| Cor verdadeira (4:4:4) (extra, fora da referência) | ✅ Indicador vd | Só com codec AV1/VP9 e par ≥ 1.2.4 |
+| Modo privado (item único ou submenu) | ✅ Indicador vd; estado real | Ver auditoria acima; condições de suporte/permissão do par preservadas |
+
+### Seleção de monitor (menu próprio da barra, item 2 da tarefa)
+
+| Peça | Resultado | Legibilidade |
+|---|---|---|
+| Tile do monitor atual (`buildMonitorList`) | ✅ `blueColor`/`hoverBlueColor` → `_ToolbarTheme.tileActiveColor` (vdLime), hover também lima | O sinal de "atual" não some sob o mouse; mesmo lima dos estados ativos da Etapa 14 |
+| Número do monitor atual (`buildOneMonitorButton`) | ✅ `blueColor` → `MyTheme.vdPetrolDeep` | O número assenta sobre o glifo de tela **sempre branco**: lima sobre branco sumiria (armadilha registrada na Etapa 14); petróleo escuro sobre branco é o maior contraste disponível |
+| Mapa "todos os monitores" dentro do menu | ✅ Preenchimento do atual `blueColor` → `vdLime`, número `Colors.white` → `vdPetrolDeep` | Mesmo pareamento lima + texto petróleo dos botões primários (Etapas 08/12); retângulos inativos seguem brancos com número cinza |
+| Tiles/números inativos | ✅ Conforme (mantidos) | Cinzas `inactiveColor`/`hoverInactiveColor` assentam sobre a superfície clara do menu e sobre a barra escura |
+| Mapa do botão da barra (`buildMonitorMenu`, preenchimento `black38`) e botão cíclico (`_MainMonitorSwitchButton`, número preto) | ✅ Conforme (mantidos) | São o glifo do botão da barra, não a seleção dentro do menu — território da Etapa 14 |
+| `blueColor`/`hoverBlueColor` | ℹ️ Viraram constantes de paleta sem uso neste arquivo | Comentário do `_ToolbarTheme` atualizado; constantes mantidas (não apagar paleta em etapa visual) |
+
+### O que mudou (só visual)
+
+- **Indicadores vd nas primitivas compartilhadas:** novo `_vdSessionMenuTheme` (`remote_toolbar.dart`), aplicado via `Theme` dentro de `CkbMenuButton` e `RdoMenuButton`: selecionado = preenchimento `vdLime`; check do checkbox em `vdPetrolDeep`; desabilitado + selecionado = lima a 50% (continua lendo desabilitado); não-selecionado = padrão do tema ambiente. O `copyWith` parte do tema corrente, preservando splash/forma das Etapas 01/07. **Efeito colateral coerente, registrado:** as mesmas primitivas servem ao submenu de resoluções (parte deste menu), ao checkbox "Mostrar telas como janelas individuais" do menu de monitores e ao menu de teclado — menus da mesma barra, mesma linguagem de indicador. Nenhuma fiação mudou (`_menuDismissCallback`, `onChanged`, `closeOnActivate` idênticos).
+- **Ícones nos itens que a referência desenha com ícone**, via `_vdMenuIconRow` (glifo 20 px + vão 12 px + rótulo flexível, o padrão da Etapa 15): Ajustar janela, os três itens de rolagem e as entradas de submenu Qualidade de imagem, Codec, Resolução e Tela virtual. Sem ícone, como na referência: rádios de escala, toggles de cursor/exibição e modo privado.
+- **Seleção de monitor no esquema vd** (tabela acima): tile e mapa em lima, números em petróleo escuro onde o fundo é claro.
+
+### Commits da Etapa 16
+
+- `2064497` — indicadores de rádio/checkbox dos menus de sessão em vdLime nas primitivas compartilhadas (`CkbMenuButton`/`RdoMenuButton` + `_vdSessionMenuTheme`)
+- `968495e` — ícones nos itens do menu de exibição (Ajustar janela, rolagem, submenus de qualidade/codec/resolução/tela virtual) via `_vdMenuIconRow`
+- `00ec447` — seleção de monitor no esquema vd com números legíveis (tile lima, número petróleo, mapa lima/petróleo) + comentário do `_ToolbarTheme`
+
+### Riscos pro build
+
+- Sem toolchain local: delimitadores balanceados pós-edição no arquivo final ({} 558/558, () 1872/1872, [] 102/102) e relida do remoto pós-push byte a byte idêntica ao estágio final local nos 3 commits de código.
+- O `Theme` dentro das primitivas alcança o indicador porque `CheckboxMenuButton`/`RadioMenuButton` leem `CheckboxThemeData`/`RadioThemeData` do tema ambiente na posição do botão — o embrulho é ancestral direto do botão. O tema global do app não muda: páginas de configurações e demais telas seguem com os indicadores do tema (fora do escopo desta etapa).
+- `MaterialStateProperty.resolveWith` com resolvedor retornando `null` fora do selecionado = sem opinião, cai no padrão do framework — mesmo idioma do restante do arquivo (`MaterialStatePropertyAll`, `MaterialState.values`).
+- Ícones novos: todos do Material padrão — `crop_free` e `select_all` são antigos; as variantes outlined (`play_arrow_outlined`, `view_sidebar_outlined`, `image_outlined`, `movie_outlined`, `devices_outlined`, `monitor_outlined`) seguem a linha dos outlined já usados nas Etapas 11/15.
+- A conferência visual real contra a referência (menu aberto nos dois temas, submenu de codec com o ativo real, mapa de monitores com 2+ telas, item desabilitado+marcado pra confirmar o lima a 50%) depende do build, conforme os critérios de aceite do documento.
