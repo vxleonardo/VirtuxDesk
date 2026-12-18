@@ -1142,13 +1142,30 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   Widget _buildVdCardsRow(BuildContext context) {
     final isOutgoingOnly = bind.isOutgoingOnly();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (!isOutgoingOnly) Expanded(child: _buildVdDeviceCard(context)),
-        if (!isOutgoingOnly) const SizedBox(width: 20),
-        Expanded(child: RemoteIdConnectCard()),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Virtux Desk ETAPA 03 (master doc section 6): when the content
+        // area gets narrow, the two cards stack in a single column
+        // instead of squeezing side by side.
+        if (!isOutgoingOnly && constraints.maxWidth < 700) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildVdDeviceCard(context),
+              const SizedBox(height: 20),
+              RemoteIdConnectCard(),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!isOutgoingOnly) Expanded(child: _buildVdDeviceCard(context)),
+            if (!isOutgoingOnly) const SizedBox(width: 20),
+            Expanded(child: RemoteIdConnectCard()),
+          ],
+        );
+      },
     );
   }
 
@@ -1337,40 +1354,66 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final titleColor = isDark
         ? Theme.of(context).textTheme.titleLarge?.color
         : MyTheme.vdTextDark;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                translate('Recent Devices'),
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  color: titleColor,
-                ),
+    final title = Text(
+      translate('Recent Devices'),
+      style: TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.w700,
+        color: titleColor,
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Virtux Desk ETAPA 03 (master doc section 6): on narrow content
+        // the search field moves to its own row, where it can shrink
+        // without disappearing or pushing the title off screen.
+        final Widget header;
+        if (constraints.maxWidth < 560) {
+          header = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                      child: _buildVdPeerSearchField(context, fillWidth: true)),
+                  const SizedBox(width: 10),
+                  _buildVdViewToggle(context),
+                ],
               ),
+            ],
+          );
+        } else {
+          header = Row(
+            children: [
+              Expanded(child: title),
+              _buildVdPeerSearchField(context),
+              const SizedBox(width: 10),
+              _buildVdViewToggle(context),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            header,
+            const SizedBox(height: 10),
+            _buildVdRecentHeader(context),
+            Expanded(
+              child: Obx(() => peerCardUiType.value == PeerUiType.grid
+                  ? RecentPeersView(menuPadding: kDesktopMenuPadding)
+                  : RecentPeersView(
+                      menuPadding: kDesktopMenuPadding,
+                      peerCardBuilder: (peer) => PeerTableRow(
+                        peer: peer,
+                        menuPadding: kDesktopMenuPadding,
+                      ),
+                    )),
             ),
-            _buildVdPeerSearchField(context),
-            const SizedBox(width: 10),
-            _buildVdViewToggle(context),
           ],
-        ),
-        const SizedBox(height: 10),
-        _buildVdRecentHeader(context),
-        Expanded(
-          child: Obx(() => peerCardUiType.value == PeerUiType.grid
-              ? RecentPeersView(menuPadding: kDesktopMenuPadding)
-              : RecentPeersView(
-                  menuPadding: kDesktopMenuPadding,
-                  peerCardBuilder: (peer) => PeerTableRow(
-                    peer: peer,
-                    menuPadding: kDesktopMenuPadding,
-                  ),
-                )),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -1409,10 +1452,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           ));
   }
 
-  Widget _buildVdPeerSearchField(BuildContext context) {
+  Widget _buildVdPeerSearchField(BuildContext context,
+      {bool fillWidth = false}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      width: 240,
+      width: fillWidth ? double.infinity : 240,
       height: 40,
       decoration: BoxDecoration(
         color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
