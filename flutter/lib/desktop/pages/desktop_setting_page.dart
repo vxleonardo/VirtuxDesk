@@ -2557,82 +2557,201 @@ class _AccountState extends State<_Account> {
     return ListView(
       controller: scrollController,
       children: [
-        _Card(title: 'Account', children: [accountAction(), useInfo()]),
+        _Card(title: 'Account', children: [accountInfo()]),
       ],
     ).marginOnly(bottom: _kListViewBottomMargin);
   }
 
-  Widget accountAction() {
-    return Obx(() => _Button(
-        gFFI.userModel.userName.value.isEmpty
-            ? 'Login'
-            : '${translate('Logout')} (${gFFI.userModel.accountLabelWithHandle})',
-        () => {
-              gFFI.userModel.userName.value.isEmpty
-                  ? loginDialog()
-                  : logOutConfirmDialog()
-            }));
-  }
-
-  Widget useInfo() {
-    return Obx(() => Offstage(
-          offstage: gFFI.userModel.userName.value.isEmpty,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Builder(builder: (context) {
-              final avatarWidget = _buildUserAvatar();
-              return Row(
+  // Virtux Desk (Etapa 08): the account card follows the reference
+  // layout — avatar, status/name and the action button in one row.
+  // The state shown is the real one from gFFI.userModel: the open
+  // source server has no account backend, so today this tab shows
+  // the logged out state and the button opens the existing login
+  // dialog. Nothing here invents a user or a connected status.
+  Widget accountInfo() {
+    return Obx(() {
+      final loggedIn = gFFI.userModel.userName.value.isNotEmpty;
+      final avatar = loggedIn ? _buildUserAvatar() : _personAvatar(context);
+      final texts = loggedIn ? _loggedInTexts() : _loggedOutTexts();
+      final button = loggedIn ? _logoutButton() : _loginButton();
+      return LayoutBuilder(builder: (context, constraints) {
+        // Narrow content: keep avatar + texts on the first row and
+        // move the button below instead of squeezing the texts.
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  if (avatarWidget != null) avatarWidget,
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          gFFI.userModel.displayNameOrUserName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        SelectionArea(
-                          child: Text(
-                            '@${gFFI.userModel.userName.value}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color:
-                                  Theme.of(context).textTheme.bodySmall?.color,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  avatar,
+                  const SizedBox(width: 14),
+                  Expanded(child: texts),
                 ],
-              );
-            }),
-          ),
-        )).marginOnly(left: 18, top: 16);
+              ),
+              const SizedBox(height: 12),
+              button,
+            ],
+          ).marginOnly(left: _kContentHMargin);
+        }
+        return Row(
+          children: [
+            avatar,
+            const SizedBox(width: 14),
+            Expanded(child: texts),
+            const SizedBox(width: 14),
+            button,
+          ],
+        ).marginOnly(left: _kContentHMargin);
+      });
+    });
   }
 
-  Widget? _buildUserAvatar() {
+  Widget _loggedOutTexts() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          translate('Not logged in'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: isDark
+                ? Theme.of(context).textTheme.titleLarge?.color
+                : MyTheme.vdTextDark,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          translate('account_tip'),
+          style: TextStyle(
+            fontSize: 13,
+            color: isDark ? Colors.white60 : MyTheme.vdTextSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _loggedInTexts() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          gFFI.userModel.displayNameOrUserName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        SelectionArea(
+          child: Text(
+            '@${gFFI.userModel.userName.value}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              color: Theme.of(context).textTheme.bodySmall?.color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _loginButton() {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: MyTheme.vdLime,
+        foregroundColor: MyTheme.vdPetrolDeep,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      ),
+      onPressed: () => loginDialog(),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.arrow_forward, size: 18),
+          const SizedBox(width: 8),
+          Text(
+            translate('Sign in'),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _logoutButton() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: isDark
+            ? Theme.of(context).textTheme.titleLarge?.color
+            : MyTheme.vdTextDark,
+        side: BorderSide(color: isDark ? Colors.white24 : MyTheme.vdBorder),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      ),
+      onPressed: () => logOutConfirmDialog(),
+      child: Text(
+        '${translate('Logout')} (${gFFI.userModel.accountLabelWithHandle})',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  // Circle with a person icon, as in the reference. Used for the
+  // logged out state and as the fallback when a logged in user has
+  // no avatar image.
+  Widget _personAvatar(BuildContext context, {double size = 48}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: isDark ? Colors.white24 : MyTheme.vdBorder,
+          width: 1.5,
+        ),
+      ),
+      child: Icon(
+        Icons.person,
+        size: size * 0.62,
+        color: isDark ? Colors.white54 : MyTheme.vdTextSecondary,
+      ),
+    );
+  }
+
+  Widget _buildUserAvatar() {
     // Resolve relative avatar path at display time
     final avatar =
         bind.mainResolveAvatarUrl(avatar: gFFI.userModel.avatar.value);
     return buildAvatarWidget(
-      avatar: avatar,
-      size: 44,
-    );
+          avatar: avatar,
+          size: 48,
+          fallback: _personAvatar(context, size: 48),
+        ) ??
+        _personAvatar(context, size: 48);
   }
 }
 
