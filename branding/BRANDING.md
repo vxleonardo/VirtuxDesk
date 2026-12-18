@@ -281,3 +281,55 @@ Registro da Etapa 06 do PROMPT MASTER (TELA 04). A aba Rede foi auditada contra 
 - Ícones usados são todos do conjunto Material padrão (`dns_outlined`, `account_tree_outlined`, `wifi`, `lock_outlined`, `layers_outlined`, `chevron_right`, `help_outline`).
 - Nenhuma chave de idioma nova: os rótulos reusam as chaves existentes (`Network`, `ID/Relay Server`, `Socks5/Http(s) Proxy`, `Use WebSocket`, `Allow insecure TLS fallback`, `Disable UDP` e as dicas `websocket_tip`, `allow-insecure-tls-fallback-tip`, `disable-udp-tip`).
 - A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
+
+## Assistente de IA (Freefall) — integração inicial (18/12/2026)
+
+Registro da primeira etapa da integração do assistente de IA do prestador (o "skydive"), com base no projeto **Freefall** (github.com/walidboulanouar/freefall, licença MIT), conforme a decisão registrada em `~/workspace/acesso-remoto/ASSISTENTE-IA-PLANO.md`. O assistente é **do prestador**: vive na janela de quem controla, nunca no lado de quem é controlado.
+
+### Desenho da integração
+
+O Freefall roda como **processo companheiro** (sidecar) ao lado do app. Nenhum código do Freefall foi copiado pro nosso repositório: o Virtux Desk só localiza, configura, lança e para o companheiro, por arquivos simples na pasta `assistant/`. O núcleo Rust e o motor de sessão não foram tocados.
+
+### O que entrou
+
+- **`assistant/`** (pasta nova na raiz): `README.md` (como funciona, pré-requisitos, localização e lançamento do companheiro, segurança, licença e atribuição do Freefall), `freefall-virtux.json` (configuração padrão: `enabled=false`, `model` vazio, `mode=dry-run`, `capture_scope=session-window`, `log_file=assistant.log`; **nenhuma chave de API** neste arquivo nem em nenhum outro do repo) e `launch_assistant.py` (lançador em Python puro, só stdlib: valida a configuração, localiza o Freefall por `VIRTUX_FREEFALL_CMD` ou pelo PATH, lê o pedido de `request.txt`, roda `freefall run --provider <modelo> --text <pedido>` com `--live` só no modo `drive`, espelha a saída no log, e encerra junto quando o app pai morre ou quando aparece `assistant/stop.flag`; erros saem com códigos claros 2 a 6, sem traceback).
+- **Chaves de idioma** novas no bloco Virtux de `src/lang/en.rs` e `src/lang/pt_BR.rs`: AI Assistant, What should the assistant do?, Start assistant, Stop assistant, Assistant is running, Assistant is off, Assistant not configured, Recent assistant actions, No assistant actions yet, Type a request first, Assistant mode.
+- **Botão e painel na barra da sessão** (`flutter/lib/desktop/widgets/remote_toolbar.dart`): botão de faísca (`Icons.auto_awesome`) ao lado do botão de gravar, só fora da web e só na janela de quem controla; fica lima (`vdLime`) enquanto o assistente roda. O botão abre um diálogo no padrão da sessão (`ffi.dialogManager` + `CustomAlertDialog`) com: estado real (ponto lima/vermelho/cinza + texto), modo da configuração, campo de texto pro pedido, botões Ativar/Parar e a caixa de log em `vdDarkSurface`/`vdTextOnDark` com as últimas linhas do log da sessão, relidas a cada 2 segundos. O painel conversa com o lançador **só pelos arquivos combinados** (config, `request.txt`, `stop.flag`, log): estado é o processo real e o conteúdo é a cauda do log. Nenhum protocolo novo foi inventado e nenhuma resposta em tempo real é prometida.
+
+### Como o painel localiza a pasta do assistente
+
+1. Variável de ambiente `VIRTUX_ASSISTANT_DIR`;
+2. pasta `assistant` ao lado do executável;
+3. pasta `assistant` na pasta de trabalho atual.
+
+O painel lança `python launch_assistant.py` (tentando `python`, `python3`, `py`) com `VIRTUX_PARENT_PID` apontando pro app. Parar grava `stop.flag` e, se o lançador não sair em 3 segundos, o painel o encerra.
+
+### Commits desta etapa
+
+- `45da789` — pasta `assistant/` (README, configuração padrão, lançador)
+- `dae6290` — chaves de idioma do assistente (en + pt_BR)
+- `c6a4773` — botão e painel do assistente na barra da sessão
+
+### Depende de
+
+- **Instalar o Freefall ao lado**, no computador do prestador, com o comando `freefall` no PATH ou `VIRTUX_FREEFALL_CMD` definido; sem isso o painel mostra "Assistente não configurado" e o lançador sai com código 4.
+- Python 3 no PATH do prestador, pro lançador.
+- Modelo escolhido no `freefall-virtux.json` da instalação e chave de API configurada **no próprio Freefall** (decisão do dono: o modelo ele escolhe depois; o Freefall aceita OpenAI, Anthropic, Gemini, OpenRouter e modelos locais).
+
+### Limitações honestas desta etapa
+
+- O `capture_scope=session-window` é uma regra declarada e validada (outro valor é erro de configuração). O recorte técnico de captura só pra janela da sessão ainda não existe: quem mantém o foco na janela é o prestador, supervisionando. A pausa ao mexer o mouse/teclado e o gate de ações sensíveis são comportamentos do próprio Freefall.
+- O painel mostra a cauda do log com 2 segundos de atraso típico; não é um chat em tempo real.
+- O lançador foi testado nesta máquina com um Freefall falso (caminhos de erro 2, 3, 4, 5, execução com log e parada por stop.flag). O Freefall real ainda não foi exercitado ponta a ponta.
+
+### Próximas etapas
+
+- Desenho fino do painel nas Etapas 13/14 do redesign (hoje é um diálogo simples).
+- Tela de configurações do assistente dentro do app (hoje a configuração é o JSON da pasta `assistant/`).
+- Recorte de captura restrito à janela da sessão; pedido por voz.
+
+### Riscos pro build
+
+- Sem toolchain local: conferência sintática do Dart (delimitadores balanceados no arquivo inteiro pós-edição: `{}` 521/521, `()` 1780/1780, `[]` 95/95) e relida do remoto pós-push. As APIs usadas seguem padrões já presentes no próprio arquivo e em arquivos irmãos (`ffi.dialogManager.show` + `CustomAlertDialog` + `dialogButton`, `dart:io` importado como nos demais arquivos desktop, primitivas `_IconMenuButton`).
+- O botão novo entra na barra ao lado do de gravar, com `if (!isWeb)`, sem mudar docking, pin nem recolhimento da barra.
+- A conferência visual e funcional real (abrir a sessão, abrir o painel, ativar com o Freefall instalado) depende do build, conforme os critérios de aceite do documento.
