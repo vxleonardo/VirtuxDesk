@@ -333,6 +333,20 @@ class _ToolbarTheme {
 
   static const Color redColor = Colors.redAccent;
   static const Color hoverRedColor = Colors.red;
+
+  // Virtux Desk (Etapa 14): the floating session toolbar always uses the
+  // dark petrol surface from the design system, in both app themes.
+  static const Color surfaceColor = MyTheme.vdDarkSurface;
+
+  // Virtux Desk (Etapa 14): top-level toolbar buttons are bare glyphs on
+  // the dark surface (transparent tile); hover paints a petrol-light tile
+  // and an active state (pinned, mobile actions open) paints the lime
+  // tile. blueColor/hoverBlueColor/inactiveColor keep their previous
+  // values: they still drive the in-menu monitor selection and other
+  // menu primitives, whose content is restyled in Etapas 15/16.
+  static const Color tileColor = Colors.transparent;
+  static const Color tileHoverColor = MyTheme.vdPetrolLight;
+  static const Color tileActiveColor = MyTheme.vdLime;
   // kMinInteractiveDimension
   static const double height = 20.0;
   static const double dividerHeight = 12.0;
@@ -341,7 +355,7 @@ class _ToolbarTheme {
   static const double buttonHMargin = 2;
   static const double buttonVMargin = 6;
   static const double iconRadius = 8;
-  static const double elevation = 3;
+  static const double elevation = 6;
 
   static double dividerSpaceToAction = isWindows ? 8 : 14;
 
@@ -859,7 +873,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
     if (!isWeb) toolbarItems.add(_RecordMenu());
     if (!isWeb) toolbarItems.add(_AssistantMenu(ffi: widget.ffi));
     toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
-    final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
+    final toolbarBorderRadius = BorderRadius.all(Radius.circular(22.0));
     // innerAxis: how the toolbar icons themselves flow.
     // outerAxis: how the toolbar block and the handle stack against each other
     // (perpendicular to the dock edge, so the handle hangs off the interior face).
@@ -872,11 +886,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       elevation: _ToolbarTheme.elevation,
       shadowColor: MyTheme.color(context).shadow,
       borderRadius: toolbarBorderRadius,
-      color: Theme.of(context)
-          .menuBarTheme
-          .style
-          ?.backgroundColor
-          ?.resolve(MaterialState.values.toSet()),
+      color: _ToolbarTheme.surfaceColor,
       child: SingleChildScrollView(
         scrollDirection: innerAxis,
         child: Theme(
@@ -934,7 +944,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         shape: MaterialStatePropertyAll(BeveledRectangleBorder()),
       ).copyWith(
               backgroundColor:
-                  Theme.of(context).menuBarTheme.style?.backgroundColor)),
+                  MaterialStatePropertyAll(_ToolbarTheme.surfaceColor))),
     );
   }
 }
@@ -3924,7 +3934,7 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
         child: Icon(
           widget.isHorizontal ? Icons.drag_indicator : Icons.drag_handle,
           size: 20,
-          color: MyTheme.color(context).drag_indicator,
+          color: MyTheme.vdTextOnDark,
         ),
         feedback: widget,
         onDragStarted: () {
@@ -3952,12 +3962,13 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
     final ButtonStyle buttonStyle = ButtonStyle(
       minimumSize: MaterialStateProperty.all(const Size(0, 0)),
       padding: MaterialStateProperty.all(EdgeInsets.zero),
+      foregroundColor: MaterialStateProperty.all(MyTheme.vdTextOnDark),
     );
     final isFullscreen = stateGlobal.fullscreen;
     const double iconSize = 20;
 
     buttonWrapper(VoidCallback? onPressed, Widget child,
-        {Color hoverColor = _ToolbarTheme.blueColor}) {
+        {Color hoverColor = _ToolbarTheme.tileHoverColor}) {
       final bgColor = buttonStyle.backgroundColor?.resolve({});
       return TextButton(
         onPressed: onPressed,
@@ -4049,11 +4060,7 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
       data: TextButtonThemeData(style: buttonStyle),
       child: Container(
         decoration: BoxDecoration(
-          color: Theme.of(context)
-              .menuBarTheme
-              .style
-              ?.backgroundColor
-              ?.resolve(MaterialState.values.toSet()),
+          color: _ToolbarTheme.surfaceColor,
           border: Border.all(
             color: _ToolbarTheme.borderColor(context),
             width: 1,
@@ -4181,7 +4188,7 @@ class _MinimizedMonitorSwitchButton extends StatelessWidget {
             padding: MaterialStateProperty.all(EdgeInsets.zero),
             backgroundColor: MaterialStateProperty.resolveWith((states) {
               if (states.contains(MaterialState.hovered)) {
-                return _ToolbarTheme.blueColor.withOpacity(0.15);
+                return MyTheme.vdLime.withOpacity(0.15);
               }
               return null;
             }),
@@ -4192,7 +4199,7 @@ class _MinimizedMonitorSwitchButton extends StatelessWidget {
               SvgPicture.asset(
                 'assets/display_switcher.svg',
                 colorFilter:
-                    ColorFilter.mode(_ToolbarTheme.blueColor, BlendMode.srcIn),
+                    ColorFilter.mode(MyTheme.vdLime, BlendMode.srcIn),
                 width: iconSize,
                 height: iconSize,
               ),
