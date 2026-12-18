@@ -907,3 +907,78 @@ Varredura de cores cruas (`Color(0x…)` e `Colors.*`) em 15 arquivos das áreas
 - **20** Esta auditoria: inventário funcional sem perdas, paridade de idiomas completa, 4 correções de consistência, pendências consolidadas e roteiro do dia do build.
 
 **Estado final do redesign:** implementado e auditado sobre o código; **não conferido em tela** — a conferência visual e funcional roda no primeiro build, pelo `branding/ROTEIRO-DIA-DO-BUILD.md`, quando o dono liberar a geração do exe. As pendências vivas estão em `branding/PENDENCIAS.md`.
+
+---
+
+## Rodada de correção pós-build + Premium (18/12/2026)
+
+Contexto: o build do run 5 foi testado em tela pelo dono (vídeo). Ele aprovou a correção dos 3 pontos que ficaram fora das 16 referências, mandou o print do erro da instalação, pediu a janela abrindo larga (Ponto 4) e uma rodada de polimento premium sutil. Build novo NÃO foi disparado nesta rodada.
+
+### PONTO 1 — Nome de exibição × identificador de instalação (corrige a falha de instalação)
+
+**Diagnóstico (do print do dono):** ao clicar em "Aceitar e Instalar", o Windows mostrou "Installation failed: Application name must start with a letter, number, underscore, or hyphen and contain only letters, numbers, hyphens, and underscores.!" A causa não era a pasta: o passo "Apply Virtux Desk embedded server" do workflow injeta `APP_NAME = "Virtux Desk"` (com espaço) no `config.rs` do submódulo durante o build, e esse valor é o IDENTIFICADOR do produto. Na instalação, `run_cmds` (`src/platform/windows/installer_handoff.rs`) chama `validate_install_app_name(get_app_name())` (`src/platform/mod.rs`, que rejeita qualquer coisa fora de letras/números/hífen/underscore — o próprio teste da função lista "Rust Desk" como inválido) antes de rodar os scripts privilegiados, e a instalação aborta. O mesmo valor alimenta, via `crate::get_app_name()`: nome do serviço Windows, pasta de instalação padrão (`get_default_install_path` → `C:\Program Files\<APP_NAME>`), subchaves de registro, nome do exe instalado (`<APP_NAME>.exe`), pasta de configuração do usuário, nome da impressora instalada e os scripts de atalho (interpolados em comandos `.bat`, daí a validação).
+
+**Separação aplicada:**
+- **Identificador = "VirtuxDesk"** (sem espaço): é o novo valor injetado pelo workflow. Pasta padrão resultante: `C:\Program Files\VirtuxDesk`. Serviço, exe instalado, registro e pasta de configuração seguem o identificador, como já seguiam o `APP_NAME` — nenhuma constante de exibição foi forçada nesses lugares.
+- **Exibição = "Virtux Desk"** (com espaço): arte da marca (logo/wordmark, já era assim) e a nova constante Dart `kAppDisplayName` (`flutter/lib/common.dart`), usada nos títulos de janela (`getWindowName`), no texto da sidebar (que já era literal e passou a usar a constante) e na dica de nova versão da home.
+- **Frases com `{$appName}` da impressora** (dicas da aba Impressora e a opção "Install {} Printer" da janela de instalação) seguem o identificador de propósito: elas nomeiam a impressora instalada, cujo nome real é o do identificador ("VirtuxDesk Printer") dos dois lados (Dart e Rust leem o mesmo valor).
+- O atalho de desktop/menu Iniciar é criado pelos scripts de instalação a partir do identificador (arquivo `VirtuxDesk.lnk`); é nome interpolado em script privilegiado, então fica no identificador por segurança, não por descuido.
+
+**Commits e entrega:**
+- `39c2d48` — lado Dart da separação (`kAppDisplayName` + usos de exibição). O identificador em si NÃO muda no código do repo: ele nasce do valor injetado no build.
+- **Workflow pendente de upload web:** o conector não tem permissão de Workflows. O `flutter-build.yml` corrigido (só muda o `$newName` de `"Virtux Desk"` pra `"VirtuxDesk"`, com comentário explicando a separação) está preparado em `~/workspace/acesso-remoto/build-nome-fix/flutter-build.yml` com README de subida. O `flutter-tag.yml` só chama o `flutter-build.yml`, então um arquivo só resolve. **Enquanto o upload não acontecer, o próximo build continua nascendo com o identificador com espaço e a instalação continua falhando.**
+
+**Consequências registradas:**
+- Instalações de teste já feitas: o instalador lê primeiro o `InstallLocation` gravado no registro; quem já instalou continua apontando pra pasta antiga até desinstalar. Instalação nova vai pra `C:\Program Files\VirtuxDesk`. Aceitável na fase de teste, registrado a pedido.
+- A pasta de configuração muda junto (`%AppData%\VirtuxDesk` no lugar de `%AppData%\Virtux Desk` do run 5): quem testou o run 5 começa com configuração limpa no próximo build.
+- O exe PORTÁTIL entregue continua `rustdesk` por dentro (o nome do binário não mudou — decisão anterior mantida); o que muda é o nome do exe INSTALADO, que sempre foi derivado do `APP_NAME`.
+
+### PONTO 2 — Janela de instalação no tema vd (`c69ea9c`)
+
+- Botão primário "Aceitar e Instalar": lima `vdLime` com texto `vdPetrolDeep`, elevação 0 (era o azul/teal padrão do `elevatedButtonTheme` herdado).
+- Secundários ("Alterar caminho", "Cancelar", "Executar sem instalar"): estilo outline vd construído no `build` — superfície `vdSurface`/`vdDarkSurface`, texto vd, borda `vdBorder`/`vdPetrolLight`, raio 8. O antigo `buttonStyle` compartilhado e sem cores foi removido.
+- Caixa do aviso de licença: cores fixas cinza (`Color.fromARGB(135, 87, 87, 90)`/`Colors.grey[100]`/`Colors.grey`) trocadas por tokens vd (claro: `vdSurface` + `vdBorder`; escuro: `vdPetrolLight` a 35% + borda `vdPetrolLight`, no mesmo espírito da caixa de nota do UAC da Etapa 19).
+- Checkboxes das opções com `CheckboxTheme` local em lima (preenchimento `vdLime`, check branco), combinando com os switches vd.
+- **Preservado:** todas as opções (atalhos no menu Iniciar, ícone na área de trabalho, impressora), o aviso de licença e o link, o campo de caminho, o fluxo de confirmação de diretório e o `install()` — nenhuma linha de comportamento mudou, só estilo.
+
+### PONTO 3 — Popup de login no tema vd (`0f77028`)
+
+- Os botões de provedor (`ButtonOP` em `flutter/lib/common/widgets/login.dart`) usavam `str2color(op, 0x7f)` — uma cor gerada por hash do nome (daí o roxo do GitHub e as cores sortidas). Agora: superfície vd (`vdSurface` no claro, `vdDarkSurface` no escuro), borda vd (`vdBorder`/`vdPetrolLight`), texto vd, raio 8, elevação 0. O parâmetro `primaryColor` continua existindo na API do widget, mas não pinta mais o botão.
+- No tema escuro, o glifo do provedor vai sobre uma pastilha clara arredondada (`vdSurface`, raio 6): os SVGs de GitHub e Apple são glifos escuros monocromáticos e sumiriam sobre a superfície escura. Ícone e nome de cada provedor preservados.
+- **Preservado:** conjunto e ordem dos provedores, o fluxo de autenticação OIDC inteiro (o restante do diálogo não foi tocado).
+
+### PONTO 4 — Janela principal abre larga por padrão (`6fbf878`)
+
+- **Onde morava o padrão:** no runner nativo do Windows, `flutter/windows/runner/main.cpp` criava TODAS as janelas (principal, CM e instalação) com `Win32Window::Size(800, 600)`. Do lado Dart, a janela principal não recebe tamanho no `WindowOptions` e o `restoreWindowPosition` só impõe tamanho quando existe geometria salva — sem geometria, só centraliza. Resultado: primeira abertura em 800×600 (a janela estreita do print, com a sidebar recolhida pelo breakpoint de 900 px).
+- **Novo padrão:** janela principal nasce com **1280×800**; CM e instalação continuam com 800×600 de criação (os lados Dart deles gerenciam os próprios tamanhos). O `Win32Desktop::FitToWorkArea` já existente corta o tamanho pra área útil em telas menores (clamp herdado, conferido no código).
+- **Preservado:** geometria salva continua mandando (quem redimensionou não perde a preferência — o restore do Dart roda depois da criação e sobrescreve), posição, breakpoint de 900 px e todo o comportamento responsivo. Runners de macOS/Linux não foram tocados (o produto é o exe Windows).
+
+### Rodada PREMIUM — polimento sutil e microinterações
+
+Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro dos tokens vd, nos dois temas, animações só de cor/opacidade/escala, 120–200 ms, e os componentes novos de animação leem `MediaQuery.disableAnimations` (reduzir movimento do sistema zera a duração), exceto onde indicado.
+
+| Commit | Área | O que foi polido |
+|---|---|---|
+| `5ecf78d` | Campos de texto (tema global) | Borda vd explícita e **anel de foco lima** (`vdLime`, 1,5 px) no `inputDecorationTheme` dos dois temas |
+| `0ede2eb` | Cards das configurações | Sombra muito suave no tema claro (`#10242B` a 4%, blur 14, y 3) em `_Card` e `_VdPanel`; escuro segue só com borda |
+| `0ede2eb` | Rádios vd e cartão de tema | `_VdRadio`: anel e ponto interno animados; `_VdThemeOption`: borda de seleção animada |
+| `889d7d9` | Sidebar | Item ativo com cross-fade do fundo e tinta de hover branca a 5% nos itens (expandida e recolhida) |
+| `5189f4a` | Cards/linhas de dispositivo | Borda de hover dos cards (grade e lista) com fade via `AnimatedContainer`; linha da lista de dispositivos (`PeerTableRow`) virou stateful só pra ganhar tinta de hover (4% no claro, 5% no escuro) e cursor de clique |
+| `382bf76` | Botão Conectar (home) | Feedback de estado no lima: hover a 90% e pressionado a 80% de opacidade, via cores de estado do `ButtonStyle` (o próprio botão anima a troca) |
+
+**Microinterações adicionadas (componente — gatilho — duração):**
+- Item da sidebar — ativar/hover — 150 ms (0 com reduzir movimento).
+- Rádio vd (`_VdRadio`) — selecionar — 150 ms, escala do ponto 0→1 + cor do anel (0 com reduzir movimento).
+- Cartão de tema (`_VdThemeOption`) — selecionar — 150 ms (sem leitura de reduzir movimento: a função não tem `BuildContext` no escopo; duração fixa curta).
+- Card/linha de dispositivo — hover — 150 ms (grade/lista antiga) e 120 ms (linha vd da home), 0 com reduzir movimento.
+- Botão Conectar — hover/pressão — animação interna do botão Material sobre as cores de estado.
+- Campo de texto — foco — anel lima (troca de borda do tema, sem animação própria além da do framework).
+
+**Já existia e foi mantido (conferido na auditoria, sem duplicar):** o `Switch` do Material (usado no `_OptionSwitch`) já anima o polegar; copiar o ID já tinha feedback (toast "Copied"); os diálogos já entram com a animação padrão do framework (fade/escala curta do `showDialog`/Get).
+
+**Ficou fora de propósito (registrado nas pendências):** fade na troca de aba/página — a troca de conteúdo da home/configurações é dirigida por estado nos builders do shell e um `AnimatedSwitcher` ali exigiria chaves e mexeria na estrutura (a rodada premium não toca estrutura); barra de título do Windows (fora de escopo por definição da rodada).
+
+### Riscos pro próximo build (conferência)
+
+- Sem toolchain local nesta rodada, como nas etapas: conferência sintática por delimitadores balanceados em todos os arquivos editados e relida dos commits na master. A prova é no build, pelo roteiro.
+- Conferir em tela: (1) instalação em máquina limpa criando `C:\Program Files\VirtuxDesk` e o serviço `VirtuxDesk`, sem o erro do print — **só depois do upload do workflow corrigido**; (2) janela abrindo em 1280×800 numa instalação sem geometria salva (apagar a configuração de teste ou usar usuário novo); (3) anel de foco lima nos campos dos dois temas; (4) sombra dos cards no tema claro; (5) botões de provedor do login nos dois temas, com o glifo do GitHub legível no escuro; (6) janela de instalação com o primário lima nos dois temas.
