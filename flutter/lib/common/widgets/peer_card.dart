@@ -1615,3 +1615,127 @@ void connectInPeerTab(BuildContext context, Peer peer, PeerTabIndex tab,
       isTcpTunneling: isTcpTunneling,
       isRDP: isRDP);
 }
+
+/// Virtux Desk: table-style row for a recent peer, used by the desktop
+/// home "Recent devices" list. Reuses the recent peer model, the standard
+/// connect action and the exact popup menu of [RecentPeerCard].
+class PeerTableRow extends StatelessWidget {
+  final Peer peer;
+  final EdgeInsets? menuPadding;
+
+  const PeerTableRow({required this.peer, this.menuPadding, Key? key})
+      : super(key: key);
+
+  String get _displayName {
+    if (peer.alias.isNotEmpty) return peer.alias;
+    if (peer.hostname.isNotEmpty) return peer.hostname;
+    if (peer.username.isNotEmpty) return peer.username;
+    return formatID(peer.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final PeerTabModel peerTabModel = Provider.of(context);
+    final menuCard = RecentPeerCard(peer: peer, menuPadding: menuPadding);
+    var menuPos = RelativeRect.fill;
+
+    showPeerMenu() async {
+      await mod_menu.showMenu(
+        context: context,
+        position: menuPos,
+        items: await menuCard._buildPopupMenuEntry(context),
+        elevation: 8,
+      );
+    }
+
+    final textColor = Theme.of(context).textTheme.titleLarge?.color;
+    return GestureDetector(
+      onTap: () => peerTabModel.select(peer),
+      onDoubleTap: peerTabModel.multiSelectionMode
+          ? null
+          : () => connectInPeerTab(context, peer, PeerTabIndex.recent),
+      child: Container(
+        color: Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            if (peerTabModel.multiSelectionMode)
+              Icon(
+                peerTabModel.isPeerSelected(peer.id)
+                    ? Icons.check_box
+                    : Icons.check_box_outline_blank,
+                color: peerTabModel.isPeerSelected(peer.id)
+                    ? MyTheme.accent
+                    : null,
+                size: 20,
+              ).marginOnly(right: 8),
+            Expanded(
+              flex: 5,
+              child: Row(
+                children: [
+                  getPlatformImage(peer.platform, size: 24),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _displayName,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Text(
+                formatID(peer.id),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, color: textColor),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Row(
+                children: [
+                  getOnline(8, peer.online),
+                  const SizedBox(width: 6),
+                  Text(
+                    translate(peer.online ? 'Online' : 'Offline'),
+                    style: TextStyle(fontSize: 14, color: textColor),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              width: 40,
+              height: 40,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () =>
+                    connectInPeerTab(context, peer, PeerTabIndex.recent),
+                child: Icon(Icons.arrow_forward, size: 20, color: textColor),
+              ),
+            ),
+            SizedBox(
+              width: 36,
+              height: 40,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTapDown: (e) {
+                  final x = e.globalPosition.dx;
+                  final y = e.globalPosition.dy;
+                  menuPos = RelativeRect.fromLTRB(x, y, x, y);
+                },
+                onTap: showPeerMenu,
+                child: Icon(Icons.more_vert, size: 20, color: textColor),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
