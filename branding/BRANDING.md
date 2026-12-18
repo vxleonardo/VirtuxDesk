@@ -400,3 +400,34 @@ Registro da Etapa 08 do PROMPT MASTER (TELA 06). A aba Conta (`_Account`/`_Accou
 - O estado **logado não é alcançável com o servidor open source atual** (sem backend de contas): o caminho foi preservado por construção (mesmas leituras do `userModel`, mesmos diálogos), mas só poderá ser conferido em tela se um dia houver servidor com contas. O estado deslogado é o que o build vai mostrar.
 - O `LayoutBuilder` novo fica dentro do `_Card` (largura limitada), no padrão das Etapas 03–05, sem altura intrínseca envolvida.
 - A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
+
+## Etapa 09 — Impressora: rádios vd nos trabalhos recebidos e aviso de instalação com ícone (18/12/2026)
+
+Registro da Etapa 09 do PROMPT MASTER (TELA 07). A aba Impressora (`_Printer`/`__PrinterState` em `desktop_setting_page.dart`, só Windows) foi reorganizada na linguagem da referência, que tem dois cards: "Trabalhos de impressão enviados" (`outgoing()`) e "Trabalhos de impressão recebidos" (`incoming()`).
+
+**Divergência do briefing da etapa (auditoria contra o código real):** o briefing citava chaves de outra revisão do upstream — `kPrinterSelectedPrinterName`, `kPrinterSelectedOutputFormat` (auto/pdf/png/ps) e `kPrinterPrintAction` (default/silent/ask) — que **não existem neste fork** (grep no arquivo, em `consts.dart` e em `flutter/lib/models/printer_model.dart`). As chaves reais da aba, conferidas no código e no mapa da Etapa 00 (item 7), são: `kKeyPrinterIncomingJobAction` (`printer-incomming-job-action`; valores `dismiss` / `''` = impressora padrão / `selected`), `kKeyPrinterSelected` (`printer-selected-name`) e `kKeyPrinterAllowAutoPrint` (`allow-printer-auto-print`). **Não existe opção de formato de saída nesta aba/revisão** — nada foi inventado pra preencher o briefing; a implementação seguiu a referência (TELA 07) sobre a estrutura real, que bate com ela card a card.
+
+**Decisão sobre a ação de impressão (item 2 do briefing):** os três estados reais da ação dos trabalhos recebidos (Dispensar / Usar impressora padrão / Usar impressora selecionada) ficaram como **rádios `_VdRadio`** — nenhum estado foi fundido em switch. O comportamento "perguntar × automático" desta revisão é o booleano independente `allow-printer-auto-print`: desligado, o trabalho recebido aguarda o diálogo de impressão do usuário (pergunta); ligado, imprime direto na impressora escolhida. A referência desenha esse controle como caixa de marcação e o `_OptionCheckBox` atual já grava essa mesma opção local com a mesma condição de habilitação (desabilitado no modo Dispensar) — foi mantido como checkbox, sem remapeamento ambíguo e sem risco de apagar estado do usuário.
+
+### Auditoria item a item
+
+| Item | Resultado | Evidência / correção |
+|---|---|---|
+| 1. Card Enviados — estados reais preservados | Conforme | `outgoing()` intocado na lógica: SO sem suporte (`printer-os-requirement-tip`), cliente não instalado, driver não instalado (botão "Install Printer" + handler `install-printer-res` do `platformFFI`) e pronta (`printer-…-ready-tip`), com as mesmas condições (`is-support-printer-driver`, `mainIsInstalled()`, `is-printer-installed`). |
+| 2. Card Enviados — aviso de instalação igual à referência | Corrigido (só visual) | O aviso de cliente não instalado ganhou o ícone de informação âmbar (`Icons.info_outline` em `MyTheme.vdWarn`) à esquerda do texto, como na referência. Os demais avisos não mudaram. |
+| 3. Card Recebidos — três estados em rádios vd | Corrigido | Os três `_Radio` viraram `_VdRadio` (mesmo contrato: value/groupValue/label/onChanged), na ordem da referência: Dispensar (`dismiss`), Usar impressora padrão (`''`), Usar impressora selecionada (`selected`). Gravação idêntica: `mainSetLocalOption(kKeyPrinterIncomingJobAction)` + `setState`. |
+| 4. Seletor de impressora com a lista real | Conforme (recuo corrigido) | O mesmo `ComboBox` com a lista real de `PrinterOptions.load()` (`printerNames`/`printerName`), exibido só quando a lista não está vazia, habilitado só no modo selecionada, gravando `kKeyPrinterSelected`. Nenhum nome de impressora inventado. Recuo esquerdo de 10 → `_kRadioLeftMargin + 30`, alinhando o seletor aos rótulos dos rádios como na referência. |
+| 5. Imprimir automaticamente | Conforme (decisão registrada acima) | `_OptionCheckBox` mantido: rótulo `auto-print-tip`, `isServer: false` (opção local `allow-printer-auto-print`), `enabled` = ação diferente de Dispensar. |
+| 6. Nada some | Conforme | Auditoria mecânica do bloco `_Printer` antes × depois: mesmas chaves (`kKeyPrinterIncomingJobAction`, `kKeyPrinterSelected`, `kKeyPrinterAllowAutoPrint`), mesmas chamadas `bind.*` e mesmas condições de visibilidade. Registro da aba intocado (`isWindows` + `kOptionHideRemotePrinterSetting`). `kKeyPrinterSave` é do diálogo de impressão da sessão, fora desta aba — intocado. |
+| 7. Responsivo / tema escuro | Conforme | `_VdRadio` tem o rótulo em `Expanded` (quebra sem cortar) e cores derivadas do tema/tokens vd; o ícone usa o token `vdWarn`. Sem redesenho escuro (Etapa 19). |
+
+### Commits da Etapa 09
+
+- `c46b947` — trabalhos recebidos com `_VdRadio` e seletor alinhado aos rótulos
+- `5396c21` — aviso de instalação dos trabalhos enviados com ícone `vdWarn`
+
+### Riscos pro build
+
+- Sem toolchain local: conferência sintática (delimitadores balanceados no arquivo inteiro pós-edição: `{}` 465/465, `()` 2149/2149, `[]` 207/207) e relida do remoto pós-push, byte a byte idêntica à edição local.
+- A aba só existe no Windows e os estados do card Enviados dependem da máquina (instalado × driver instalado): o estado da referência (cliente não instalado) é um dos quatro reais e foi o que ganhou o ícone; os outros três estados só aparecem nas condições correspondentes.
+- A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
