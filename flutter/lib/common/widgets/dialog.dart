@@ -554,7 +554,7 @@ class DialogTextField extends StatelessWidget {
                   child: SelectableText(
                     errorText!,
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                      color: MyTheme.vdError,
                       fontSize: 12,
                     ),
                     textAlign: TextAlign.left,
@@ -879,7 +879,9 @@ class _PasswordWidgetState extends State<PasswordWidget> {
         icon: Icon(
             // Based on passwordVisible state choose the icon
             _passwordVisible ? Icons.visibility : Icons.visibility_off,
-            color: MyTheme.lightTheme.primaryColor),
+            color: Theme.of(context).brightness == Brightness.dark
+                ? MyTheme.vdTextOnDark
+                : MyTheme.vdPetrol),
         onPressed: () {
           // Update the state i.e. toggle the state of passwordVisible variable
           setState(() {
@@ -893,6 +895,47 @@ class _PasswordWidgetState extends State<PasswordWidget> {
       maxLength: widget.maxLength,
     );
   }
+}
+
+// Virtux Desk (ETAPA 12): real device identification for the connection
+// dialogs. The peer id comes from the session FFI; the hostname only exists
+// after the peer info has arrived. Empty when neither is available, so the
+// header line is simply not rendered instead of showing invented data.
+String _vdDeviceLine() {
+  final name = gFFI.ffiModel.pi.hostname;
+  return [
+    if (name.isNotEmpty) name,
+    if (gFFI.id.isNotEmpty) gFFI.id,
+  ].join(' · ');
+}
+
+// Virtux Desk (ETAPA 12): shared header for the connection dialogs
+// (password and 2FA): lock icon, bold title and the device line.
+Widget _vdConnectDialogTitle(BuildContext context, String title) {
+  final deviceLine = _vdDeviceLine();
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Row(
+        children: [
+          Icon(Icons.lock_outline,
+              color: isDark ? MyTheme.vdLime : MyTheme.vdPetrol),
+          Text(translate(title),
+                  style: const TextStyle(
+                      fontSize: 19, fontWeight: FontWeight.bold))
+              .paddingOnly(left: 10),
+        ],
+      ),
+      if (deviceLine.isNotEmpty)
+        Text(deviceLine,
+                style: TextStyle(
+                    fontSize: 13,
+                    color: isDark ? Colors.white60 : MyTheme.vdTextSecondary))
+            .paddingOnly(left: 34, top: 4),
+    ],
+  );
 }
 
 void wrongPasswordDialog(SessionID sessionId,
@@ -1034,7 +1077,12 @@ _connectDialog(
               maxLines: 3,
               softWrap: true,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 16),
+              style: TextStyle(
+                fontSize: 14,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white60
+                    : MyTheme.vdTextSecondary,
+              ),
             ),
           ),
           Container(
@@ -1078,7 +1126,7 @@ _connectDialog(
               child: SelectableText(
                 errUsername.value,
                 style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
+                  color: MyTheme.vdError,
                   fontSize: 12,
                 ),
                 textAlign: TextAlign.left,
@@ -1117,13 +1165,7 @@ _connectDialog(
     }
 
     return CustomAlertDialog(
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.password_rounded, color: MyTheme.accent),
-          Text(translate('Password Required')).paddingOnly(left: 10),
-        ],
-      ),
+      title: _vdConnectDialogTitle(context, 'Password Required'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         osAccountWidget(),
         osUsernameController == null || passwordController == null
@@ -1134,14 +1176,17 @@ _connectDialog(
       actions: [
         dialogButton(
           'Cancel',
-          icon: Icon(Icons.close_rounded),
           onPressed: cancel,
           isOutline: true,
         ),
         dialogButton(
-          'OK',
-          icon: Icon(Icons.done_rounded),
+          'Connect',
+          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
           onPressed: submit,
+          buttonStyle: ElevatedButton.styleFrom(
+            backgroundColor: MyTheme.vdLime,
+            foregroundColor: MyTheme.vdPetrolDeep,
+          ),
         ),
       ],
       onSubmit: submit,
@@ -2399,7 +2444,7 @@ void enter2FaDialog(
         ));
 
     return CustomAlertDialog(
-        title: Text(translate('enter-2fa-title')),
+        title: _vdConnectDialogTitle(context, 'enter-2fa-title'),
         content: Column(
           children: [
             codeField,
@@ -2414,8 +2459,21 @@ void enter2FaDialog(
               style: TextStyle(
                   color: Theme.of(context).textTheme.bodyMedium?.color)),
           Obx(() => dialogButton(
-                'OK',
+                'Connect',
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 onPressed: submitReady.isTrue ? submit : null,
+                buttonStyle: ElevatedButton.styleFrom(
+                  backgroundColor: MyTheme.vdLime,
+                  foregroundColor: MyTheme.vdPetrolDeep,
+                  disabledBackgroundColor:
+                      Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white10
+                          : Colors.black12,
+                  disabledForegroundColor:
+                      Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white70
+                          : Colors.black38,
+                ),
               )),
         ],
         onSubmit: submit,
