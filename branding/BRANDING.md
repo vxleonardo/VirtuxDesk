@@ -136,3 +136,37 @@ Tokens da rodada 2 (`accent #016A7E`, `accent50/80`, `idColor #5E940F`, `button`
 - `8abce9a` — configurações com `VdBreadcrumb` e tokens
 - `20557b5` — cartão Nova conexão (Manrope tabular, `vdSurface`, tooltip 350 ms)
 - `df1bf1f` — `PeerTableRow` com números tabulares
+
+## Etapa 02 — Sidebar, barra de título e estrutura principal (18/12/2026)
+
+Registro da Etapa 02 do PROMPT MASTER: a moldura compartilhada (sidebar + estrutura) sai das páginas e vira componente único. O conteúdo das telas não foi redesenhado nesta etapa (etapas 03+).
+
+### Sidebar compartilhada (`VdSidebar`)
+
+- Novo widget `VdSidebar` (+ índices `VdSection`) em `flutter/lib/common/widgets/vd_sidebar.dart`, ao lado do `VdBreadcrumb` da Etapa 01. Na rodada 3 a sidebar existia só como builder privado (`_buildVdSidebar`/`_vdNavItem`) dentro da home; os dois foram removidos.
+- Visual idêntico ao da rodada 3, só com tokens `vd*`: gradiente `vdPetrol → vdPetrolDeep`, logo via `loadIcon(34)` + "Virtux Desk", itens Início/Dispositivos/Favoritos/Configurações com ícone, item ativo com fundo `vdPetrolLight` arredondado + bolinha `vdLime`, largura 232.
+- Rodapé com divisor e status real: ponto e texto derivados de `stateGlobal.svcStatus` combinados com a flag `stop-service` registrada pela home (mesmas chaves da rodada 3: `Ready for connections`, `connecting_status`, `not_ready_status`, `Service is not running`; ponto `vdLime`/`kColorWarn`/`vdError`). Na home o rodapé continua oculto no modo outgoing-only (`showStatusFooter`).
+
+### Sidebar também nas Configurações
+
+- `DesktopSettingPage` renderiza a mesma `VdSidebar` como primeiro elemento da moldura, com Configurações ativo; breadcrumb, título e abas atuais seguem à direita, sem mudança.
+- Navegação funcional nos dois sentidos, sem botão morto:
+  - Configurações → Início/Dispositivos/Favoritos: `DesktopHomePage.requestVdSection(index)` + `DesktopTabController.jumpToByKey(kTabLabelHomePage)` (mesmo mecanismo do ícone home do breadcrumb).
+  - Pedidos entre páginas: a home registra um `RxInt` no Get com a tag `vd-home-section` (`DesktopHomePage.vdSectionTag`) e escuta mudanças, aplicando a seção com o `_vdSelectSection` existente (que também acerta a aba do `peerTabModel`: LAN em Dispositivos, Favoritos em Favoritos). `_vdSelectSection` passou a manter o `RxInt` em sincronia; registro e assinatura são desfeitos no `dispose`.
+  - Home → Configurações: item Configurações da sidebar mantém o comportamento atual (`DesktopSettingPage.switch2page(tabKeys[0])`). Na página de configurações o item Configurações fica ativo e sem ação (é a página atual).
+
+### Estrutura responsiva da moldura
+
+- Breakpoint conservador de 900 px de largura da janela (`MediaQuery` no nível da moldura, nas duas páginas): abaixo dele a sidebar recolhe pra uma faixa de ícones de 64 px, sem textos, com tooltip (350 ms) em cada item e no ponto de status (que mostra o texto do status); acima, volta ao formato completo de 232 px.
+- A área principal mantém a rolagem própria de cada tela; nenhum conteúdo interno foi tocado.
+
+### Barra de título — deliberadamente não tocada
+
+- A `DesktopTab` (`flutter/lib/desktop/widgets/tabbar_widget.dart`) continua sendo a barra da janela (abas, controles nativos, arrastar), sem nenhuma alteração de código ou comportamento nesta etapa.
+- As cores da barra já são derivadas do tema: o widget lê `MyTheme.tabbar(context)` (extensão `TabbarTheme` registrada nos temas claro/escuro do `MyTheme`). Trocar os valores da `TabbarTheme` agora afetaria também as janelas de sessão remota (escopo das etapas 13/14), então o alinhamento fino da barra fica pra essas etapas.
+
+### Commits da Etapa 02
+
+- `ade3f46` — `VdSidebar` compartilhada (`flutter/lib/common/widgets/vd_sidebar.dart`)
+- `993c097` — home usa a `VdSidebar` (breakpoint de 900 px, pedidos de seção entre páginas)
+- `80c4d80` — configurações com a `VdSidebar` e navegação de volta pras seções da home
