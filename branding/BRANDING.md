@@ -369,3 +369,34 @@ Registro da Etapa 07 do PROMPT MASTER (TELA 05). A aba Exibição (`_Display`/`_
 - O `_OptionSwitch` no `otherRow` depende dos parâmetros `optGetter`/`optSetter`/`enabled` já existentes desde a Etapa 05 — nenhum componente compartilhado mudou de contrato; o `margin` novo do `_Card` é opcional e o padrão reproduz exatamente as margens anteriores pras demais abas.
 - Nenhuma chave de idioma nova: todos os rótulos reusam as chaves existentes (`Default View Style`, `Scale original`, `Good image quality`, `Default Codec`, `Privacy mode` e os rótulos de `otherDefaultSettings()`).
 - A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
+
+## Etapa 08 — Conta: card no formato da referência com estado real (18/12/2026)
+
+Registro da Etapa 08 do PROMPT MASTER (TELA 06). A aba Conta (`_Account`/`_AccountState` em `desktop_setting_page.dart`) foi redesenhada no formato da referência: card único "Conta" com uma linha — avatar à esquerda, textos no meio e o botão de ação à direita.
+
+**REGRA DURA (limitação real, registrada no mapa da Etapa 00, item 6):** o servidor open source (hbbs/hbbr) **não tem backend de contas** — login de conta é recurso do RustDesk Server Pro. O status exibido é o **real**, lido de `gFFI.userModel.userName` (vazio = deslogado, que é o caso de hoje). Nenhum usuário falso, nenhum status "conectado" inventado, nenhuma chamada de rede nova. **Login de verdade continua dependendo de um servidor com contas**; esta etapa é só visual, como manda o documento.
+
+### Auditoria item a item
+
+| Item | Resultado | Evidência / correção |
+|---|---|---|
+| 1. Card no formato da referência | Corrigido | `accountAction()` + `useInfo()` viraram `accountInfo()`: um `Obx` só sobre o `userModel` montando avatar + textos + botão numa `Row` dentro do mesmo `_Card(title: 'Account')`. O contêiner interno com fundo `surfaceContainerHighest` do `useInfo()` saiu — o conteúdo senta direto no card, como na referência. |
+| 2. Deslogado (o caso real hoje) | Corrigido | Círculo de avatar com ícone de pessoa (`_personAvatar`: anel `vdBorder`/`white24`, glifo `Icons.person` em `vdTextSecondary`/`white54`), título "Não conectado" (chave `Not logged in`, da rodada 3) e texto explicativo honesto novo (item 5). |
+| 3. Botão Entrar | Corrigido | Botão lima no padrão do Conectar da home (`vdLime`, texto `vdPetrolDeep`, seta `arrow_forward`, raio 10) com o rótulo da chave `Sign in` ("Entrar"), abrindo o **`loginDialog()` existente** — fluxo de autenticação intocado, sem login paralelo. |
+| 4. Logado (servidor com contas, se um dia houver) | Conforme (repaginado) | Mesmo comportamento real de antes, no mesmo card: avatar real via `buildAvatarWidget` + `bind.mainResolveAvatarUrl` (agora com o círculo de pessoa como `fallback` quando não há imagem, e tamanho 48 alinhado ao estado deslogado), nome de exibição (`displayNameOrUserName`, 16 px semibold) e `@usuário` em `SelectionArea`, como hoje. O botão vira secundário (contorno `vdBorder`/`white24`) com o **mesmo rótulo de antes** — `Sair (conta)` via `accountLabelWithHandle` — abrindo o `logOutConfirmDialog()` existente. |
+| 5. Texto honesto do estado deslogado | Corrigido | Chave nova `account_tip` no bloco Virtux de `en.rs`/`pt_BR.rs`: "A conta conecta este app ao servidor da Virtux. Este servidor não oferece contas, então o Virtux Desk funciona normalmente sem entrar." Sem promessa de função inexistente. Demais idiomas caem pro texto em inglês pelo fallback do `translate_locale` (conferido em `src/lang.rs`), padrão das etapas anteriores. |
+| 6. Condições e reatividade preservadas | Conforme | A aba continua registrada só com `!bind.isDisableAccount()` em `DesktopSettingPage.tabKeys` (não tocado). As leituras reativas (`userName`, `avatar`, `displayNameOrUserName`) seguem dentro do `Obx`, como antes. Nenhuma opção, chave de gravação ou chamada `bind.*` mudou. |
+| 7. Responsivo | Corrigido | `LayoutBuilder`: abaixo de 560 px de conteúdo, o botão desce pra baixo da linha avatar+textos em vez de espremer os textos; título com ellipsis e texto explicativo quebrando em várias linhas. |
+| 8. Tema escuro | Conforme | Sem redesenho (Etapa 19): título deriva do tema/`vdTextDark`, texto secundário `vdTextSecondary`/`white60`, anel do avatar `white24` no escuro. |
+
+### Commits da Etapa 08
+
+- `77e8232` — chave `account_tip` (en + pt_BR)
+- `45a740f` — card da Conta no formato da referência com estado real
+
+### Riscos pro build
+
+- Sem toolchain local: conferência sintática (delimitadores balanceados no arquivo inteiro pós-edição: `{}` 465/465, `()` 2146/2146, `[]` 206/206) e relida do remoto pós-push, byte a byte idêntica à edição local nos arquivos tocados.
+- O estado **logado não é alcançável com o servidor open source atual** (sem backend de contas): o caminho foi preservado por construção (mesmas leituras do `userModel`, mesmos diálogos), mas só poderá ser conferido em tela se um dia houver servidor com contas. O estado deslogado é o que o build vai mostrar.
+- O `LayoutBuilder` novo fica dentro do `_Card` (largura limitada), no padrão das Etapas 03–05, sem altura intrínseca envolvida.
+- A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
