@@ -86,6 +86,11 @@ class VdSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Virtux Desk premium: the sidebar selection cross-fades in
+    // 150 ms (instant when the system asks for reduced motion).
+    final navAnimDuration = MediaQuery.of(context).disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 150);
     return Container(
       width: collapsed ? collapsedWidth : expandedWidth,
       decoration: const BoxDecoration(
@@ -104,6 +109,7 @@ class VdSidebar extends StatelessWidget {
             icon: Icons.home_outlined,
             label: translate('Home'),
             index: VdSection.home,
+            animDuration: navAnimDuration,
             onTap: onSectionTap == null
                 ? null
                 : () => onSectionTap!(VdSection.home),
@@ -112,6 +118,7 @@ class VdSidebar extends StatelessWidget {
             icon: Icons.monitor_outlined,
             label: translate('Devices'),
             index: VdSection.devices,
+            animDuration: navAnimDuration,
             onTap: onSectionTap == null
                 ? null
                 : () => onSectionTap!(VdSection.devices),
@@ -120,6 +127,7 @@ class VdSidebar extends StatelessWidget {
             icon: Icons.star_border,
             label: translate('Favorites'),
             index: VdSection.favorites,
+            animDuration: navAnimDuration,
             onTap: onSectionTap == null
                 ? null
                 : () => onSectionTap!(VdSection.favorites),
@@ -128,6 +136,7 @@ class VdSidebar extends StatelessWidget {
             icon: Icons.settings_outlined,
             label: translate('Settings'),
             index: VdSection.settings,
+            animDuration: navAnimDuration,
             onTap: onSettingsTap,
           ),
           const Spacer(),
@@ -168,6 +177,7 @@ class VdSidebar extends StatelessWidget {
     required String label,
     required int index,
     VoidCallback? onTap,
+    Duration animDuration = const Duration(milliseconds: 150),
   }) {
     final selected = selectedIndex == index;
     if (collapsed) {
@@ -178,8 +188,11 @@ class VdSidebar extends StatelessWidget {
           waitDuration: const Duration(milliseconds: 350),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
+            hoverColor: Colors.white.withOpacity(0.05),
             onTap: onTap,
-            child: Container(
+            child: AnimatedContainer(
+              duration: animDuration,
+              curve: Curves.easeOut,
               height: 44,
               decoration: BoxDecoration(
                 color: selected ? MyTheme.vdPetrolLight : null,
@@ -210,8 +223,11 @@ class VdSidebar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
+        hoverColor: Colors.white.withOpacity(0.05),
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: animDuration,
+          curve: Curves.easeOut,
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
