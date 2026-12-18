@@ -455,6 +455,8 @@ abstract class MenuEntrySwitchBase<T> extends MenuEntryBase<T> {
   final SwitchType switchType;
   final String text;
   final EdgeInsets? padding;
+  // Optional leading icon (Virtux Desk ETAPA 11); null keeps the old layout.
+  final IconData? icon;
   Rx<TextStyle>? textStyle;
 
   MenuEntrySwitchBase({
@@ -463,6 +465,7 @@ abstract class MenuEntrySwitchBase<T> extends MenuEntryBase<T> {
     required dismissOnClicked,
     this.textStyle,
     this.padding,
+    this.icon,
     RxBool? enabled,
     dismissCallback,
   }) : super(
@@ -503,6 +506,10 @@ abstract class MenuEntrySwitchBase<T> extends MenuEntryBase<T> {
                   alignment: AlignmentDirectional.centerStart,
                   height: conf.height,
                   child: Row(children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 20),
+                      const SizedBox(width: 12),
+                    ],
                     Obx(() => Text(
                           text,
                           style: textStyle!.value,
@@ -561,6 +568,7 @@ class MenuEntrySwitch<T> extends MenuEntrySwitchBase<T> {
     required this.setter,
     Rx<TextStyle>? textStyle,
     EdgeInsets? padding,
+    IconData? icon,
     dismissOnClicked = false,
     RxBool? enabled,
     dismissCallback,
@@ -569,6 +577,7 @@ class MenuEntrySwitch<T> extends MenuEntrySwitchBase<T> {
           text: text,
           textStyle: textStyle,
           padding: padding,
+          icon: icon,
           dismissOnClicked: dismissOnClicked,
           enabled: enabled,
           dismissCallback: dismissCallback,
@@ -675,6 +684,8 @@ class MenuEntrySubMenu<T> extends MenuEntryBase<T> {
   final EdgeInsets? padding;
   final bool dismissParentOnCanceled;
   final double arrowScale;
+  // Optional leading icon (Virtux Desk ETAPA 11); null keeps the old layout.
+  final IconData? icon;
 
   MenuEntrySubMenu({
     required this.text,
@@ -682,6 +693,7 @@ class MenuEntrySubMenu<T> extends MenuEntryBase<T> {
     this.padding,
     this.dismissParentOnCanceled = false,
     this.arrowScale = MenuConfig.iconScale,
+    this.icon,
     RxBool? enabled,
   }) : super(enabled: enabled);
 
@@ -710,6 +722,15 @@ class MenuEntrySubMenu<T> extends MenuEntryBase<T> {
         entries: entries,
         config: conf,
         child: Row(children: [
+          if (icon != null) ...[
+            Obx(() => Icon(
+                  icon,
+                  size: 20,
+                  color:
+                      super.enabled!.value ? null : disabledStyle().color,
+                )),
+            const SizedBox(width: 12),
+          ],
           Obx(() => Text(
                 text,
                 style: super.enabled!.value
