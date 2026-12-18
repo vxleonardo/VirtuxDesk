@@ -245,8 +245,13 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   }
 }
 
+/// Virtux Desk public links. Single place to change the brand URLs.
+const String kVirtuxWebsiteUrl = 'https://virtux.com.br';
+const String kVirtuxPrivacyUrl = 'https://virtux.com.br';
+
 class MyTheme {
   MyTheme._();
+
 
   static const Color grayBg = Color(0xFFEFEFF2);
   static const Color accent = Color(0xFF016A7E);
@@ -260,6 +265,16 @@ class MyTheme {
   static const Color dark = Colors.black87;
   static const Color button = Color(0xFF016A7E);
   static const Color hoverBorder = Color(0xFF999999);
+
+  // Virtux Desk brand tokens (round 3 design language).
+  static const Color vdPetrol = Color(0xFF012933);
+  static const Color vdPetrolDeep = Color(0xFF01222A);
+  static const Color vdPetrolLight = Color(0xFF0A3D4D);
+  static const Color vdLime = Color(0xFFABDF2E);
+  static const Color vdContentBg = Color(0xFFF7F5F1);
+  static const Color vdTextDark = Color(0xFF14313A);
+  static const Color vdBannerBg = Color(0xFFF3EDE2);
+
 
   // ListTile
   static const ListTileThemeData listTileTheme = ListTileThemeData(
