@@ -139,6 +139,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
         tail: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _ConnectionSecuritySeal(tabController: tabController),
             _RelativeMouseModeHint(tabController: tabController),
             const AddButton(),
           ],
@@ -622,6 +623,70 @@ class _RelativeMouseModeHint extends StatelessWidget {
             ),
           ],
         ),
+      );
+    });
+  }
+}
+
+/// Virtux Desk (ETAPA 13): seal in the session tab bar showing the real
+/// connection security state of the selected session.
+///
+/// The state comes from [ConnectionTypeState], which is fed by the Rust
+/// core's `connection_ready` event (`FfiModel.setConnectionType`): `secure`
+/// is what the core negotiated for this connection, not a UI assumption.
+/// While the state is unknown the seal shows nothing, so it never claims a
+/// security level the connection did not report. When the connection is not
+/// encrypted, the seal says so (amber) instead of showing a fake "secure"
+/// badge; the tooltip carries the full real connection text (direct/relay,
+/// encrypted or not, stream type), the same text the tab icon already uses.
+class _ConnectionSecuritySeal extends StatelessWidget {
+  final DesktopTabController tabController;
+
+  const _ConnectionSecuritySeal({Key? key, required this.tabController})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      if (tabController.state.value.tabs.isEmpty) {
+        return const SizedBox.shrink();
+      }
+      final selected = tabController.state.value.selectedTabInfo;
+      final ConnectionType connectionType;
+      try {
+        connectionType = ConnectionTypeState.find(selected.key);
+      } catch (e) {
+        return const SizedBox.shrink();
+      }
+      if (!connectionType.isValid()) {
+        return const SizedBox.shrink();
+      }
+      final secure = connectionType.secure.value == ConnectionType.strSecure;
+      final direct = connectionType.direct.value == ConnectionType.strDirect;
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      return Tooltip(
+        message: getConnectionText(
+            secure, direct, connectionType.stream_type.value),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              secure ? Icons.gpp_good : Icons.gpp_bad,
+              size: 16,
+              color: secure
+                  ? (isDark ? MyTheme.vdLime : MyTheme.idColor)
+                  : MyTheme.vdWarn,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              translate(secure ? 'Secure Connection' : 'Insecure Connection'),
+              style: TextStyle(
+                fontSize: 13,
+                color: MyTheme.tabbar(context).selectedTextColor,
+              ),
+            ),
+          ],
+        ).marginOnly(right: 8),
       );
     });
   }
