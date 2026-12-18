@@ -3186,6 +3186,17 @@ Widget _Card(
         border: Border.all(
           color: isDark ? Colors.white12 : MyTheme.vdBorder,
         ),
+        // Virtux Desk premium: a very soft shadow lifts the card off
+        // the light content background; the dark theme stays border-only.
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0A10242B),
+                  blurRadius: 14,
+                  offset: Offset(0, 3),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3227,6 +3238,16 @@ Widget _VdPanel({required List<Widget> children}) {
         border: Border.all(
           color: isDark ? Colors.white12 : MyTheme.vdBorder,
         ),
+        // Virtux Desk premium: same soft shadow as _Card.
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0A10242B),
+                  blurRadius: 14,
+                  offset: Offset(0, 3),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3253,7 +3274,11 @@ Widget _VdRadio<T>(BuildContext context,
     onTap: enabled ? () => onChanged(value) : null,
     child: Row(
       children: [
-        Container(
+        AnimatedContainer(
+          duration: MediaQuery.of(context).disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
           width: 20,
           height: 20,
           decoration: BoxDecoration(
@@ -3265,18 +3290,23 @@ Widget _VdRadio<T>(BuildContext context,
               width: 2,
             ),
           ),
-          child: selected
-              ? Center(
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: MyTheme.vdLime,
-                    ),
-                  ),
-                )
-              : null,
+          child: Center(
+            child: AnimatedScale(
+              duration: MediaQuery.of(context).disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 150),
+              curve: Curves.easeOut,
+              scale: selected ? 1 : 0,
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: MyTheme.vdLime,
+                ),
+              ),
+            ),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -3308,7 +3338,9 @@ Widget _VdThemeOption({
     onTap: onChanged == null ? null : () => onChanged(value),
     child: Column(
       children: [
-        Container(
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
           height: 74,
           margin: const EdgeInsets.symmetric(horizontal: 5),
           decoration: BoxDecoration(
