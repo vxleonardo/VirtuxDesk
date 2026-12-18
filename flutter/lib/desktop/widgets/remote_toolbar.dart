@@ -3623,6 +3623,40 @@ class _SubmenuButton extends StatelessWidget {
   }
 }
 
+// Virtux Desk (ETAPA 16): session-menu radio/checkbox indicators follow
+// the brand language of the Tela 12 reference: the selected state is
+// painted in vdLime, with a dark petrol check on checkboxes so the mark
+// stays readable on the lime fill. Applied inside the shared
+// CkbMenuButton/RdoMenuButton primitives below, so every session menu
+// built from them (display, resolutions, privacy mode, monitor behavior,
+// keyboard) shares the same indicator language. Unselected states keep
+// the ambient theme defaults; a disabled item that is selected keeps
+// the lime at half opacity so it still reads as disabled. No behavior
+// changes: the primitives keep the exact same dismiss/onChanged wiring.
+ThemeData _vdSessionMenuTheme(BuildContext context) {
+  final theme = Theme.of(context);
+  Color? indicatorFill(Set<MaterialState> states) {
+    if (!states.contains(MaterialState.selected)) return null;
+    if (states.contains(MaterialState.disabled)) {
+      return MyTheme.vdLime.withOpacity(0.5);
+    }
+    return MyTheme.vdLime;
+  }
+
+  return theme.copyWith(
+    checkboxTheme: theme.checkboxTheme.copyWith(
+      fillColor: MaterialStateProperty.resolveWith(indicatorFill),
+      checkColor: MaterialStateProperty.resolveWith<Color?>((states) =>
+          states.contains(MaterialState.selected)
+              ? MyTheme.vdPetrolDeep
+              : null),
+    ),
+    radioTheme: theme.radioTheme.copyWith(
+      fillColor: MaterialStateProperty.resolveWith(indicatorFill),
+    ),
+  );
+}
+
 class MenuButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget? trailingIcon;
@@ -3668,18 +3702,22 @@ class CkbMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CheckboxMenuButton(
-      key: key,
-      value: value,
-      child: child,
-      onChanged: onChanged != null
-          ? (bool? value) {
-              if (ffi != null) {
-                _menuDismissCallback(ffi!);
+    // Virtux Desk (ETAPA 16): vd indicator theme (see _vdSessionMenuTheme).
+    return Theme(
+      data: _vdSessionMenuTheme(context),
+      child: CheckboxMenuButton(
+        key: key,
+        value: value,
+        child: child,
+        onChanged: onChanged != null
+            ? (bool? value) {
+                if (ffi != null) {
+                  _menuDismissCallback(ffi!);
+                }
+                onChanged?.call(value);
               }
-              onChanged?.call(value);
-            }
-          : null,
+            : null,
+      ),
     );
   }
 }
@@ -3704,19 +3742,23 @@ class RdoMenuButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RadioMenuButton(
-      value: value,
-      groupValue: groupValue,
-      child: child,
-      closeOnActivate: closeOnActivate,
-      onChanged: onChanged != null
-          ? (T? value) {
-              if (ffi != null && closeOnActivate) {
-                _menuDismissCallback(ffi!);
+    // Virtux Desk (ETAPA 16): vd indicator theme (see _vdSessionMenuTheme).
+    return Theme(
+      data: _vdSessionMenuTheme(context),
+      child: RadioMenuButton(
+        value: value,
+        groupValue: groupValue,
+        child: child,
+        closeOnActivate: closeOnActivate,
+        onChanged: onChanged != null
+            ? (T? value) {
+                if (ffi != null && closeOnActivate) {
+                  _menuDismissCallback(ffi!);
+                }
+                onChanged?.call(value);
               }
-              onChanged?.call(value);
-            }
-          : null,
+            : null,
+      ),
     );
   }
 }
