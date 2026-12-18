@@ -1417,7 +1417,11 @@ class _ImagePaintState extends State<ImagePaint> {
     if (layoutSize.width < size.width) {
       widget = RawScrollbar(
         thickness: kScrollbarThickness,
-        thumbColor: Colors.grey,
+        // Virtux Desk (ETAPA 19): dark-theme scrollbar thumb in the vd
+        // secondary text tone; the light value is unchanged.
+        thumbColor: MyTheme.currentThemeMode() == ThemeMode.dark
+            ? MyTheme.vdTextSecondary
+            : Colors.grey,
         controller: horizontal,
         thumbVisibility: false,
         trackVisibility: false,
@@ -1430,7 +1434,11 @@ class _ImagePaintState extends State<ImagePaint> {
     if (layoutSize.height < size.height) {
       widget = RawScrollbar(
         thickness: kScrollbarThickness,
-        thumbColor: Colors.grey,
+        // Virtux Desk (ETAPA 19): dark-theme scrollbar thumb in the vd
+        // secondary text tone; the light value is unchanged.
+        thumbColor: MyTheme.currentThemeMode() == ThemeMode.dark
+            ? MyTheme.vdTextSecondary
+            : Colors.grey,
         controller: vertical,
         thumbVisibility: false,
         trackVisibility: false,
