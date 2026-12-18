@@ -1427,7 +1427,8 @@ class ScreenAdjustor {
           return Column(
             children: [
               MenuButton(
-                  child: Text(translate('Adjust Window')),
+                  child: _vdMenuIconRow(
+                      Icons.crop_free, Text(translate('Adjust Window'))),
                   onPressed: () => doAdjustWindow(context),
                   ffi: ffi),
               Divider(),
@@ -1806,7 +1807,8 @@ class _DisplayMenuState extends State<_DisplayMenu> {
           _SubmenuButton(
             ffi: widget.ffi,
             menuChildren: getVirtualDisplayMenuChildren(ffi, id, null),
-            child: Text(translate("Virtual display")),
+            child: _vdMenuIconRow(
+                Icons.devices_outlined, Text(translate("Virtual display"))),
           ),
         if (ffi.connType == ConnType.defaultConn) cursorToggles(),
         Divider(),
@@ -1954,7 +1956,8 @@ class _DisplayMenuState extends State<_DisplayMenu> {
 
       return Obx(() => Column(children: [
             RdoMenuButton<String>(
-              child: Text(translate('ScrollAuto')),
+              child: _vdMenuIconRow(
+                  Icons.play_arrow_outlined, Text(translate('ScrollAuto'))),
               value: kRemoteScrollStyleAuto,
               groupValue: groupValue,
               onChanged: widget.ffi.canvasModel.imageOverflow.value
@@ -1964,7 +1967,8 @@ class _DisplayMenuState extends State<_DisplayMenu> {
               ffi: widget.ffi,
             ),
             RdoMenuButton<String>(
-              child: Text(translate('Scrollbar')),
+              child: _vdMenuIconRow(
+                  Icons.view_sidebar_outlined, Text(translate('Scrollbar'))),
               value: kRemoteScrollStyleBar,
               groupValue: groupValue,
               onChanged: widget.ffi.canvasModel.imageOverflow.value
@@ -1975,7 +1979,8 @@ class _DisplayMenuState extends State<_DisplayMenu> {
             ),
             if (!isWeb) ...[
               RdoMenuButton<String>(
-                child: Text(translate('ScrollEdge')),
+                child: _vdMenuIconRow(
+                    Icons.select_all, Text(translate('ScrollEdge'))),
                 value: kRemoteScrollStyleEdge,
                 groupValue: groupValue,
                 closeOnActivate: false,
@@ -2004,7 +2009,8 @@ class _DisplayMenuState extends State<_DisplayMenu> {
           final v = data as List<TRadioMenu<String>>;
           return _SubmenuButton(
             ffi: widget.ffi,
-            child: Text(translate('Image Quality')),
+            child: _vdMenuIconRow(
+                Icons.image_outlined, Text(translate('Image Quality'))),
             menuChildren: v
                 .map((e) => RdoMenuButton<String>(
                     value: e.value,
@@ -2026,7 +2032,8 @@ class _DisplayMenuState extends State<_DisplayMenu> {
 
           return _SubmenuButton(
               ffi: widget.ffi,
-              child: Text(translate('Codec')),
+              child: _vdMenuIconRow(
+                  Icons.movie_outlined, Text(translate('Codec'))),
               menuChildren: v
                   .map((e) => RdoMenuButton(
                       value: e.value,
@@ -2324,7 +2331,8 @@ class _ResolutionsMenuState extends State<_ResolutionsMenu> {
             _menuDivider(showOriginalBtn, showFitLocalBtn, isVirtualDisplay),
           ] +
           _supportedResolutionMenuButtons(),
-      child: Text(translate("Resolution")),
+      child: _vdMenuIconRow(
+          Icons.monitor_outlined, Text(translate("Resolution"))),
     );
   }
 
@@ -3654,6 +3662,21 @@ ThemeData _vdSessionMenuTheme(BuildContext context) {
     radioTheme: theme.radioTheme.copyWith(
       fillColor: MaterialStateProperty.resolveWith(indicatorFill),
     ),
+  );
+}
+
+// Virtux Desk (ETAPA 16): leading icon column for display-menu items,
+// same metrics as the actions menu (Etapa 15): 20 px glyph, 12 px gap,
+// flexible label. Items the reference draws without an icon (scale
+// radios, cursor/display toggles, privacy mode) keep their plain label.
+Widget _vdMenuIconRow(IconData icon, Widget child) {
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 20),
+      const SizedBox(width: 12),
+      Flexible(child: child),
+    ],
   );
 }
 
