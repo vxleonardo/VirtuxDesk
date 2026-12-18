@@ -2315,7 +2315,8 @@ class _DisplayState extends State<_Display> {
     ]);
   }
 
-  Widget imageQuality(BuildContext context) {
+  Widget imageQuality(BuildContext context,
+      {EdgeInsetsGeometry? cardMargin}) {
     onChanged(String value) async {
       await bind.mainSetUserDefaultOption(
           key: kOptionImageQuality, value: value);
@@ -2324,23 +2325,23 @@ class _DisplayState extends State<_Display> {
 
     final isOptFixed = isOptionFixed(kOptionImageQuality);
     final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
-    return _Card(title: 'Default Image Quality', children: [
-      _Radio(context,
+    return _Card(title: 'Default Image Quality', margin: cardMargin, children: [
+      _VdRadio(context,
           value: kRemoteImageQualityBest,
           groupValue: groupValue,
           label: 'Good image quality',
           onChanged: isOptFixed ? null : onChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: kRemoteImageQualityBalanced,
           groupValue: groupValue,
           label: 'Balanced',
           onChanged: isOptFixed ? null : onChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: kRemoteImageQualityLow,
           groupValue: groupValue,
           label: 'Optimize reaction time',
           onChanged: isOptFixed ? null : onChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: kRemoteImageQualityCustom,
           groupValue: groupValue,
           label: 'Custom',
@@ -2392,7 +2393,7 @@ class _DisplayState extends State<_Display> {
     ]);
   }
 
-  Widget codec(BuildContext context) {
+  Widget codec(BuildContext context, {EdgeInsetsGeometry? cardMargin}) {
     onChanged(String value) async {
       await bind.mainSetUserDefaultOption(
           key: kOptionCodecPreference, value: value);
@@ -2401,21 +2402,21 @@ class _DisplayState extends State<_Display> {
 
     final groupValue =
         bind.mainGetUserDefaultOption(key: kOptionCodecPreference);
-    var hwRadios = [];
+    final hwRadios = <Widget>[];
     final isOptFixed = isOptionFixed(kOptionCodecPreference);
     try {
       final Map codecsJson = jsonDecode(bind.mainSupportedHwdecodings());
       final h264 = codecsJson['h264'] ?? false;
       final h265 = codecsJson['h265'] ?? false;
       if (h264) {
-        hwRadios.add(_Radio(context,
+        hwRadios.add(_VdRadio(context,
             value: 'h264',
             groupValue: groupValue,
             label: 'H264',
             onChanged: isOptFixed ? null : onChanged));
       }
       if (h265) {
-        hwRadios.add(_Radio(context,
+        hwRadios.add(_VdRadio(context,
             value: 'h265',
             groupValue: groupValue,
             label: 'H265',
@@ -2424,28 +2425,56 @@ class _DisplayState extends State<_Display> {
     } catch (e) {
       debugPrint("failed to parse supported hwdecodings, err=$e");
     }
-    return _Card(title: 'Default Codec', children: [
-      _Radio(context,
+    final radios = <Widget>[
+      _VdRadio(context,
           value: 'auto',
           groupValue: groupValue,
           label: 'Auto',
           onChanged: isOptFixed ? null : onChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: 'vp8',
           groupValue: groupValue,
           label: 'VP8',
           onChanged: isOptFixed ? null : onChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: 'vp9',
           groupValue: groupValue,
           label: 'VP9',
           onChanged: isOptFixed ? null : onChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: 'av1',
           groupValue: groupValue,
           label: 'AV1',
           onChanged: isOptFixed ? null : onChanged),
       ...hwRadios,
+    ];
+    return _Card(title: 'Default Codec', margin: cardMargin, children: [
+      // Two columns like the reference (Auto/VP8/VP9 | AV1/H264/H265);
+      // one column when the card gets too narrow.
+      LayoutBuilder(builder: (context, constraints) {
+        if (constraints.maxWidth < 360 || radios.length < 2) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: radios,
+          );
+        }
+        final split = (radios.length / 2).ceil();
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+                child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: radios.sublist(0, split),
+            )),
+            Expanded(
+                child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: radios.sublist(split),
+            )),
+          ],
+        );
+      }),
     ]);
   }
 
