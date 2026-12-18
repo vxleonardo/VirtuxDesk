@@ -2505,7 +2505,7 @@ class _DisplayState extends State<_Display> {
       title: 'Privacy mode',
       children: privacyModeImpls.map((impl) {
         final d = impl as List<dynamic>;
-        return _Radio(context,
+        return _VdRadio(context,
             value: d[0] as String,
             groupValue: groupValue,
             label: d[1] as String,
@@ -2515,29 +2515,25 @@ class _DisplayState extends State<_Display> {
   }
 
   Widget otherRow(String label, String key) {
-    final value = getOtherDefaultSettingOption(key) == 'Y';
-    final isOptFixed = isOtherDefaultSettingReadOnly(key);
-    onChanged(bool b) async {
-      await setOtherDefaultSettingOption(
-        key,
-        b ? 'Y' : (key == kOptionEnableFileCopyPaste ? 'N' : defaultOptionNo),
-      );
-      setState(() {});
-    }
-
-    return GestureDetector(
-        child: Row(
-          children: [
-            Checkbox(
-                    value: value,
-                    onChanged: isOptFixed ? null : (_) => onChanged(!value))
-                .marginOnly(right: 5),
-            Expanded(
-              child: Text(translate(label)),
-            )
-          ],
-        ).marginOnly(left: _kCheckBoxLeftMargin),
-        onTap: isOptFixed ? null : () => onChanged(!value));
+    // Virtux Desk: vd switch instead of a checkbox. The option still
+    // lives in the user default options (not the bool server options),
+    // so the read/write goes through the same helpers as before,
+    // including the 'N' special case of the file copy/paste option
+    // and the read-only rule of isOtherDefaultSettingReadOnly.
+    return _OptionSwitch(
+      context,
+      label,
+      key,
+      enabled: !isOtherDefaultSettingReadOnly(key),
+      optGetter: () => getOtherDefaultSettingOption(key) == 'Y',
+      optSetter: (k, b) async {
+        await setOtherDefaultSettingOption(
+          k,
+          b ? 'Y' : (k == kOptionEnableFileCopyPaste ? 'N' : defaultOptionNo),
+        );
+        setState(() {});
+      },
+    );
   }
 
   Widget other(BuildContext context) {
