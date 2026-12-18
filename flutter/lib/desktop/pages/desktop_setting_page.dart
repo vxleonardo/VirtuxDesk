@@ -1993,70 +1993,102 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
       return Offstage();
     }
 
-    // Helper function to create network setting ListTiles
-    Widget listTile({
-      required IconData icon,
-      required String title,
-      VoidCallback? onTap,
-      Widget? trailing,
-      bool showTooltip = false,
-      String tooltipMessage = '',
-    }) {
-      final titleWidget = showTooltip
-          ? Row(
-              children: [
-                Tooltip(
-                  waitDuration: Duration(milliseconds: 1000),
-                  message: translate(tooltipMessage),
-                  child: Row(
-                    children: [
-                      Text(
-                        translate(title),
-                        style: TextStyle(fontSize: _kContentFontSize),
-                      ),
-                      SizedBox(width: 5),
-                      Icon(
-                        Icons.help_outline,
-                        size: 14,
-                        color: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.color
-                            ?.withOpacity(0.7),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            )
-          : Text(
-              translate(title),
-              style: TextStyle(fontSize: _kContentFontSize),
-            );
+    // Virtux Desk (Etapa 06): the Network card in the reference layout —
+    // a single card with icon + label rows, a thin divider between rows,
+    // chevrons on the navigation rows and vd-pattern switches on the
+    // option rows. Presentation only: the dialogs, options, values and
+    // visibility gates are exactly the ones from before.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = isDark ? Colors.white12 : MyTheme.vdBorder;
+    final labelColor = disabledTextColor(context, !locked);
+    final mutedColor = isDark ? Colors.white38 : MyTheme.vdTextSecondary;
 
-      return ListTile(
-        leading: Icon(icon, color: _accentColor),
-        title: titleWidget,
-        enabled: !locked,
-        onTap: onTap,
-        trailing: trailing,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+    Widget divider() => Divider(
+          height: 1,
+          thickness: 1,
+          color: dividerColor,
+        ).marginOnly(left: 38);
+
+    List<Widget> divided(List<Widget> rows) {
+      return [
+        for (int i = 0; i < rows.length; i++) ...[
+          if (i > 0) divider(),
+          rows[i],
+        ],
+      ];
+    }
+
+    Widget label(String title, {String? tooltipMessage}) {
+      final text = Text(
+        translate(title),
+        style: TextStyle(fontSize: _kContentFontSize, color: labelColor),
+      );
+      if (tooltipMessage == null) return text;
+      return Tooltip(
+        waitDuration: const Duration(milliseconds: 350),
+        message: translate(tooltipMessage),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(child: text),
+            const SizedBox(width: 6),
+            Icon(
+              Icons.help_outline,
+              size: 18,
+              color: mutedColor,
+            ),
+          ],
         ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 16),
-        minLeadingWidth: 0,
-        horizontalTitleGap: 10,
       );
     }
 
-    Widget switchWidget(IconData icon, String title, String tooltipMessage,
+    Widget row({
+      required IconData icon,
+      required String title,
+      String? tooltipMessage,
+      VoidCallback? onTap,
+      Widget? trailing,
+    }) {
+      final content = Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: _accentColor),
+            const SizedBox(width: 16),
+            Expanded(child: label(title, tooltipMessage: tooltipMessage)),
+            if (trailing != null) trailing,
+          ],
+        ),
+      );
+      if (onTap == null) return content;
+      return InkWell(
+        onTap: locked ? null : onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: content,
+      );
+    }
+
+    Widget vdSwitch({
+      required bool value,
+      required ValueChanged<bool>? onChanged,
+    }) {
+      return Switch(
+        value: value,
+        onChanged: onChanged,
+        activeColor: Colors.white,
+        activeTrackColor: MyTheme.vdLime,
+        inactiveThumbColor: Colors.white,
+        inactiveTrackColor: MyTheme.vdBorder,
+      );
+    }
+
+    Widget boolSwitchRow(IconData icon, String title, String tooltipMessage,
             String optionKey) =>
-        listTile(
+        row(
           icon: icon,
           title: title,
-          showTooltip: true,
           tooltipMessage: tooltipMessage,
-          trailing: Switch(
+          trailing: vdSwitch(
             value: mainGetBoolOptionSync(optionKey),
             onChanged: locked || isOptionFixed(optionKey)
                 ? null
@@ -2069,80 +2101,80 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
 
     final outgoingOnly = bind.isOutgoingOnly();
 
-    final divider = const Divider(height: 1, indent: 16, endIndent: 16);
+    final topRows = <Widget>[
+      if (!hideServer)
+        row(
+          icon: Icons.dns_outlined,
+          title: 'ID/Relay Server',
+          onTap: () => showServerSettings(gFFI.dialogManager, setState),
+          trailing: Icon(Icons.chevron_right, size: 22, color: mutedColor),
+        ),
+      if (!hideProxy)
+        row(
+          icon: Icons.account_tree_outlined,
+          title: 'Socks5/Http(s) Proxy',
+          onTap: changeSocks5Proxy,
+          trailing: Icon(Icons.chevron_right, size: 22, color: mutedColor),
+        ),
+      if (!hideWebSocket)
+        boolSwitchRow(
+            Icons.wifi,
+            'Use WebSocket',
+            '${translate('websocket_tip')}\n\n${translate('server-oss-not-support-tip')}',
+            kOptionAllowWebSocket),
+    ];
+
     return _Card(
       title: 'Network',
       children: [
-        Container(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!hideServer)
-                listTile(
-                  icon: Icons.dns_outlined,
-                  title: 'ID/Relay Server',
-                  onTap: () => showServerSettings(gFFI.dialogManager, setState),
-                ),
-              if (!hideProxy && !hideServer) divider,
-              if (!hideProxy)
-                listTile(
-                  icon: Icons.network_ping_outlined,
-                  title: 'Socks5/Http(s) Proxy',
-                  onTap: changeSocks5Proxy,
-                ),
-              if (!hideWebSocket && (!hideServer || !hideProxy)) divider,
-              if (!hideWebSocket)
-                switchWidget(
-                    Icons.web_asset_outlined,
-                    'Use WebSocket',
-                    '${translate('websocket_tip')}\n\n${translate('server-oss-not-support-tip')}',
-                    kOptionAllowWebSocket),
-              if (!isWeb)
-                futureBuilder(
-                  future: bind.mainIsUsingPublicServer(),
-                  hasData: (isUsingPublicServer) {
-                    if (isUsingPublicServer) {
-                      return Offstage();
-                    } else {
-                      return Column(
-                        children: [
-                          if (!hideServer || !hideProxy || !hideWebSocket)
-                            divider,
-                          switchWidget(
-                              Icons.no_encryption_outlined,
-                              'Allow insecure TLS fallback',
-                              'allow-insecure-tls-fallback-tip',
-                              kOptionAllowInsecureTLSFallback),
-                          if (!outgoingOnly) divider,
-                          if (!outgoingOnly)
-                            listTile(
-                              icon: Icons.lan_outlined,
-                              title: 'Disable UDP',
-                              showTooltip: true,
-                              tooltipMessage:
-                                  '${translate('disable-udp-tip')}\n\n${translate('server-oss-not-support-tip')}',
-                              trailing: Switch(
-                                value: bind.mainGetOptionSync(
-                                        key: kOptionDisableUdp) ==
-                                    'Y',
-                                onChanged:
-                                    locked || isOptionFixed(kOptionDisableUdp)
-                                        ? null
-                                        : (value) async {
-                                            await bind.mainSetOption(
-                                                key: kOptionDisableUdp,
-                                                value: value ? 'Y' : 'N');
-                                            setState(() {});
-                                          },
-                              ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ...divided(topRows),
+            if (!isWeb)
+              futureBuilder(
+                future: bind.mainIsUsingPublicServer(),
+                hasData: (isUsingPublicServer) {
+                  if (isUsingPublicServer) {
+                    return Offstage();
+                  } else {
+                    return Column(
+                      children: [
+                        if (!hideServer || !hideProxy || !hideWebSocket)
+                          divider(),
+                        boolSwitchRow(
+                            Icons.lock_outlined,
+                            'Allow insecure TLS fallback',
+                            'allow-insecure-tls-fallback-tip',
+                            kOptionAllowInsecureTLSFallback),
+                        if (!outgoingOnly) divider(),
+                        if (!outgoingOnly)
+                          row(
+                            icon: Icons.layers_outlined,
+                            title: 'Disable UDP',
+                            tooltipMessage:
+                                '${translate('disable-udp-tip')}\n\n${translate('server-oss-not-support-tip')}',
+                            trailing: vdSwitch(
+                              value: bind.mainGetOptionSync(
+                                      key: kOptionDisableUdp) ==
+                                  'Y',
+                              onChanged:
+                                  locked || isOptionFixed(kOptionDisableUdp)
+                                      ? null
+                                      : (value) async {
+                                          await bind.mainSetOption(
+                                              key: kOptionDisableUdp,
+                                              value: value ? 'Y' : 'N');
+                                          setState(() {});
+                                        },
                             ),
-                        ],
-                      );
-                    }
-                  },
-                ),
-            ],
-          ),
+                          ),
+                      ],
+                    );
+                  }
+                },
+              ),
+          ],
         ),
       ],
     );
