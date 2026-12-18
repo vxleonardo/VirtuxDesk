@@ -9,6 +9,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/widgets/audio_input.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/common/widgets/vd_breadcrumb.dart';
+import 'package:flutter_hbb/common/widgets/vd_sidebar.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/page_body.dart';
@@ -283,6 +284,14 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
       backgroundColor: Theme.of(context).colorScheme.background,
       body: _buildBlock(
         children: <Widget>[
+          // Virtux Desk ETAPA 02: the same shared sidebar as the home
+          // page, with Settings active; below 900 px of window width it
+          // collapses to an icon rail.
+          VdSidebar(
+            selectedIndex: VdSection.settings,
+            collapsed: MediaQuery.of(context).size.width < 900,
+            onSectionTap: _vdGoHomeSection,
+          ),
           Expanded(
             child: Container(
               color: _vdSettingsBg(context),
@@ -318,6 +327,16 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
       if (tab.key == key) return translate(tab.label);
     }
     return '';
+  }
+
+  // Virtux Desk ETAPA 02: sidebar navigation back to a home page
+  // section: ask the home page to show the section, then jump to the
+  // home tab (same mechanism as the breadcrumb home icon).
+  void _vdGoHomeSection(int index) {
+    DesktopHomePage.requestVdSection(index);
+    try {
+      Get.find<DesktopTabController>().jumpToByKey(kTabLabelHomePage);
+    } catch (_) {}
   }
 
   Widget _vdHeader(BuildContext context) {
