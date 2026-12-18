@@ -1054,15 +1054,16 @@ class _CmControlPanel extends StatelessWidget {
               Expanded(
                 child: buildButton(
                   context,
-                  color: MyTheme.vdError,
+                  color: Colors.transparent,
+                  border: Border.all(color: MyTheme.vdError),
                   onClick: () => handleVoiceCall(false),
                   icon: Icon(
                     Icons.phone_disabled_rounded,
-                    color: Colors.white,
+                    color: MyTheme.vdError,
                     size: 14,
                   ),
                   text: "Dismiss",
-                  textColor: Colors.white,
+                  textColor: MyTheme.vdError,
                 ),
               )
             ],
