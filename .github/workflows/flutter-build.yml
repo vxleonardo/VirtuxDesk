@@ -12,6 +12,11 @@ on:
       publish-update-metadata:
         type: boolean
         default: false
+      # Virtux Desk: Apple targets (macOS + iOS) are off by default; the
+      # product is Windows-first. Set to true to build them again.
+      build-apple:
+        type: boolean
+        default: false
 
 # NOTE: F-Droid builder script 'flutter/build_fdroid.sh' reads environment
 # variables from this workflow!
@@ -930,8 +935,9 @@ jobs:
           files: |
             ./SignOutput/rustdesk-*.exe
 
+  # Virtux Desk: Apple target; runs only when the build-apple input is true.
   build-rustdesk-ios:
-    if: ${{ inputs.upload-artifact }}
+    if: ${{ inputs.upload-artifact && inputs.build-apple }}
     name: build rustdesk ios ipa
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
@@ -1053,7 +1059,9 @@ jobs:
       #       flutter/build/ios/ipa/*.ipa
 
 
+  # Virtux Desk: Apple target; runs only when the build-apple input is true.
   build-for-macOS:
+    if: ${{ inputs.build-apple }}
     name: ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
     needs: [generate-bridge]
