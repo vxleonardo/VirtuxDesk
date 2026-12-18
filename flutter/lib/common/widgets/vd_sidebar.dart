@@ -151,7 +151,7 @@ class VdSidebar extends StatelessWidget {
           loadIcon(34),
           const SizedBox(width: 10),
           const Text(
-            'Virtux Desk',
+            kAppDisplayName,
             style: TextStyle(
               color: Colors.white,
               fontSize: 19,

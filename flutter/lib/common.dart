@@ -252,6 +252,16 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
 const String kVirtuxWebsiteUrl = 'https://virtux.com.br';
 const String kVirtuxPrivacyUrl = 'https://virtux.com.br';
 
+/// Virtux Desk display name (with space), for window titles and other
+/// purely visual surfaces. This is NOT the application identifier:
+/// `bind.mainGetAppNameSync()` returns the install identifier
+/// "VirtuxDesk" (no space), which feeds the Windows service name, the
+/// default install folder, the registry keys and the installed exe
+/// name, and is validated as an identifier by the installer
+/// (validate_install_app_name rejects spaces). Keep the two separate:
+/// display = "Virtux Desk", identifier = "VirtuxDesk".
+const String kAppDisplayName = 'Virtux Desk';
+
 class MyTheme {
   MyTheme._();
 
@@ -3125,7 +3135,9 @@ int versionCmp(String v1, String v2) {
 }
 
 String getWindowName({WindowType? overrideType}) {
-  final name = bind.mainGetAppNameSync();
+  // Window titles are pure display: use the spaced display name, not
+  // the install identifier returned by mainGetAppNameSync().
+  final name = kAppDisplayName;
   switch (overrideType ?? kWindowType) {
     case WindowType.Main:
       return name;
