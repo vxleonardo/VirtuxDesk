@@ -112,13 +112,49 @@ class ButtonOP extends StatelessWidget {
   Widget build(BuildContext context) {
     final branding = _oidcProviderBranding(op);
     final buttonLabel = translate("Continue with {${branding.label}}");
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Virtux Desk: provider buttons in the vd pattern, replacing the
+    // upstream hash-of-name background (str2color, passed in as
+    // [primaryColor], now unused for painting). vd surface and border
+    // in both themes; in the dark theme the provider glyph sits on a
+    // small light chip so monochrome marks (GitHub, Apple) stay
+    // legible on the dark surface. Provider set, order and the auth
+    // behavior are unchanged.
+    final surface = isDark ? MyTheme.vdDarkSurface : MyTheme.vdSurface;
+    final border = isDark ? MyTheme.vdPetrolLight : MyTheme.vdBorder;
+    final foreground = isDark ? MyTheme.vdTextOnDark : MyTheme.vdTextDark;
+    final Widget iconWidget = isDark
+        ? Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: MyTheme.vdSurface,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: _IconOP(
+              op: branding.iconKey,
+              icon: icon,
+              margin: EdgeInsets.zero,
+            ),
+          )
+        : _IconOP(
+            op: branding.iconKey,
+            icon: icon,
+            margin: EdgeInsets.only(right: 5),
+          );
     return Row(children: [
       Container(
         height: height,
         width: 200,
         child: Obx(() => ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
+              backgroundColor: surface,
+              foregroundColor: foreground,
+              disabledBackgroundColor: surface,
+              disabledForegroundColor: foreground.withOpacity(0.5),
+              side: BorderSide(color: border),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ).copyWith(elevation: ButtonStyleButton.allOrNull(0.0)),
             onPressed:
                 curOP.value == 'rustdesk' || !canStartAuth() ? null : onTap,
@@ -126,11 +162,7 @@ class ButtonOP extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 30,
-                  child: _IconOP(
-                    op: branding.iconKey,
-                    icon: icon,
-                    margin: EdgeInsets.only(right: 5),
-                  ),
+                  child: iconWidget,
                 ),
                 Expanded(
                   child: FittedBox(
