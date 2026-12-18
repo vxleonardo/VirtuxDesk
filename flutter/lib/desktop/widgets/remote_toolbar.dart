@@ -342,8 +342,8 @@ class _ToolbarTheme {
   // the dark surface (transparent tile); hover paints a petrol-light tile
   // and an active state (pinned, mobile actions open) paints the lime
   // tile. blueColor/hoverBlueColor/inactiveColor keep their previous
-  // values: they still drive the in-menu monitor selection and other
-  // menu primitives, whose content is restyled in Etapas 15/16.
+  // values as palette constants; since Etapa 16 the in-menu monitor
+  // selection no longer uses the blues (vd scheme in _MonitorMenu).
   static const Color tileColor = Colors.transparent;
   static const Color tileHoverColor = MyTheme.vdPetrolLight;
   static const Color tileActiveColor = MyTheme.vdLime;
@@ -1154,11 +1154,15 @@ class _MonitorMenu extends StatelessWidget {
         child: Text(translate('Show displays as individual windows')));
   }
 
+  // Virtux Desk (ETAPA 16): the current monitor number is dark petrol on
+  // the always-white screen glyph. vdLime here would wash out on white
+  // (the legibility trap recorded in Etapa 14); the lime lives on the
+  // button tile instead (buildMonitorList below).
   buildOneMonitorButton(i, curDisplay) => Text(
         '${i + 1}',
         style: TextStyle(
           color: i == curDisplay
-              ? _ToolbarTheme.blueColor
+              ? MyTheme.vdPetrolDeep
               : _ToolbarTheme.inactiveColor,
           fontSize: 12,
           fontWeight: FontWeight.bold,
@@ -1176,8 +1180,13 @@ class _MonitorMenu extends StatelessWidget {
           final width = SimpleWrapper<double>(0);
           Widget? monitorsIcon;
           if (isAllMonitors) {
+            // Virtux Desk (ETAPA 16): in-menu all-monitors map: current
+            // display filled vdLime with a dark petrol number (readable
+            // on lime, same pairing as the lime primary buttons). The
+            // toolbar button's own map (buildMonitorMenu) keeps its
+            // black38 fill from Etapa 14.
             monitorsIcon = globalMonitorsWidget(
-                width, Colors.white, _ToolbarTheme.blueColor);
+                width, MyTheme.vdPetrolDeep, MyTheme.vdLime);
           }
           return _IconMenuButton(
             tooltip: isMulti
@@ -1188,11 +1197,17 @@ class _MonitorMenu extends StatelessWidget {
             hMargin: isMulti ? null : 6,
             vMargin: isMulti ? null : 12,
             topLevel: false,
+            // Virtux Desk (ETAPA 16): current monitor tile is vdLime
+            // (tileActiveColor, same as the pinned/active toolbar
+            // states from Etapa 14) and stays lime on hover so the
+            // current-monitor signal never disappears under the mouse.
+            // Inactive tiles keep the greys: they sit on both the light
+            // menu surface and the dark toolbar and stay legible.
             color: i == display.value
-                ? _ToolbarTheme.blueColor
+                ? _ToolbarTheme.tileActiveColor
                 : _ToolbarTheme.inactiveColor,
             hoverColor: i == display.value
-                ? _ToolbarTheme.hoverBlueColor
+                ? _ToolbarTheme.tileActiveColor
                 : _ToolbarTheme.hoverInactiveColor,
             width: isAllMonitors ? width.value : null,
             icon: isAllMonitors
