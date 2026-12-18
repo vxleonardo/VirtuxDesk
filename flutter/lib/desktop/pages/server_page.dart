@@ -559,9 +559,9 @@ class _CmHeaderState extends State<_CmHeader>
                     if (client.authorized)
                       Obx(
                         () => Text(
-                          formatDurationToTime(
+                          "· ${formatDurationToTime(
                             Duration(seconds: _time.value),
-                          ),
+                          )}",
                           style: TextStyle(color: MyTheme.vdTextOnDark),
                         ),
                       )
