@@ -610,3 +610,63 @@ Registro da Etapa 14 do PROMPT MASTER (TELA 09, a barra flutuante; o conteúdo d
 - As constantes novas usam só tokens `static const` já existentes no `MyTheme` (`vdDarkSurface`, `vdPetrolLight`, `vdLime`, `vdError`, `vdTextOnDark`, todos da Etapa 01) e APIs já usadas no próprio arquivo (`MaterialStatePropertyAll`). Nenhuma chave de idioma nova.
 - Ponto de atenção visual no build: o número do monitor no botão principal de troca é texto **preto** sobre o glifo branco do monitor (desenho atual, pensado pro tile) — sobre a superfície escura ele cai dentro da área branca do glifo e segue legível; conferir no print. O tile transparente expõe o glifo do botão de voz/chat etc. direto na superfície — conferir contraste de cada SVG (todos são forçados brancos).
 - A conferência visual real contra a referência (print da barra expandida e recolhida, nos dois temas do app, hover/ativo de cada botão, docking nas 4 bordas) depende do build, conforme os critérios de aceite do documento.
+
+## Etapa 15 — Menu de ações da sessão: ícones por item e agrupamento da referência (18/12/2026)
+
+Registro da Etapa 15 do PROMPT MASTER (TELA 11, o menu do raio na barra flutuante). Etapa só de conteúdo visual do menu: **nenhuma ação, condição de exibição, confirmação ou permissão mudou** — cada item executa exatamente o que executava, pelas mesmas vias (inclusive os atalhos de teclado, que nascem dos mesmos `actionId`s). Arquivos: `flutter/lib/common/widgets/toolbar.dart` (itens) e `flutter/lib/desktop/widgets/remote_toolbar.dart` (renderização no `_ControlMenu`).
+
+**Auditoria contra o código real (conferido nesta etapa, sem confiar em memória):**
+
+- **Onde o menu nasce:** `_ControlMenu` (`remote_toolbar.dart`) monta o menu a partir de `toolbarControls(context, id, ffi)` — `flutter/lib/common/widgets/toolbar.dart`, linha 447 — que é também quem registra os callbacks de atalho da sessão. Os itens já nasciam **na mesma ordem da referência**; o que faltava era a coluna de ícones e os separadores de grupo (só havia UM divisor, depois de Anotações).
+- **Como os itens renderizavam:** `TTextMenu.child` era só um `Text` (sem campo de ícone); o `_ControlMenu` mapeia cada item pra `MenuButton` (com a dica de atalho à direita quando há `actionId`) e divisores pra `Divider()`. A superfície/hover do menu aberto seguem o que as Etapas 11/14 deixaram (tema de menus do app + `_ToolbarTheme.defaultMenuStyle`: borda e raio) — esta etapa não mexeu em superfície.
+- **Resposta da dúvida (a) — "Anotações" EXISTE neste menu.** É o item `translate('Note')` (pt_BR "Anotações", `src/lang/pt_BR.rs`), exibido quando a conta não está desabilitada (`!bind.isDisableAccount()`); ele pede login se o usuário não estiver logado e abre `showAuditDialog(ffi)` (`dialog.dart`), o diálogo de anotação da sessão (texto pré-carregado de `sessionGetLastAuditNote`, envio por `sessionSendNote`). Não é a opção "pedir nota ao fim da conexão" (`kOptionAllowAskForNoteAtEndOfConnection`), que é outra coisa e mora nas configurações. A limitação que o mapa da Etapa 00 suspeitava **não se confirmou**: o item existe e ganhou o ícone da referência normalmente.
+- **Resposta da dúvida (b) — "Trocar de lado" EXISTE neste menu.** Item `translate('Switch Sides')` (pt_BR "Trocar de lado"), com as condições reais: desktop, teclado habilitado, par não-Android, versão do par ≥ 1.2.0, opção de compilação `kOptionHideToolbarSwitchSides != 'Y'` e exatamente 1 sessão aberta pra aquele par; abre o diálogo de confirmação existente (`showConfirmSwitchSidesDialog`). Nada foi inventado — o item já estava lá, só ganhou ícone.
+- **Resposta da dúvida (c) — "Terminal como administrador" NÃO aparece neste menu.** Aqui só existe o `Terminal (beta)` (condições: desktop, `kOptionHideToolbarTerminal != 'Y'`, `!isTerminalMenuHidden()`). A variante de administrador mora **só no menu contextual do dispositivo** (`peer_card.dart`, `_terminalRunAsAdminAction` → "Terminal (Run as administrator) (beta)", par Windows), como a Etapa 11 confirmou. O diálogo `terminal-admin-login` da Etapa 12 é a tela de login do SO da sessão de terminal, não um item deste menu. Registrar e não duplicar.
+- **Itens reais que a referência NÃO desenha (mantidos, nas mesmas condições):** "Enviar Ctrl+Alt+Del" (`Insert Ctrl + Alt + Del`; par Linux ou SAS habilitado, fora do modo somente-visualização) e a dica de redefinição do teclado Wayland (só com par Linux/Wayland e permissão lembrada/suprimida). Itens da mesma função que só o mobile renderiza (Redefinir tela, gravar sessão, Copiar impressão digital) **não são exibidos neste menu desktop** e ficaram intocados.
+- **Estados reais visíveis neste menu:** "Bloquear/Desbloquear entrada do usuário" já mostrava o estado verdadeiro via `Obx` sobre `BlockInputState` — mantido, e o ícone novo segue o mesmo estado (lido na montagem do menu). "Capturar tela" já mostrava "Capturando tela..." e desabilitava durante o resfriamento de 30 s — mantido. **Gravação e modo privacidade NÃO são itens deste menu no desktop:** gravar mora no botão REC da barra (Etapa 14) e o modo privacidade no menu de exibição (`toolbarPrivacyMode`/`_DisplayMenu`, Etapa 16) — registrado pra não fingir cobertura onde ela não existe.
+- **Destrutivo:** "Reiniciar dispositivo remoto" já tinha o seu destaque real — o diálogo de confirmação com aviso (`showRestartRemoteDevice`, `dialog.dart`) — que foi **preservado sem alteração**; seguindo a referência (onde o item é texto comum, sem vermelho), ele **não** ganhou tinta `vdError`. "Encerrar sessão" não é item deste menu: é o botão de desconectar da barra, já em `vdError` desde a Etapa 14.
+
+### Auditoria item a item (ordem real do menu × referência)
+
+| Item (pt_BR) | Ícone novo | Condição real de exibição (inalterada) |
+|---|---|---|
+| Pedir Elevação | `Icons.shield_outlined` | Conexão padrão, permissão de teclado, `elevationModel.showRequestMenu` |
+| Senha do Sistema (+ lápis de editar à direita, já existia) | `Icons.key_outlined` | Conexão padrão, permissão de teclado, opção de compilação de ocultar ≠ 'Y' |
+| — divisor de grupo (novo) | — | Desktop/web desktop |
+| Colar área de transferência | `Icons.content_paste_outlined` | Conexão padrão, par não-Android, permissão de teclado, ocultar ≠ 'Y' |
+| Dica de teclado Wayland (extra, fora da referência) | `Icons.keyboard_outlined` | Par Linux/Wayland com permissão lembrada ou aviso suprimido |
+| Transferir arquivos | `Icons.folder_outlined` (mesmo da Etapa 11) | Conexão padrão, desktop |
+| Visualizar câmera | `Icons.camera_alt_outlined` (mesmo da Etapa 11) | + ocultar ≠ 'Y', `!isViewCameraMenuHidden()` |
+| — divisor de grupo (novo) | — | Dentro do bloco desktop |
+| Terminal (beta) | `Icons.terminal` (mesmo da Etapa 11) | + ocultar ≠ 'Y', `!isTerminalMenuHidden()` |
+| Tunelamento TCP | `Icons.hub_outlined` (mesmo da Etapa 11) | + ocultar ≠ 'Y', `!isTcpTunnelingMenuHidden()` |
+| Anotações | `Icons.note_alt_outlined` (mesmo da Etapa 11) | Conexão padrão, conta não desabilitada |
+| — divisor (já existia) | — | Desktop/web desktop |
+| Enviar Ctrl+Alt+Del (extra, fora da referência) | `Icons.keyboard_outlined` | Não-somente-visualização, teclado, par Linux ou SAS |
+| Reiniciar dispositivo remoto | `Icons.restart_alt` | Permissão de reiniciar, par Linux/Windows/macOS; confirmação existente preservada |
+| Bloquear computador | `Icons.lock_outline` | Não-somente-visualização, teclado |
+| Bloquear/Desbloquear entrada do usuário | `Icons.person_off_outlined` / `Icons.person_outlined` (conforme o estado) | Teclado, permissão `block_input`, par Windows |
+| — divisor de grupo (novo) | — | Desktop/web desktop |
+| Trocar de lado | `Icons.swap_horiz` | Desktop, teclado, par não-Android, versão do par ≥ 1.2.0, ocultar ≠ 'Y', 1 sessão do par; confirmação existente |
+| Atualizar | `Icons.refresh` | Versão do par conhecida |
+| Capturar tela | `Icons.photo_camera_outlined` | Desktop (ou conexão de câmera), ocultar ≠ 'Y', par suporta captura; desabilitado no resfriamento |
+
+### O que mudou (só visual)
+
+- **`TTextMenu` ganhou o campo opcional `icon`** (`toolbar.dart`): aditivo, padrão `null`. Os demais renderizadores (mobile, que usa `getChild()`) ignoram o campo — menus fora do desktop ficam byte a byte iguais.
+- **Ícones declarados item a item** em `toolbarControls`, reusando os mesmos glifos da Etapa 11 pras mesmas ações (pasta, câmera, terminal, hub, nota) — uma ação, um ícone, nos dois menus.
+- **Três divisores de grupo novos** nos pontos da referência (após Senha do Sistema; entre Visualizar câmera e Terminal; após Bloquear entrada do usuário), só em desktop/web desktop, no mesmo construtor e guarda do divisor que já existia. Como os itens vizinhos são condicionais, um passe de limpeza no fim da função remove divisores que ficarem no início, no fim ou duplicados em sequência — sem tocar em itens, ordem ou ações.
+- **`_ControlMenu` renderiza a coluna de ícone** (`remote_toolbar.dart`): quando o item declara ícone, o conteúdo vira `Row` com `Icon` 20 px + vão de 12 px + rótulo flexível — o mesmo padrão do `_menuIconText` da Etapa 11 — compondo com a dica de atalho e o `trailingIcon` que já existiam (a Senha do Sistema fica: chave à esquerda, rótulo, lápis à direita, como na referência). Item sem ícone renderiza exatamente como antes.
+
+### Commits da Etapa 15
+
+- `b554507` — itens do menu de ações com ícones e divisores de grupo (`toolbar.dart`: campo `icon` no `TTextMenu`, ícones por item, divisores + limpeza)
+- `56c2973` — `_ControlMenu` renderiza a coluna de ícone declarada pelo item (`remote_toolbar.dart`)
+
+### Riscos pro build
+
+- Sem toolchain local: delimitadores balanceados pós-edição nos 2 arquivos (`toolbar.dart` {} 219/219, () 854/854, [] 72/72; `remote_toolbar.dart` {} 554/554, () 1821/1821, [] 101/101) e relida do remoto pós-push byte a byte idêntica às edições locais nos 2 commits de código.
+- Os `Icons.*` novos são do Material padrão; vários já eram usados no próprio projeto (`key_outlined`, `camera_alt_outlined`, `terminal`, `hub_outlined`, `note_alt_outlined`, `lock_outline`, `refresh`). Os demais (`shield_outlined`, `content_paste_outlined`, `keyboard_outlined`, `restart_alt`, `person_outlined`, `person_off_outlined`, `swap_horiz`, `photo_camera_outlined`, `folder_outlined`) existem no Material há várias versões do Flutter.
+- O ícone de Bloquear entrada é lido do `BlockInputState` na montagem do menu (o menu reconstrói a cada abertura); o rótulo continua reativo via `Obx` como antes — se o estado mudar com o menu aberto, o rótulo atualiza e o ícone acompanha na próxima abertura.
+- O passe de limpeza de divisores roda também nas chamadas de registro de atalhos (`registerToolbarShortcuts`), onde a lista é descartada: ele só filtra divisores, sem efeitos colaterais sobre itens ou registros.
+- A conferência visual real contra a referência (print do menu aberto nos dois temas, grupos com itens condicionais ausentes, dica de atalho ao lado do ícone) depende do build, conforme os critérios de aceite do documento.
