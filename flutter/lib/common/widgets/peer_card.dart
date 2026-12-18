@@ -1693,7 +1693,11 @@ class PeerTableRow extends StatelessWidget {
               child: Text(
                 formatID(peer.id),
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, color: textColor),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontFeatures: const [FontFeature('tnum')],
+                  color: textColor,
+                ),
               ),
             ),
             Expanded(
