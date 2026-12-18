@@ -2324,7 +2324,7 @@ void changeBot({Function()? callback}) async {
               .marginOnly(bottom: 12),
           Row(children: [Expanded(child: codeField)]),
           if (errorText != '')
-            Text(errorText, style: TextStyle(color: Colors.red))
+            Text(errorText, style: TextStyle(color: MyTheme.vdError))
                 .marginOnly(top: 12),
         ],
       ),
