@@ -180,18 +180,21 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
     divider: Colors.black38,
   );
 
+  // Virtux Desk (ETAPA 19): the dark extension palette in the vd tokens
+  // (petrol borders/highlight, vd text ramp for dividers and toasts, vd
+  // error tint for the banner). The light palette above is untouched.
   static final dark = ColorThemeExtension(
-    border: Color(0xFF555555),
-    border2: Color(0xFFE5E5E5),
-    border3: Colors.white24,
-    highlight: Color(0xFF3F3F3F),
-    drag_indicator: Colors.grey,
-    shadow: Colors.grey,
-    errorBannerBg: Color(0xFF470F2D),
-    me: Colors.greenAccent,
-    toastBg: Colors.white.withOpacity(0.6),
-    toastText: Colors.black,
-    divider: Colors.white38,
+    border: MyTheme.vdPetrolLight,
+    border2: MyTheme.vdTextSecondary,
+    border3: MyTheme.vdPetrolLight,
+    highlight: MyTheme.vdPetrolLight,
+    drag_indicator: MyTheme.vdTextSecondary,
+    shadow: Colors.black,
+    errorBannerBg: MyTheme.vdError.withOpacity(0.22),
+    me: MyTheme.vdLime,
+    toastBg: MyTheme.vdTextOnDark.withOpacity(0.92),
+    toastText: MyTheme.vdPetrolDeep,
+    divider: MyTheme.vdTextOnDark.withOpacity(0.24),
   );
 
   @override
@@ -383,14 +386,17 @@ class MyTheme {
     crossAxisMargin: 4,
   );
 
+  // Virtux Desk (ETAPA 19): dark scrollbar thumbs derive from the vd
+  // text token instead of the old grey ramp, so they stay visible on the
+  // dark vd surfaces. The light scrollbarTheme above is untouched.
   static ScrollbarThemeData scrollbarThemeDark = scrollbarTheme.copyWith(
     thumbColor: MaterialStateProperty.resolveWith<Color?>((states) {
       if (states.contains(MaterialState.dragged)) {
-        return Colors.grey[100];
+        return vdTextOnDark.withOpacity(0.75);
       } else if (states.contains(MaterialState.hovered)) {
-        return Colors.grey[300];
+        return vdTextOnDark.withOpacity(0.5);
       } else {
-        return Colors.grey[500];
+        return vdTextOnDark.withOpacity(0.3);
       }
     }),
   );
@@ -499,8 +505,12 @@ class MyTheme {
     useMaterial3: false,
     fontFamily: vdFontFamily,
     brightness: Brightness.dark,
-    hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
+    // Virtux Desk (ETAPA 19): dark surfaces in the vd tokens — deep
+    // petrol page background, vd dark surface for cards/menus/canvas.
+    // The light theme above keeps its previous values.
+    hoverColor: vdPetrolLight,
+    scaffoldBackgroundColor: vdPetrolDeep,
+    canvasColor: vdDarkSurface,
     dialogBackgroundColor: vdDarkSurface,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
@@ -518,7 +528,7 @@ class MyTheme {
     scrollbarTheme: scrollbarThemeDark,
     inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
-            fillColor: Color(0xFF24252B),
+            fillColor: vdPetrolLight,
             filled: true,
             isDense: true,
             border: OutlineInputBorder(
@@ -537,7 +547,7 @@ class MyTheme {
         color: accent80,
       ),
     ),
-    cardColor: Color(0xFF24252B),
+    cardColor: vdDarkSurface,
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
@@ -571,8 +581,8 @@ class MyTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: Color(0xFF24252B),
-        side: BorderSide(color: Colors.white12, width: 0.5),
+        backgroundColor: vdDarkSurface,
+        side: BorderSide(color: vdPetrolLight, width: 0.5),
         disabledForegroundColor: Colors.white70,
         foregroundColor: Colors.white70,
         shape: RoundedRectangleBorder(
@@ -586,11 +596,12 @@ class MyTheme {
     listTileTheme: listTileTheme,
     menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-            backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
+            backgroundColor: MaterialStatePropertyAll(vdDarkSurface))),
     colorScheme: ColorScheme.dark(
       primary: accent,
       secondary: accent,
-      background: Color(0xFF24252B),
+      surface: vdDarkSurface,
+      background: vdDarkSurface,
     ),
     popupMenuTheme: PopupMenuThemeData(
         color: vdDarkSurface,
@@ -3900,8 +3911,24 @@ class _LogoState extends State<_Logo> {
               return Container();
             },
           );
+          // Virtux Desk (ETAPA 19): the only official horizontal logo
+          // (assets/logo.png) has a dark-petrol wordmark, which is
+          // nearly invisible on dark surfaces. While no dedicated
+          // assets/logo_dark.png exists, the dark theme keeps the logo
+          // on a light rounded plate so the wordmark stays readable;
+          // once a real logo_dark.png is added it is resolved instead
+          // and the plate disappears. The light theme is unchanged.
+          final needsPlate = Theme.of(context).brightness == Brightness.dark &&
+              asset == _kDefaultLogoAsset;
           return Container(
             constraints: BoxConstraints(maxWidth: 300, maxHeight: 60),
+            decoration: needsPlate
+                ? BoxDecoration(
+                    color: MyTheme.vdSurface,
+                    borderRadius: BorderRadius.circular(10),
+                  )
+                : null,
+            padding: needsPlate ? const EdgeInsets.all(8) : null,
             child: image,
           ).marginOnly(left: 12, right: 12, top: 12);
         }
