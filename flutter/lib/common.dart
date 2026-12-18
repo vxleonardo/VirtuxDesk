@@ -402,7 +402,7 @@ class MyTheme {
     brightness: Brightness.light,
     hoverColor: Color.fromARGB(255, 224, 224, 224),
     scaffoldBackgroundColor: Colors.white,
-    dialogBackgroundColor: Colors.white,
+    dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
@@ -412,7 +412,7 @@ class MyTheme {
         borderRadius: BorderRadius.circular(18.0),
         side: BorderSide(
           width: 1,
-          color: grayBg,
+          color: vdBorder,
         ),
       ),
     ),
@@ -501,7 +501,7 @@ class MyTheme {
     brightness: Brightness.dark,
     hoverColor: Color.fromARGB(255, 45, 46, 53),
     scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    dialogBackgroundColor: vdDarkSurface,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
@@ -511,7 +511,7 @@ class MyTheme {
         borderRadius: BorderRadius.circular(18.0),
         side: BorderSide(
           width: 1,
-          color: Color(0xFF24252B),
+          color: vdPetrolLight,
         ),
       ),
     ),
