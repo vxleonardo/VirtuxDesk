@@ -16,6 +16,7 @@ import 'package:flutter_hbb/common/widgets/peer_card.dart';
 import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
 import 'package:flutter_hbb/common/widgets/vd_breadcrumb.dart';
+import 'package:flutter_hbb/common/widgets/vd_sidebar.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
@@ -33,6 +34,19 @@ import '../widgets/button.dart';
 
 class DesktopHomePage extends StatefulWidget {
   const DesktopHomePage({Key? key}) : super(key: key);
+
+  /// Virtux Desk ETAPA 02: Get tag of the RxInt through which other pages
+  /// (e.g. the shared sidebar on the settings page) ask the home page to
+  /// show one of its sections (see [VdSection]).
+  static const String vdSectionTag = 'vd-home-section';
+
+  /// Ask the (kept alive) home page to switch to the given [VdSection].
+  /// No-op when the home page state is not alive.
+  static void requestVdSection(int index) {
+    if (Get.isRegistered<RxInt>(tag: vdSectionTag)) {
+      Get.find<RxInt>(tag: vdSectionTag).value = index;
+    }
+  }
 
   @override
   State<DesktopHomePage> createState() => _DesktopHomePageState();
@@ -60,6 +74,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   // Virtux Desk round 3 shell: 0 = home, 1 = devices, 2 = favorites.
   int _vdSection = 0;
+  // Virtux Desk ETAPA 02: mirrors _vdSection so other pages can request a
+  // section change (see DesktopHomePage.requestVdSection).
+  final RxInt _vdSectionRx = 0.obs;
+  StreamSubscription<int>? _vdSectionSubscription;
   final RxBool _vdPasswordVisible = false.obs;
 
   final RxBool _block = false.obs;
@@ -794,6 +812,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
     });
     Get.put<RxBool>(svcStopped, tag: 'stop-service');
+    // Virtux Desk ETAPA 02: section requests coming from other pages
+    // (e.g. the shared sidebar on the settings page).
+    Get.put<RxInt>(_vdSectionRx, tag: DesktopHomePage.vdSectionTag);
+    _vdSectionSubscription = _vdSectionRx.listen((int index) {
+      if (index != _vdSection) {
+        _vdSelectSection(index);
+      }
+    });
     // Virtux Desk: the home recent list defaults to the table (list) view.
     try {
       final uiType = bind.getLocalFlutterOption(k: kOptionPeerCardUiType);
@@ -937,6 +963,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   void dispose() {
     _uniLinksSubscription?.cancel();
     Get.delete<RxBool>(tag: 'stop-service');
+    _vdSectionSubscription?.cancel();
+    Get.delete<RxInt>(tag: DesktopHomePage.vdSectionTag);
     _updateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -958,6 +986,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     } else if (index == 2) {
       gFFI.peerTabModel.setCurrentTab(PeerTabIndex.fav.index);
     }
+    _vdSectionRx.value = index;
     setState(() {
       _vdSection = index;
     });
@@ -985,155 +1014,25 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget _buildVdShell(BuildContext context) {
+    // Virtux Desk ETAPA 02: the sidebar is the shared VdSidebar; below
+    // 900 px of window width it collapses to an icon rail.
+    final collapsed = MediaQuery.of(context).size.width < 900;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildVdSidebar(context),
+        VdSidebar(
+          selectedIndex: _vdSection,
+          collapsed: collapsed,
+          showStatusFooter: !bind.isOutgoingOnly(),
+          onSectionTap: _vdSelectSection,
+          onSettingsTap: () {
+            if (DesktopSettingPage.tabKeys.isNotEmpty) {
+              DesktopSettingPage.switch2page(DesktopSettingPage.tabKeys[0]);
+            }
+          },
+        ),
         Expanded(child: _buildVdContent(context)),
       ],
-    );
-  }
-
-  Widget _buildVdSidebar(BuildContext context) {
-    final isOutgoingOnly = bind.isOutgoingOnly();
-    return Container(
-      width: 232,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [MyTheme.vdPetrol, MyTheme.vdPetrolDeep],
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 6),
-            child: Row(
-              children: [
-                loadIcon(34),
-                const SizedBox(width: 10),
-                const Text(
-                  'Virtux Desk',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _vdNavItem(
-            icon: Icons.home_outlined,
-            label: translate('Home'),
-            index: 0,
-          ),
-          _vdNavItem(
-            icon: Icons.monitor_outlined,
-            label: translate('Devices'),
-            index: 1,
-          ),
-          _vdNavItem(
-            icon: Icons.star_border,
-            label: translate('Favorites'),
-            index: 2,
-          ),
-          _vdNavItem(
-            icon: Icons.settings_outlined,
-            label: translate('Settings'),
-            index: -1,
-            onTap: () {
-              if (DesktopSettingPage.tabKeys.isNotEmpty) {
-                DesktopSettingPage.switch2page(DesktopSettingPage.tabKeys[0]);
-              }
-            },
-          ),
-          const Spacer(),
-          if (!isOutgoingOnly)
-            const Divider(
-              color: Colors.white24,
-              indent: 18,
-              endIndent: 18,
-              height: 1,
-            ),
-          if (!isOutgoingOnly)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-              child: Obx(() => Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _vdStatusDotColor(),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Text(
-                          _vdStatusText(readyKey: 'Ready for connections'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _vdNavItem({
-    required IconData icon,
-    required String label,
-    required int index,
-    VoidCallback? onTap,
-  }) {
-    final selected = index >= 0 && _vdSection == index;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap ?? () => _vdSelectSection(index),
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: selected ? MyTheme.vdPetrolLight : null,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            children: [
-              if (selected)
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: const BoxDecoration(
-                    color: MyTheme.vdLime,
-                    shape: BoxShape.circle,
-                  ),
-                ).marginOnly(right: 10),
-              Icon(icon, size: 21, color: Colors.white),
-              const SizedBox(width: 12),
-              Text(
-                label,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
