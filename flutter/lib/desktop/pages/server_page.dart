@@ -952,7 +952,7 @@ class _CmControlPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: buildButton(context,
-                    color: MyTheme.accent,
+                    color: MyTheme.vdPetrolLight,
                     onClick: null, onTapDown: (details) async {
                   final devicesInfo =
                       await AudioInput.getDevicesInfo(true, true);
@@ -1018,7 +1018,7 @@ class _CmControlPanel extends StatelessWidget {
               Expanded(
                 child: buildButton(
                   context,
-                  color: Colors.red,
+                  color: MyTheme.vdError,
                   onClick: () => closeVoiceCall(),
                   icon: Icon(
                     Icons.call_end_rounded,
@@ -1038,20 +1038,20 @@ class _CmControlPanel extends StatelessWidget {
             children: [
               Expanded(
                 child: buildButton(context,
-                    color: MyTheme.accent,
+                    color: MyTheme.vdLime,
                     onClick: () => handleVoiceCall(true),
                     icon: Icon(
                       Icons.call_rounded,
-                      color: Colors.white,
+                      color: MyTheme.vdPetrolDeep,
                       size: 14,
                     ),
                     text: "Accept",
-                    textColor: Colors.white),
+                    textColor: MyTheme.vdPetrolDeep),
               ),
               Expanded(
                 child: buildButton(
                   context,
-                  color: Colors.red,
+                  color: MyTheme.vdError,
                   onClick: () => handleVoiceCall(false),
                   icon: Icon(
                     Icons.phone_disabled_rounded,
@@ -1068,7 +1068,7 @@ class _CmControlPanel extends StatelessWidget {
         Offstage(
           offstage: !client.fromSwitch,
           child: buildButton(context,
-              color: Colors.purple,
+              color: MyTheme.vdPetrolLight,
               onClick: () => handleSwitchBack(context),
               icon: Icon(Icons.reply, color: Colors.white),
               text: "Switch Sides",
@@ -1078,25 +1078,26 @@ class _CmControlPanel extends StatelessWidget {
           offstage: !showElevation,
           child: buildButton(
             context,
-            color: MyTheme.accent,
+            color: Colors.transparent,
+            border: Border.all(color: MyTheme.vdLime),
             onClick: () {
               handleElevate(context);
               windowManager.minimize();
             },
             icon: Icon(
               Icons.security_rounded,
-              color: Colors.white,
+              color: MyTheme.vdLime,
               size: 14,
             ),
             text: 'Elevate',
-            textColor: Colors.white,
+            textColor: MyTheme.vdLime,
           ),
         ),
         Row(
           children: [
             Expanded(
               child: buildButton(context,
-                  color: Colors.redAccent,
+                  color: MyTheme.vdError,
                   onClick: handleDisconnect,
                   text: 'Disconnect',
                   icon: Icon(
@@ -1118,10 +1119,10 @@ class _CmControlPanel extends StatelessWidget {
       children: [
         Expanded(
             child: buildButton(context,
-                color: MyTheme.accent,
+                color: MyTheme.vdLime,
                 onClick: handleClose,
                 text: 'Close',
-                textColor: Colors.white)),
+                textColor: MyTheme.vdPetrolDeep)),
       ],
     ).marginOnly(bottom: buttonBottomMargin);
   }
@@ -1141,7 +1142,7 @@ class _CmControlPanel extends StatelessWidget {
       children: [
         Offstage(
           offstage: !showElevation || !showAccept,
-          child: buildButton(context, color: Colors.green[700], onClick: () {
+          child: buildButton(context, color: MyTheme.vdLime, onClick: () {
             handleAccept(context);
             handleElevate(context);
             windowManager.minimize();
@@ -1149,10 +1150,10 @@ class _CmControlPanel extends StatelessWidget {
               text: 'Accept and Elevate',
               icon: Icon(
                 Icons.security_rounded,
-                color: Colors.white,
+                color: MyTheme.vdPetrolDeep,
                 size: 14,
               ),
-              textColor: Colors.white,
+              textColor: MyTheme.vdPetrolDeep,
               tooltip: 'accept_and_elevate_btn_tooltip'),
         ),
         Row(
@@ -1164,13 +1165,15 @@ class _CmControlPanel extends StatelessWidget {
                   children: [
                     buildButton(
                       context,
-                      color: MyTheme.accent,
+                      color: Colors.transparent,
+                      border: Border.all(
+                          color: MyTheme.vdTextOnDark.withOpacity(0.65)),
                       onClick: () {
                         handleAccept(context);
                         windowManager.minimize();
                       },
                       text: 'Accept',
-                      textColor: Colors.white,
+                      textColor: MyTheme.vdTextOnDark,
                     ),
                   ],
                 ),
@@ -1179,10 +1182,10 @@ class _CmControlPanel extends StatelessWidget {
               child: buildButton(
                 context,
                 color: Colors.transparent,
-                border: Border.all(color: Colors.grey),
+                border: Border.all(color: MyTheme.vdError),
                 onClick: handleDisconnect,
                 text: 'Cancel',
-                textColor: null,
+                textColor: MyTheme.vdError,
               ),
             ),
           ],
@@ -1205,21 +1208,25 @@ class _CmControlPanel extends StatelessWidget {
     if (icon != null) {
       textWidget = Text(
         translate(text),
-        style: TextStyle(color: textColor),
+        style: TextStyle(
+            color: textColor, fontSize: 13, fontWeight: FontWeight.w600),
         textAlign: TextAlign.center,
       );
     } else {
       textWidget = Expanded(
         child: Text(
           translate(text),
-          style: TextStyle(color: textColor),
+          style: TextStyle(
+              color: textColor,
+              fontSize: 13,
+              fontWeight: FontWeight.w600),
           textAlign: TextAlign.center,
         ),
       );
     }
     final borderRadius = BorderRadius.circular(10.0);
     final btn = Container(
-      height: 28,
+      height: 32,
       decoration: BoxDecoration(
           color: color, borderRadius: borderRadius, border: border),
       child: InkWell(
