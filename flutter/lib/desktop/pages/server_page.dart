@@ -639,18 +639,22 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
   late final client = widget.client;
   Widget buildPermissionIcon(bool enabled, IconData iconData,
       Function(bool)? onTap, String tooltipText,
-      {required bool canModify}) {
+      {required bool canModify, required String labelText}) {
+    final foregroundColor =
+        MyTheme.vdTextOnDark.withOpacity(canModify ? 1.0 : 0.55);
+    final switchColor = enabled
+        ? MyTheme.vdLime.withOpacity(canModify ? 1.0 : 0.65)
+        : Colors.white24;
     return Tooltip(
       message: "$tooltipText: ${enabled ? "ON" : "OFF"}",
       waitDuration: Duration.zero,
       child: Container(
         decoration: BoxDecoration(
-          color: enabled
-              ? (canModify ? MyTheme.accent : MyTheme.accent.withOpacity(0.6))
-              : Colors.grey[700],
+          color: enabled ? MyTheme.vdPetrolLight : MyTheme.vdPetrolDeep,
+          border: Border.all(color: Colors.white12),
           borderRadius: BorderRadius.circular(10.0),
         ),
-        padding: EdgeInsets.all(8.0),
+        padding: EdgeInsets.symmetric(horizontal: 6.0, vertical: 5.0),
         child: InkWell(
           onTap: canModify
               ? () =>
@@ -659,10 +663,43 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
+              Icon(
+                iconData,
+                color: foregroundColor,
+                size: 20,
+              ),
               Expanded(
-                child: Icon(
-                  iconData,
-                  color: Colors.white,
+                child: Text(
+                  labelText,
+                  style: TextStyle(
+                    color: foregroundColor,
+                    fontSize: 9.0,
+                    height: 1.05,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ).marginOnly(top: 3.0),
+              ),
+              Container(
+                width: 26,
+                height: 15,
+                padding: EdgeInsets.all(2.0),
+                decoration: BoxDecoration(
+                  color: switchColor,
+                  borderRadius: BorderRadius.circular(999.0),
+                ),
+                child: Align(
+                  alignment:
+                      enabled ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    width: 11,
+                    height: 11,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(canModify ? 1.0 : 0.7),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -681,32 +718,30 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
             'N';
     return Container(
       width: double.infinity,
-      height: 160.0,
+      height: 188.0,
       margin: EdgeInsets.all(5.0),
       padding: EdgeInsets.all(5.0),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10.0),
-        color: Theme.of(context).colorScheme.background,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            spreadRadius: 1,
-            blurRadius: 1,
-            offset: Offset(0, 1.5),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(12.0),
+        border: Border.all(color: MyTheme.vdPetrolLight),
+        color: MyTheme.vdDarkSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
             translate("Permissions"),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: MyTheme.vdTextOnDark,
+            ),
             textAlign: TextAlign.center,
           ).marginOnly(left: 4.0, bottom: 8.0),
           Expanded(
             child: GridView.count(
               crossAxisCount: crossAxisCount,
+              childAspectRatio: 0.84,
               padding: EdgeInsets.symmetric(horizontal: spacing),
               mainAxisSpacing: spacing,
               crossAxisSpacing: spacing,
@@ -726,6 +761,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                         },
                         translate('Enable audio'),
                         canModify: canModifyPermission,
+                          labelText: translate('Audio'),
                       ),
                       buildPermissionIcon(
                         client.recording,
@@ -741,6 +777,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                         },
                         translate('Enable recording session'),
                         canModify: canModifyPermission,
+                          labelText: translate('Session recording'),
                       ),
                     ]
                   : [
@@ -758,6 +795,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                         },
                         translate('Enable keyboard/mouse'),
                         canModify: canModifyPermission,
+                          labelText: translate('Keyboard'),
                       ),
                       buildPermissionIcon(
                         client.clipboard,
@@ -773,6 +811,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                         },
                         translate('Enable clipboard'),
                         canModify: canModifyPermission,
+                          labelText: translate('Clipboard'),
                       ),
                       buildPermissionIcon(
                         client.audio,
@@ -788,6 +827,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                         },
                         translate('Enable audio'),
                         canModify: canModifyPermission,
+                          labelText: translate('Audio'),
                       ),
                       buildPermissionIcon(
                         client.file,
@@ -803,6 +843,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                         },
                         translate('Enable file copy and paste'),
                         canModify: canModifyPermission,
+                          labelText: translate('File transfer'),
                       ),
                       buildPermissionIcon(
                         client.restart,
@@ -818,6 +859,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                         },
                         translate('Enable remote restart'),
                         canModify: canModifyPermission,
+                          labelText: translate('Remote restart'),
                       ),
                       buildPermissionIcon(
                         client.recording,
@@ -833,6 +875,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                         },
                         translate('Enable recording session'),
                         canModify: canModifyPermission,
+                          labelText: translate('Session recording'),
                       ),
                       // only windows support block input
                       if (isWindows)
@@ -850,6 +893,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                           },
                           translate('Enable blocking user input'),
                           canModify: canModifyPermission,
+                          labelText: translate('Block user input'),
                         ),
                       if (bind.mainSupportedPrivacyModeImpls() != '[]')
                         buildPermissionIcon(
@@ -866,6 +910,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                           },
                           translate('Enable privacy mode'),
                           canModify: canModifyPermission,
+                          labelText: translate('Privacy mode'),
                         )
                     ],
             ),
