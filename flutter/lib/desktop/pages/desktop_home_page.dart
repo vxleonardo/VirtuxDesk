@@ -15,6 +15,7 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/common/widgets/peer_card.dart';
 import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
+import 'package:flutter_hbb/common/widgets/vd_breadcrumb.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
@@ -969,7 +970,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
     return stateGlobal.svcStatus.value == SvcStatus.ready
         ? MyTheme.vdLime
-        : const Color(0xFFE04F5F);
+        : MyTheme.vdError;
   }
 
   String _vdStatusText({required String readyKey}) {
@@ -1172,7 +1173,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final titleColor = isDark
         ? Theme.of(context).textTheme.titleLarge?.color
         : MyTheme.vdTextDark;
-    final mutedColor = titleColor?.withOpacity(0.55);
     final titles = [
       translate('Remote Access'),
       translate('Devices'),
@@ -1188,19 +1188,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              InkWell(
-                onTap: () => _vdSelectSection(0),
-                child: Icon(Icons.home_outlined, size: 18, color: mutedColor),
-              ),
-              Icon(Icons.chevron_right, size: 16, color: mutedColor),
-              Text(
-                crumbs[_vdSection],
-                style: TextStyle(fontSize: 13.5, color: mutedColor),
-              ),
-            ],
-          ),
+          VdBreadcrumb(crumbs: [
+            VdCrumb(
+              icon: Icons.home_outlined,
+              onTap: () => _vdSelectSection(0),
+            ),
+            VdCrumb(label: crumbs[_vdSection]),
+          ]),
           const SizedBox(height: 8),
           Text(
             titles[_vdSection],
@@ -1252,7 +1246,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         : MyTheme.vdTextDark;
     final labelStyle = TextStyle(
       fontSize: 13,
-      color: titleColor?.withOpacity(0.55),
+      color: isDark ? titleColor?.withOpacity(0.55) : MyTheme.vdTextSecondary,
     );
     final iconColor = titleColor?.withOpacity(0.6);
     return ChangeNotifierProvider.value(
@@ -1260,10 +1254,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       child: Container(
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
         decoration: BoxDecoration(
-          color: isDark ? Theme.of(context).cardColor : Colors.white,
+          color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
+            color: isDark ? Colors.white12 : MyTheme.vdBorder,
           ),
         ),
         child: Consumer<ServerModel>(
@@ -1315,6 +1309,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           style: TextStyle(
                             fontSize: 27,
                             fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature('tnum')],
                             color: titleColor,
                           ),
                         ).workaroundFreezeLinuxMint(),
@@ -1375,6 +1370,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                       AnimatedRotationWidget(
                         onPressed: () => bind.mainUpdateTemporaryPassword(),
                         child: Tooltip(
+                          waitDuration: const Duration(milliseconds: 350),
                           message: translate('Refresh Password'),
                           child: RotatedBox(
                             quarterTurns: 2,
@@ -1389,6 +1385,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     if (!bind.isDisableSettings())
                       InkWell(
                         child: Tooltip(
+                          waitDuration: const Duration(milliseconds: 350),
                           message: translate('Change Password'),
                           child: Icon(
                             Icons.edit_outlined,
@@ -1466,10 +1463,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   Widget _buildVdRecentHeader(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = (isDark
-            ? Theme.of(context).textTheme.titleLarge?.color
-            : MyTheme.vdTextDark)
-        ?.withOpacity(0.55);
+    final muted = isDark
+        ? Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.55)
+        : MyTheme.vdTextSecondary;
     final style = TextStyle(
       fontSize: 12.5,
       fontWeight: FontWeight.w600,
@@ -1506,10 +1502,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       width: 240,
       height: 40,
       decoration: BoxDecoration(
-        color: isDark ? Theme.of(context).cardColor : Colors.white,
+        color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
+          color: isDark ? Colors.white12 : MyTheme.vdBorder,
         ),
       ),
       child: TextField(
@@ -1531,10 +1527,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     return Container(
       height: 40,
       decoration: BoxDecoration(
-        color: isDark ? Theme.of(context).cardColor : Colors.white,
+        color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
+          color: isDark ? Colors.white12 : MyTheme.vdBorder,
         ),
       ),
       child: Obx(() {
@@ -1621,7 +1617,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         children: [
           const Icon(
             Icons.warning_amber_rounded,
-            color: Color(0xFFD97706),
+            color: MyTheme.vdWarn,
             size: 22,
           ),
           const SizedBox(width: 12),
@@ -1652,7 +1648,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               backgroundColor: Colors.white,
               foregroundColor: MyTheme.vdTextDark,
               elevation: 0,
-              side: const BorderSide(color: Color(0xFFD8D2C4)),
+              side: const BorderSide(color: MyTheme.vdBorder),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(9),
               ),
