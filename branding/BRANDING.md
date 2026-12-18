@@ -253,3 +253,38 @@ Registro da Etapa 05 do PROMPT MASTER (TELA 03). A aba Segurança foi auditada c
 - O `LayoutBuilder` novo está dentro do `_Card` (largura limitada pela moldura) e o `IntrinsicHeight` envolve só o `Row` das colunas (altura intrínseca das linhas) — mesmo padrão das Etapas 03/04.
 - As chaves novas de idioma vivem no bloco Virtux no topo de `en.rs`/`pt_BR.rs`; os demais idiomas caem pro texto em inglês da chave até serem traduzidos, como nas etapas anteriores.
 - A conferência visual real (comparar com a referência, redimensionamento, tema escuro) depende do build, conforme os critérios de aceite do documento.
+
+## Build — alvos Apple desligados por padrão (18/12/2026)
+
+Correção do run 50152439934 (Flutter Tag Build, 17/12/2026), que fechou como **failure** sem nenhum job de build ter falhado.
+
+### Causa
+
+Nenhum job falhou de verdade (24 jobs success/skipped, incluindo o Windows x86_64 que gerou o exe entregue). Dois jobs foram **cancelados ainda na fila**, sem runner e sem nenhum step executado, no mesmo segundo (21:00:49Z, após ~15 min de fila): `aarch64-apple-darwin` (job do `build-for-macOS`) e `build rustdesk ios ipa` (`build-rustdesk-ios`) — os dois alvos Apple em runner macOS ARM. O macOS Intel (x86_64-apple-darwin) rodou e passou. Foi essa dupla de cancelamentos que rebaixou o run inteiro pra failure.
+
+### Correção
+
+Escopo de produto: o Virtux Desk é Windows-first (Android e Linux seguem no build); Apple está fora do produto. Os jobs Apple **não foram apagados** — foram desligados por condição, de forma reversível:
+
+- `flutter-build.yml`: novo input de `workflow_call` **`build-apple`** (boolean, default `false`).
+- `flutter-build.yml`: `build-for-macOS` ganhou `if: ${{ inputs.build-apple }}`.
+- `flutter-build.yml`: `build-rustdesk-ios` passou a `if: ${{ inputs.upload-artifact && inputs.build-apple }}` (mantém a condição que já existia).
+- `flutter-tag.yml`: novo input de `workflow_dispatch` **`build_apple`** (boolean, default `false`), repassado ao build chamado como `build-apple: ${{ inputs.build_apple || false }}`. Em push de tag o input de dispatch não existe e o valor cai pra `false`.
+
+Com o input desligado, os dois jobs Apple nascem **skipped** — job skipped não rebaixa o run. Nenhum outro job, step ou permissão foi alterado (diff conferido linha a linha; parse YAML local OK nos dois arquivos).
+
+Efeitos colaterais esperados e aceitos:
+
+- `publish_unsigned` empacota os `.dmg` unsigned do macOS junto com os artefatos Windows, então fica skipped com Apple desligado. Ele já não rodava no run 50152439934 (o `needs` dele era justamente o job cancelado); o exe do Windows é publicado pelo próprio `build-for-windows-flutter`, sem depender dele.
+- `publish-signed-update-metadata` também tem `build-for-macOS` no `needs`, mas já é skipped neste fork (só roda em `rustdesk/rustdesk`).
+- Os outros chamadores do `flutter-build.yml` (`flutter-nightly.yml` e `flutter-ci.yml`) não foram tocados: herdam o default `false` e religam passando `build-apple: true` no `with:`.
+
+### Como reativar os alvos Apple
+
+- Disparo manual do **Flutter Tag Build**: marcar o input `build_apple = true`; ou
+- qualquer chamador do `flutter-build.yml`: passar `build-apple: true` no `with:`; ou
+- voltar o `default` do input pra `true` nos dois arquivos.
+
+### Aplicação
+
+Os dois arquivos de workflow foram editados e validados localmente, mas o conector GitHub não tem permissão de escrita em `.github/workflows` (403 nas APIs de git tree e de contents) — a subida deles é por **upload web no navegador**, como nas rodadas anteriores. Esta nota entra junto com essa subida. Nenhum build foi disparado: a prova do conserto é o próximo run autorizado fechar sem os jobs Apple (skipped) e sem o carimbo de failure pelos cancelamentos.
