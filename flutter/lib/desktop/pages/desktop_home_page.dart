@@ -12,6 +12,11 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/common/widgets/peer_card.dart';
+import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
+import 'package:flutter_hbb/common/widgets/peers_view.dart';
+import 'package:flutter_hbb/models/peer_tab_model.dart';
+
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -51,6 +56,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   bool isCardClosed = false;
 
   final RxBool _editHover = false.obs;
+
+  // Virtux Desk round 3 shell: 0 = home, 1 = devices, 2 = favorites.
+  int _vdSection = 0;
+  final RxBool _vdPasswordVisible = false.obs;
+
   final RxBool _block = false.obs;
 
   final GlobalKey _childKey = GlobalKey();
@@ -59,15 +69,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
-    return _buildBlock(
-        child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        buildLeftPane(context),
-        if (!isIncomingOnly) const VerticalDivider(width: 1),
-        if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
-      ],
-    ));
+    if (isIncomingOnly) {
+      return _buildBlock(
+          child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          buildLeftPane(context),
+        ],
+      ));
+    }
+    return _buildBlock(child: _buildVdShell(context));
   }
 
   Widget _buildBlock({required Widget child}) {
@@ -728,6 +739,22 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         svcStopped.value = v;
         setState(() {});
       }
+      // Keep the global service status fresh for the Virtux Desk shell
+      // (the OnlineStatusWidget is not part of the new home layout).
+      try {
+        final connStatus = jsonDecode(await bind.mainGetConnectStatus())
+            as Map<String, dynamic>;
+        final statusNum = connStatus['status_num'] as int;
+        stateGlobal.svcStatus.value = statusNum == 0
+            ? SvcStatus.connecting
+            : statusNum == 1
+                ? SvcStatus.ready
+                : SvcStatus.notReady;
+        try {
+          stateGlobal.videoConnCount.value =
+              connStatus['video_conn_count'] as int;
+        } catch (_) {}
+      } catch (_) {}
       if (watchIsCanScreenRecording) {
         if (bind.mainIsCanScreenRecording(prompt: false)) {
           watchIsCanScreenRecording = false;
@@ -766,6 +793,24 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
     });
     Get.put<RxBool>(svcStopped, tag: 'stop-service');
+    // Virtux Desk: the home recent list defaults to the table (list) view.
+    try {
+      final uiType = bind.getLocalFlutterOption(k: kOptionPeerCardUiType);
+      if (uiType.isNotEmpty) {
+        final parsed = int.parse(uiType);
+        peerCardUiType.value = parsed == 0
+            ? PeerUiType.grid
+            : parsed == 1
+                ? PeerUiType.tile
+                : PeerUiType.list;
+        if (peerCardUiType.value == PeerUiType.tile) {
+          peerCardUiType.value = PeerUiType.list;
+        }
+      } else {
+        peerCardUiType.value = PeerUiType.list;
+      }
+    } catch (_) {}
+
     rustDeskWinManager.registerActiveWindowListener(onActiveWindowChanged);
 
     screenToMap(window_size.Screen screen) => {
@@ -902,6 +947,725 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     if (state == AppLifecycleState.resumed) {
       shouldBeBlocked(_block, canBeBlocked);
     }
+  }
+
+  // ---------- Virtux Desk round 3 shell ----------
+
+  void _vdSelectSection(int index) {
+    if (index == 1) {
+      gFFI.peerTabModel.setCurrentTab(PeerTabIndex.lan.index);
+    } else if (index == 2) {
+      gFFI.peerTabModel.setCurrentTab(PeerTabIndex.fav.index);
+    }
+    setState(() {
+      _vdSection = index;
+    });
+  }
+
+  Color _vdStatusDotColor() {
+    if (svcStopped.value ||
+        stateGlobal.svcStatus.value == SvcStatus.connecting) {
+      return kColorWarn;
+    }
+    return stateGlobal.svcStatus.value == SvcStatus.ready
+        ? MyTheme.vdLime
+        : const Color(0xFFE04F5F);
+  }
+
+  String _vdStatusText({required String readyKey}) {
+    if (svcStopped.value) return translate('Service is not running');
+    if (stateGlobal.svcStatus.value == SvcStatus.connecting) {
+      return translate('connecting_status');
+    }
+    if (stateGlobal.svcStatus.value == SvcStatus.notReady) {
+      return translate('not_ready_status');
+    }
+    return translate(readyKey);
+  }
+
+  Widget _buildVdShell(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildVdSidebar(context),
+        Expanded(child: _buildVdContent(context)),
+      ],
+    );
+  }
+
+  Widget _buildVdSidebar(BuildContext context) {
+    final isOutgoingOnly = bind.isOutgoingOnly();
+    return Container(
+      width: 232,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [MyTheme.vdPetrol, MyTheme.vdPetrolDeep],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 6),
+            child: Row(
+              children: [
+                loadIcon(34),
+                const SizedBox(width: 10),
+                const Text(
+                  'Virtux Desk',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _vdNavItem(
+            icon: Icons.home_outlined,
+            label: translate('Home'),
+            index: 0,
+          ),
+          _vdNavItem(
+            icon: Icons.monitor_outlined,
+            label: translate('Devices'),
+            index: 1,
+          ),
+          _vdNavItem(
+            icon: Icons.star_border,
+            label: translate('Favorites'),
+            index: 2,
+          ),
+          _vdNavItem(
+            icon: Icons.settings_outlined,
+            label: translate('Settings'),
+            index: -1,
+            onTap: () {
+              if (DesktopSettingPage.tabKeys.isNotEmpty) {
+                DesktopSettingPage.switch2page(DesktopSettingPage.tabKeys[0]);
+              }
+            },
+          ),
+          const Spacer(),
+          if (!isOutgoingOnly)
+            const Divider(
+              color: Colors.white24,
+              indent: 18,
+              endIndent: 18,
+              height: 1,
+            ),
+          if (!isOutgoingOnly)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+              child: Obx(() => Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _vdStatusDotColor(),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          _vdStatusText(readyKey: 'Ready for connections'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _vdNavItem({
+    required IconData icon,
+    required String label,
+    required int index,
+    VoidCallback? onTap,
+  }) {
+    final selected = index >= 0 && _vdSection == index;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap ?? () => _vdSelectSection(index),
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected ? MyTheme.vdPetrolLight : null,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              if (selected)
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: MyTheme.vdLime,
+                    shape: BoxShape.circle,
+                  ),
+                ).marginOnly(right: 10),
+              Icon(icon, size: 21, color: Colors.white),
+              const SizedBox(width: 12),
+              Text(
+                label,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVdContent(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      color: isDark
+          ? Theme.of(context).scaffoldBackgroundColor
+          : MyTheme.vdContentBg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildVdHeader(context),
+          if (_vdSection == 0 && !bind.isOutgoingOnly())
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+              child: buildPresetPasswordWarning(),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(28, 16, 28, 0),
+            child: _buildVdCardsRow(context),
+          ),
+          const SizedBox(height: 8),
+          Expanded(child: _buildVdSectionBody(context)),
+          if (_vdSection == 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 10, 28, 20),
+              child: _buildVdBottomCards(context),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVdHeader(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark
+        ? Theme.of(context).textTheme.titleLarge?.color
+        : MyTheme.vdTextDark;
+    final mutedColor = titleColor?.withOpacity(0.55);
+    final titles = [
+      translate('Remote Access'),
+      translate('Devices'),
+      translate('Favorites'),
+    ];
+    final crumbs = [
+      translate('Home'),
+      translate('Devices'),
+      translate('Favorites'),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 14, 28, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              InkWell(
+                onTap: () => _vdSelectSection(0),
+                child: Icon(Icons.home_outlined, size: 18, color: mutedColor),
+              ),
+              Icon(Icons.chevron_right, size: 16, color: mutedColor),
+              Text(
+                crumbs[_vdSection],
+                style: TextStyle(fontSize: 13.5, color: mutedColor),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            titles[_vdSection],
+            style: TextStyle(
+              fontSize: 29,
+              fontWeight: FontWeight.w700,
+              color: titleColor,
+            ),
+          ),
+          if (_vdSection == 0 && !bind.isOutgoingOnly())
+            Obx(() => Row(
+                  children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _vdStatusDotColor(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _vdStatusText(readyKey: 'Your device is available'),
+                      style: TextStyle(fontSize: 14.5, color: titleColor),
+                    ),
+                  ],
+                )).marginOnly(top: 8),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVdCardsRow(BuildContext context) {
+    final isOutgoingOnly = bind.isOutgoingOnly();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!isOutgoingOnly) Expanded(child: _buildVdDeviceCard(context)),
+        if (!isOutgoingOnly) const SizedBox(width: 20),
+        Expanded(child: RemoteIdConnectCard()),
+      ],
+    );
+  }
+
+  Widget _buildVdDeviceCard(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark
+        ? Theme.of(context).textTheme.titleLarge?.color
+        : MyTheme.vdTextDark;
+    final labelStyle = TextStyle(
+      fontSize: 13,
+      color: titleColor?.withOpacity(0.55),
+    );
+    final iconColor = titleColor?.withOpacity(0.6);
+    return ChangeNotifierProvider.value(
+      value: gFFI.serverModel,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+        decoration: BoxDecoration(
+          color: isDark ? Theme.of(context).cardColor : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
+          ),
+        ),
+        child: Consumer<ServerModel>(
+          builder: (context, model, child) {
+            final showOneTime = model.approveMode != 'click' &&
+                model.verificationMethod != kUsePermanentPassword;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Obx(() => Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _vdStatusDotColor(),
+                          ),
+                        )),
+                    const SizedBox(width: 9),
+                    Text(
+                      translate('Your Device'),
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: titleColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text(translate('Access ID'), style: labelStyle),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onDoubleTap: () {
+                          Clipboard.setData(
+                              ClipboardData(text: model.serverId.text));
+                          showToast(translate('Copied'));
+                        },
+                        child: TextFormField(
+                          controller: model.serverId,
+                          readOnly: true,
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(vertical: 6),
+                          ),
+                          style: TextStyle(
+                            fontSize: 27,
+                            fontWeight: FontWeight.w600,
+                            color: titleColor,
+                          ),
+                        ).workaroundFreezeLinuxMint(),
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.copy_outlined,
+                          size: 19, color: iconColor),
+                      onPressed: () {
+                        Clipboard.setData(
+                            ClipboardData(text: model.serverId.text));
+                        showToast(translate('Copied'));
+                      },
+                    ),
+                  ],
+                ),
+                const Divider(height: 18),
+                Text(translate('Temporary Password'), style: labelStyle),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onDoubleTap: () {
+                          if (showOneTime) {
+                            Clipboard.setData(
+                                ClipboardData(text: model.serverPasswd.text));
+                            showToast(translate('Copied'));
+                          }
+                        },
+                        child: Obx(() => TextFormField(
+                              controller: model.serverPasswd,
+                              readOnly: true,
+                              obscureText: !_vdPasswordVisible.value,
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                contentPadding:
+                                    EdgeInsets.symmetric(vertical: 6),
+                              ),
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: titleColor,
+                              ),
+                            ).workaroundFreezeLinuxMint()),
+                      ),
+                    ),
+                    Obx(() => IconButton(
+                          icon: Icon(
+                            _vdPasswordVisible.value
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 20,
+                            color: iconColor,
+                          ),
+                          onPressed: () => _vdPasswordVisible.value =
+                              !_vdPasswordVisible.value,
+                        )),
+                    if (showOneTime)
+                      AnimatedRotationWidget(
+                        onPressed: () => bind.mainUpdateTemporaryPassword(),
+                        child: Tooltip(
+                          message: translate('Refresh Password'),
+                          child: RotatedBox(
+                            quarterTurns: 2,
+                            child: Icon(
+                              Icons.refresh,
+                              color: iconColor,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                      ).marginOnly(right: 4),
+                    if (!bind.isDisableSettings())
+                      InkWell(
+                        child: Tooltip(
+                          message: translate('Change Password'),
+                          child: Icon(
+                            Icons.edit_outlined,
+                            color: iconColor,
+                            size: 20,
+                          ).marginOnly(left: 4),
+                        ),
+                        onTap: () => DesktopSettingPage.switch2page(
+                            SettingsTabKey.safety),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVdSectionBody(BuildContext context) {
+    if (_vdSection == 1 || _vdSection == 2) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 4, 0),
+        child: PeerTabPage(),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 6, 28, 0),
+      child: _buildVdRecentSection(context),
+    );
+  }
+
+  Widget _buildVdRecentSection(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark
+        ? Theme.of(context).textTheme.titleLarge?.color
+        : MyTheme.vdTextDark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                translate('Recent Devices'),
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+            ),
+            _buildVdPeerSearchField(context),
+            const SizedBox(width: 10),
+            _buildVdViewToggle(context),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _buildVdRecentHeader(context),
+        Expanded(
+          child: Obx(() => peerCardUiType.value == PeerUiType.grid
+              ? RecentPeersView(menuPadding: kDesktopMenuPadding)
+              : RecentPeersView(
+                  menuPadding: kDesktopMenuPadding,
+                  peerCardBuilder: (peer) => PeerTableRow(
+                    peer: peer,
+                    menuPadding: kDesktopMenuPadding,
+                  ),
+                )),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildVdRecentHeader(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final muted = (isDark
+            ? Theme.of(context).textTheme.titleLarge?.color
+            : MyTheme.vdTextDark)
+        ?.withOpacity(0.55);
+    final style = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: muted,
+    );
+    return Obx(() => peerCardUiType.value == PeerUiType.grid
+        ? const SizedBox.shrink()
+        : Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: Text(translate('Devices'), style: style),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(translate('Remote ID'), style: style),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Text(translate('Status'), style: style),
+                ),
+                const SizedBox(width: 76),
+              ],
+            ),
+          ));
+  }
+
+  Widget _buildVdPeerSearchField(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: 240,
+      height: 40,
+      decoration: BoxDecoration(
+        color: isDark ? Theme.of(context).cardColor : Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
+        ),
+      ),
+      child: TextField(
+        controller: peerSearchTextController,
+        onChanged: (v) => peerSearchText.value = v,
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          prefixIcon: const Icon(Icons.search, size: 19),
+          hintText: translate('Search devices...'),
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        ),
+        style: const TextStyle(fontSize: 14),
+      ).workaroundFreezeLinuxMint(),
+    );
+  }
+
+  Widget _buildVdViewToggle(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: isDark ? Theme.of(context).cardColor : Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
+        ),
+      ),
+      child: Obx(() {
+        final isGrid = peerCardUiType.value == PeerUiType.grid;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _vdToggleButton(
+              icon: Icons.view_list_outlined,
+              selected: !isGrid,
+              onTap: () => _vdSetPeerUiType(PeerUiType.list),
+            ),
+            _vdToggleButton(
+              icon: Icons.grid_view_outlined,
+              selected: isGrid,
+              onTap: () => _vdSetPeerUiType(PeerUiType.grid),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _vdToggleButton({
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Container(
+        width: 42,
+        height: 34,
+        margin: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: selected ? MyTheme.vdPetrolLight : null,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(
+          icon,
+          size: 19,
+          color: selected ? Colors.white : null,
+        ),
+      ),
+    );
+  }
+
+  void _vdSetPeerUiType(PeerUiType type) async {
+    peerCardUiType.value = type;
+    await bind.setLocalFlutterOption(
+      k: kOptionPeerCardUiType,
+      v: type.index.toString(),
+    );
+  }
+
+  Widget _buildVdBottomCards(BuildContext context) {
+    if (isWindows &&
+        !bind.isDisableInstallation() &&
+        !bind.mainIsInstalled()) {
+      return _buildVdInstallBanner(context);
+    }
+    return FutureBuilder<Widget>(
+      future: Future.value(
+          Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
+      builder: (_, data) {
+        if (data.hasData) {
+          return data.data!;
+        } else {
+          return const Offstage();
+        }
+      },
+    );
+  }
+
+  Widget _buildVdInstallBanner(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: MyTheme.vdBannerBg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            color: Color(0xFFD97706),
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  translate('Recommended installation'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: MyTheme.vdTextDark,
+                  ),
+                ),
+                Text(
+                  translate('install_banner_tip'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: MyTheme.vdTextDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: MyTheme.vdTextDark,
+              elevation: 0,
+              side: const BorderSide(color: Color(0xFFD8D2C4)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(9),
+              ),
+            ),
+            onPressed: () async {
+              await rustDeskWinManager.closeAllSubWindows();
+              bind.mainGotoInstall();
+            },
+            child: Text(translate('Install')),
+          ),
+        ],
+      ),
+    );
   }
 }
 
