@@ -331,8 +331,8 @@ class _ToolbarTheme {
   static Color inactiveColor = Colors.grey[800]!;
   static Color hoverInactiveColor = Colors.grey[850]!;
 
-  static const Color redColor = Colors.redAccent;
-  static const Color hoverRedColor = Colors.red;
+  static const Color redColor = MyTheme.vdError;
+  static const Color hoverRedColor = MyTheme.vdError;
 
   // Virtux Desk (Etapa 14): the floating session toolbar always uses the
   // dark petrol surface from the design system, in both app themes.
@@ -960,11 +960,12 @@ class _PinMenu extends StatelessWidget {
         assetName: state.pin ? "assets/pinned.svg" : "assets/unpinned.svg",
         tooltip: state.pin ? 'Unpin Toolbar' : 'Pin Toolbar',
         onPressed: state.switchPin,
-        color:
-            state.pin ? _ToolbarTheme.blueColor : _ToolbarTheme.inactiveColor,
+        color: state.pin
+            ? _ToolbarTheme.tileActiveColor
+            : _ToolbarTheme.tileColor,
         hoverColor: state.pin
-            ? _ToolbarTheme.hoverBlueColor
-            : _ToolbarTheme.hoverInactiveColor,
+            ? _ToolbarTheme.tileActiveColor
+            : _ToolbarTheme.tileHoverColor,
       ),
     );
   }
@@ -983,11 +984,11 @@ class _MobileActionMenu extends StatelessWidget {
           onPressed: () => ffi.dialogManager.setMobileActionsOverlayVisible(
               !ffi.dialogManager.mobileActionsOverlayVisible.value),
           color: ffi.dialogManager.mobileActionsOverlayVisible.isTrue
-              ? _ToolbarTheme.blueColor
-              : _ToolbarTheme.inactiveColor,
+              ? _ToolbarTheme.tileActiveColor
+              : _ToolbarTheme.tileColor,
           hoverColor: ffi.dialogManager.mobileActionsOverlayVisible.isTrue
-              ? _ToolbarTheme.hoverBlueColor
-              : _ToolbarTheme.hoverInactiveColor,
+              ? _ToolbarTheme.tileActiveColor
+              : _ToolbarTheme.tileHoverColor,
         ));
   }
 }
@@ -1040,8 +1041,8 @@ class _MainMonitorSwitchButton extends StatelessWidget {
 
       return _IconMenuButton(
         tooltip: cycle.tooltip,
-        color: _ToolbarTheme.blueColor,
-        hoverColor: _ToolbarTheme.hoverBlueColor,
+        color: _ToolbarTheme.tileColor,
+        hoverColor: _ToolbarTheme.tileHoverColor,
         onPressed: cycle.next,
         icon: SizedBox(
           width: _ToolbarTheme.buttonSize,
@@ -1115,8 +1116,8 @@ class _MonitorMenu extends StatelessWidget {
         icon: monitorsIcon,
         ffi: ffi,
         width: width.value,
-        color: _ToolbarTheme.blueColor,
-        hoverColor: _ToolbarTheme.hoverBlueColor,
+        color: _ToolbarTheme.tileColor,
+        hoverColor: _ToolbarTheme.tileHoverColor,
         menuStyle: MenuStyle(
             padding:
                 MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 6))),
@@ -1329,8 +1330,8 @@ class _ControlMenu extends StatelessWidget {
     return _IconSubmenuButton(
         tooltip: 'Control Actions',
         svg: "assets/actions.svg",
-        color: _ToolbarTheme.blueColor,
-        hoverColor: _ToolbarTheme.hoverBlueColor,
+        color: _ToolbarTheme.tileColor,
+        hoverColor: _ToolbarTheme.tileHoverColor,
         ffi: ffi,
         menuChildrenGetter: (_) => toolbarControls(context, id, ffi).map((e) {
               if (e.divider) {
@@ -1833,8 +1834,8 @@ class _DisplayMenuState extends State<_DisplayMenu> {
       tooltip: 'Display Settings',
       svg: "assets/display.svg",
       ffi: widget.ffi,
-      color: _ToolbarTheme.blueColor,
-      hoverColor: _ToolbarTheme.hoverBlueColor,
+      color: _ToolbarTheme.tileColor,
+      hoverColor: _ToolbarTheme.tileHoverColor,
       menuChildrenGetter: menuChildrenGetter,
     );
   }
@@ -2594,8 +2595,8 @@ class _KeyboardMenu extends StatelessWidget {
         tooltip: 'Keyboard Settings',
         svg: "assets/keyboard_mouse.svg",
         ffi: ffi,
-        color: _ToolbarTheme.blueColor,
-        hoverColor: _ToolbarTheme.hoverBlueColor,
+        color: _ToolbarTheme.tileColor,
+        hoverColor: _ToolbarTheme.tileHoverColor,
         menuChildrenGetter: (_) => [
               keyboardMode(),
               localKeyboardType(),
@@ -2862,8 +2863,8 @@ class _ChatMenuState extends State<_ChatMenu> {
           key: chatButtonKey,
           svg: 'assets/chat.svg',
           ffi: widget.ffi,
-          color: _ToolbarTheme.blueColor,
-          hoverColor: _ToolbarTheme.hoverBlueColor,
+          color: _ToolbarTheme.tileColor,
+          hoverColor: _ToolbarTheme.tileHoverColor,
           menuChildrenGetter: (_) => [textChat(), voiceCall()]);
     }
   }
@@ -2874,8 +2875,8 @@ class _ChatMenuState extends State<_ChatMenu> {
       tooltip: 'Text chat',
       key: chatButtonKey,
       onPressed: _textChatOnPressed,
-      color: _ToolbarTheme.blueColor,
-      hoverColor: _ToolbarTheme.hoverBlueColor,
+      color: _ToolbarTheme.tileColor,
+      hoverColor: _ToolbarTheme.tileHoverColor,
     );
   }
 
@@ -2966,8 +2967,8 @@ class _VoiceCallMenu extends StatelessWidget {
             return _IconSubmenuButton(
               tooltip: 'Voice call',
               svg: 'assets/voice_call.svg',
-              color: _ToolbarTheme.blueColor,
-              hoverColor: _ToolbarTheme.hoverBlueColor,
+              color: _ToolbarTheme.tileColor,
+              hoverColor: _ToolbarTheme.tileHoverColor,
               menuChildrenGetter: menuChildrenGetter,
               ffi: ffi,
             );
@@ -3009,10 +3010,10 @@ class _RecordMenu extends StatelessWidget {
       onPressed: () => recordingModel.toggle(),
       color: recordingModel.start
           ? _ToolbarTheme.redColor
-          : _ToolbarTheme.blueColor,
+          : _ToolbarTheme.tileColor,
       hoverColor: recordingModel.start
           ? _ToolbarTheme.hoverRedColor
-          : _ToolbarTheme.hoverBlueColor,
+          : _ToolbarTheme.tileHoverColor,
     );
   }
 }
@@ -3236,8 +3237,8 @@ class _AssistantMenu extends StatelessWidget {
           icon: const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
           tooltip: 'AI Assistant',
           onPressed: () => _showAssistantPanel(ffi),
-          color: running ? MyTheme.vdLime : _ToolbarTheme.blueColor,
-          hoverColor: running ? MyTheme.vdLime : _ToolbarTheme.hoverBlueColor,
+          color: running ? MyTheme.vdLime : _ToolbarTheme.tileColor,
+          hoverColor: running ? MyTheme.vdLime : _ToolbarTheme.tileHoverColor,
         );
       },
     );
