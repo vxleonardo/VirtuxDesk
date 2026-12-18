@@ -850,3 +850,60 @@ Registro da Etapa 19 do PROMPT MASTER (passe completo do tema escuro sobre tudo 
 
 - Sem toolchain local: conferência sintática (delimitadores balanceados nos 4 arquivos finais: `common.dart` {} 763/763, () 2008/2008, [] 163/163; `tabbar_widget.dart` {} 222/222, () 682/682, [] 28/28; `dialog.dart` {} 403/403, () 1597/1597, [] 182/182; `remote_page.dart` {} 222/222, () 615/615, [] 24/24) + relida do remoto pós-push byte a byte idêntica ao estágio local nos 4 arquivos. Só APIs/tokens já existentes no projeto (`MyTheme.vd*` da Etapa 01); nenhuma chave de idioma nova.
 - Pontos de atenção visual no build (dono segue segurando a geração do exe): o contraste do preenchimento dos campos (`vdPetrolLight` sobre cartões `vdDarkSurface`), a placa clara da logo no Sobre escuro, a aba selecionada da sessão (`vdDarkSurface` sobre a faixa `vdPetrolDeep`), os menus de sessão sobre o novo `colorScheme.surface` e o polegar das barras de rolagem — a conferência visual real do tema escuro inteiro (home, 7 abas, diálogos, menus, sessão, CM) depende do build, conforme os critérios de aceite do documento. A Etapa 20 fecha com a auditoria visual/funcional sobre o app rodando.
+
+## Etapa 20 — Auditoria final e correção de regressões (18/12/2026)
+
+Auditoria sobre o código (o dono segue segurando a geração do exe; a conferência em tela virou o roteiro do dia do build). Base de comparação: `dff642d`, o último commit do upstream antes de qualquer commit da marca — recuperado do histórico do fork. Head auditado: `eeb0058` (fim da Etapa 19).
+
+### Inventário funcional — nada se perdeu
+
+Comparação mecânica base × head nos 7 arquivos das superfícies redesenhadas (`desktop_setting_page.dart`, `setting_widgets.dart`, `peer_card.dart`, `toolbar.dart`, `remote_toolbar.dart`, `server_page.dart`, `desktop_home_page.dart`):
+
+- **Chaves de opção** (`kOption*`/`kKey*`/`kCommConfKey*` referenciadas): **126 distintas na base × 127 no head — 0 perdidas.** A única adição é o uso de `kOptionPeerCardUiType` na home (alternância lista/grade dos recentes, Etapa 03).
+- **Chamadas FFI `bind.*` distintas por arquivo: 0 perdidas em todos os 7 arquivos.** Adições só na home: `mainGetConnectStatus`/`getLocalFlutterOption`/`setLocalFlutterOption` (status real do serviço no rodapé da sidebar e a alternância lista/grade, Etapas 02/03).
+- **Classes das 7 abas** (`_General`, `_Safety`, `_Network`, `_Display`, `_Account`, `_Printer`, `_About`): conjunto idêntico base × head.
+- **Chaves `translate()`**: nenhuma perdida de verdade. As 6 da aba Sobre (`Version`, `Build Date`, `Fingerprint`, `ID`, `Privacy Statement`, `Website`) sumiram da chamada direta porque passaram a ser traduzidas dentro dos helpers `infoRow`/`linkRow` (`translate(label)` interno, Etapa 10) — conferido no código.
+- **Idiomas**: `en.rs` 295 → 336 chaves; `pt_BR.rs` 833 → 873; **0 chaves removidas dos dois arquivos. 40 chaves criadas no redesign** (rótulos das Etapas 03–17 + assistente) — **as 40 existem em en e em pt_BR, com tradução real em português** (só `Online`/`Offline` têm valor igual à chave, que é o português correto). `About RustDesk` foi adicionada ao en porque já existia no pt_BR — a paridade melhorou.
+
+### Consistência visual estática — achados e correções
+
+Varredura de cores cruas (`Color(0x…)` e `Colors.*`) em 15 arquivos das áreas redesenhadas, fora das definições de tokens:
+
+- **Corrigido nesta etapa** (4 commits, trocas de um token, delimitadores balanceados e relida byte a byte idêntica):
+  - `9e91dd0` — mensagens de erro da troca de ID (Segurança) e do inibidor de atalhos (Geral) em `desktop_setting_page.dart`: `Colors.red` → `MyTheme.vdError`.
+  - `b863ec9` — texto de erro do diálogo do bot do Telegram (`dialog.dart`, aberto pelo card 2FA): `Colors.red` → `MyTheme.vdError`.
+  - `3cec8d2` — selo de aviso do modo mouse relativo na barra da sessão (`remote_tab_page.dart`): `Colors.orange`/`orange[700]` → `MyTheme.vdWarn` (fundo 20%, borda 50%, ícone e texto).
+  - `711ce40` — ponto de status online dos cartões de dispositivo (`peer_card.dart`, `getOnline`): `Colors.green` → `MyTheme.vdLime`, a cor de status do resto do design system.
+- **Classificado como legítimo (não é regressão)**: a paleta de cores de tags do livro de endereços e os chips de regras de senha (cores semânticas do upstream, fora das 16 telas); os literais `#E8E6E1` da miniatura de prévia de tema (desenho da miniatura, Etapa 01); o scrim preto 50% sobre vídeo; os brancos sobre as superfícies escuras vd (sidebar, barra, CM — `vdTextOnDark` é `#F8FAFC`); o hover vermelho do botão de fechar aba e o `redAccent` do diálogo genérico de aviso (convenção de janela herdada); `setting_widgets.dart` intocado pelo redesign.
+- **Registrado como pendência** (não corrigido de propósito — ver `branding/PENDENCIAS.md`): toasts de erro `BotToast` em `Colors.red`; botões destrutivos `Colors.red` de diálogos fora das 16 telas; link `Colors.blue` do cartão de dica Wayland (troca exige conferir contraste nos dois temas); constante morta `borderColor` azul em `desktop_home_page.dart`; fallback `Colors.blueAccent` no pintor do slider herdado.
+- **Componentes**: nenhum componente duplicado foi criado pelo redesign — sidebar, breadcrumb, `_Card`, `_OptionSwitch`, `_VdRadio` e os tiles são instâncias únicas reusadas. Os dois sistemas de menu (`mod_menu` × `MenuAnchor`) são herança do upstream, os dois tematizados; unificar é troca estrutural e ficou nas pendências.
+
+### Documentos desta etapa
+
+- `ee34013` — `branding/PENDENCIAS.md` (pendências consolidadas de todas as rodadas e etapas, por tema: assets, decisões do dono, design system, produto/infra, assistente) e `branding/ROTEIRO-DIA-DO-BUILD.md` (checklist tela a tela do primeiro build, com todos os pontos de atenção registrados nas Etapas 01–20).
+
+### Fechamento do redesign — resumo das 20 etapas
+
+- **00** Mapa técnico das 16 interfaces (arquivos, widgets, estados) — `branding/ETAPA-00-MAPA.md`.
+- **01** Tokens vd no `MyTheme`, fonte Manrope embutida, componentes compartilhados, breadcrumb único.
+- **02** Sidebar compartilhada `VdSidebar` (home e configurações), recolhimento aos 900 px, status real no rodapé.
+- **03** Home auditada: tooltip UAC de volta, cartão de erro com prioridade, responsivo do conteúdo e dos recentes.
+- **04** Geral auditada: nenhum dos 9 blocos e nenhuma das 22 opções de "Outras opções" se perdeu; prévias de tema empilham.
+- **05** Segurança: Permissões em duas colunas com switches e seletor de perfil; senha, 2FA, ID e segurança preservados.
+- **06** Rede: card único com chevrons e switches vd; nenhum servidor, porta ou padrão tocado.
+- **07** Exibição: grade 2×2 da referência, rádios vd, codec em duas colunas, trackpad real preservado.
+- **08** Conta: card da referência com o estado real "Não conectado" (servidor aberto não tem contas).
+- **09** Impressora: trabalhos recebidos em rádios vd, lista real de impressoras, os 3 estados da ação preservados.
+- **10** Sobre: card da referência, links pras constantes da Virtux, fingerprint/ID mascarados, atribuição AGPL mantida.
+- **11** Menu contextual: superfície vd nos dois temas, ícone por item, Apagar em `vdError`; "Terminal como administrador" confirmado.
+- **12** Modal de senha: cabeçalho com cadeado e dispositivo, Conectar lima, erro em `vdError`; variante 2FA no mesmo desenho.
+- **13** Sessão: moldura em `vdDarkSurface` e selo "Conexão Segura" ligado ao estado real (`ConnectionTypeState`) — inseguro mostra aviso, desconhecido não mostra nada.
+- **14** Barra flutuante: pílula petróleo, tiles vd, assistente Freefall integrado sem quebrar docking/pin.
+- **15** Menu de ações: ícone por item e divisores de grupo; Anotações e Trocar de lado confirmados no menu real.
+- **16** Menu de exibição: indicadores lima nas primitivas compartilhadas; seleção de monitor vd com números legíveis.
+- **17** Painel CM: superfície escura vd, identidade real de quem conecta, privilégios como tiles com switch.
+- **18** Estados do CM: solicitação, conectado com duração real, chamada de voz e desconectado — nenhum texto ou motivo inventado.
+- **19** Tema escuro completo: os quatro valores centrais herdados (fundo, cartões, superfícies, campos) migrados pros tokens vd; tema claro intocado.
+- **20** Esta auditoria: inventário funcional sem perdas, paridade de idiomas completa, 4 correções de consistência, pendências consolidadas e roteiro do dia do build.
+
+**Estado final do redesign:** implementado e auditado sobre o código; **não conferido em tela** — a conferência visual e funcional roda no primeiro build, pelo `branding/ROTEIRO-DIA-DO-BUILD.md`, quando o dono liberar a geração do exe. As pendências vivas estão em `branding/PENDENCIAS.md`.
