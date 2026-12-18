@@ -452,14 +452,18 @@ abstract class BasePeersView extends StatelessWidget {
 
 class RecentPeersView extends BasePeersView {
   RecentPeersView(
-      {Key? key, EdgeInsets? menuPadding, ScrollController? scrollController})
+      {Key? key,
+      EdgeInsets? menuPadding,
+      ScrollController? scrollController,
+      PeerCardBuilder? peerCardBuilder})
       : super(
           key: key,
           peerTabIndex: PeerTabIndex.recent,
-          peerCardBuilder: (Peer peer) => RecentPeerCard(
-            peer: peer,
-            menuPadding: menuPadding,
-          ),
+          peerCardBuilder: peerCardBuilder ??
+              (Peer peer) => RecentPeerCard(
+                    peer: peer,
+                    menuPadding: menuPadding,
+                  ),
         );
 
   @override
