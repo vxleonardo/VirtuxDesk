@@ -13,6 +13,8 @@ import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/page_body.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_keyboard_shortcuts_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
+
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/mobile/widgets/dialog.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -280,120 +282,153 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
       backgroundColor: Theme.of(context).colorScheme.background,
       body: _buildBlock(
         children: <Widget>[
-          SizedBox(
-            width: _kTabWidth,
-            child: Column(
-              children: [
-                _header(context),
-                Flexible(child: _listView(tabs: _settingTabs())),
-              ],
-            ),
-          ),
-          const VerticalDivider(width: 1),
           Expanded(
             child: Container(
-              color: Theme.of(context).scaffoldBackgroundColor,
-              child: PageView(
-                controller: controller,
-                physics: NeverScrollableScrollPhysics(),
-                children: _children(),
+              color: _vdSettingsBg(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _vdHeader(context),
+                  _vdTabRow(context, tabs: _settingTabs()),
+                  Expanded(
+                    child: PageView(
+                      controller: controller,
+                      physics: NeverScrollableScrollPhysics(),
+                      children: _children(),
+                    ),
+                  ),
+                ],
               ),
             ),
-          )
+          ),
         ],
       ),
     );
   }
 
-  Widget _header(BuildContext context) {
-    final settingsText = Text(
-      translate('Settings'),
-      textAlign: TextAlign.left,
-      style: const TextStyle(
-        color: _accentColor,
-        fontSize: _kTitleFontSize,
-        fontWeight: FontWeight.w400,
+  Color _vdSettingsBg(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? Theme.of(context).scaffoldBackgroundColor
+        : MyTheme.vdContentBg;
+  }
+
+  String _vdTabLabel(SettingsTabKey key) {
+    for (final tab in _settingTabs()) {
+      if (tab.key == key) return translate(tab.label);
+    }
+    return '';
+  }
+
+  Widget _vdHeader(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark
+        ? Theme.of(context).textTheme.titleLarge?.color
+        : MyTheme.vdTextDark;
+    final mutedColor = titleColor?.withOpacity(0.55);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 14, 28, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (isWeb)
+                IconButton(
+                  onPressed: () {
+                    if (Navigator.canPop(context)) {
+                      Navigator.pop(context);
+                    }
+                  },
+                  icon: const Icon(Icons.arrow_back),
+                ),
+              InkWell(
+                onTap: () {
+                  try {
+                    Get.find<DesktopTabController>()
+                        .jumpToByKey(kTabLabelHomePage);
+                  } catch (_) {}
+                },
+                child: Icon(Icons.home_outlined, size: 18, color: mutedColor),
+              ),
+              Icon(Icons.chevron_right, size: 16, color: mutedColor),
+              Text(
+                translate('Settings'),
+                style: TextStyle(fontSize: 13.5, color: mutedColor),
+              ),
+              Icon(Icons.chevron_right, size: 16, color: mutedColor),
+              Obx(() => Text(
+                    _vdTabLabel(selectedTab.value),
+                    style: TextStyle(fontSize: 13.5, color: mutedColor),
+                  )),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            translate('Settings'),
+            style: TextStyle(
+              fontSize: 29,
+              fontWeight: FontWeight.w700,
+              color: titleColor,
+            ),
+          ),
+        ],
       ),
     );
-    return Row(
+  }
+
+  Widget _vdTabRow(BuildContext context, {required List<_TabInfo> tabs}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark
+        ? Theme.of(context).textTheme.titleLarge?.color
+        : MyTheme.vdTextDark;
+    return Column(
       children: [
-        if (isWeb)
-          IconButton(
-            onPressed: () {
-              if (Navigator.canPop(context)) {
-                Navigator.pop(context);
-              }
-            },
-            icon: Icon(Icons.arrow_back),
-          ).marginOnly(left: 5),
-        if (isWeb)
-          SizedBox(
-            height: 62,
-            child: Align(
-              alignment: Alignment.center,
-              child: settingsText,
-            ),
-          ).marginOnly(left: 20),
-        if (!isWeb)
-          SizedBox(
-            height: 62,
-            child: settingsText,
-          ).marginOnly(left: 20, top: 10),
-        const Spacer(),
+        Row(
+          children: tabs.map((tab) {
+            return Obx(() {
+              final selected = tab.key == selectedTab.value;
+              return InkWell(
+                onTap: () {
+                  if (selectedTab.value != tab.key) {
+                    int index = DesktopSettingPage.tabKeys.indexOf(tab.key);
+                    if (index == -1) {
+                      return;
+                    }
+                    controller.jumpToPage(index);
+                  }
+                  selectedTab.value = tab.key;
+                },
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: selected ? MyTheme.vdLime : Colors.transparent,
+                        width: 3,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    translate(tab.label),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w400,
+                      color: titleColor,
+                    ),
+                  ),
+                ),
+              );
+            });
+          }).toList(),
+        ).marginOnly(left: 14),
+        const Divider(height: 1).marginOnly(left: 28, right: 28),
       ],
-    );
+    ).marginOnly(top: 12);
   }
 
-  Widget _listView({required List<_TabInfo> tabs}) {
-    final scrollController = ScrollController();
-    return ListView(
-      controller: scrollController,
-      children: tabs.map((tab) => _listItem(tab: tab)).toList(),
-    );
-  }
-
-  Widget _listItem({required _TabInfo tab}) {
-    return Obx(() {
-      bool selected = tab.key == selectedTab.value;
-      return SizedBox(
-        width: _kTabWidth,
-        height: _kTabHeight,
-        child: InkWell(
-          onTap: () {
-            if (selectedTab.value != tab.key) {
-              int index = DesktopSettingPage.tabKeys.indexOf(tab.key);
-              if (index == -1) {
-                return;
-              }
-              controller.jumpToPage(index);
-            }
-            selectedTab.value = tab.key;
-          },
-          child: Row(children: [
-            Container(
-              width: 4,
-              height: _kTabHeight * 0.7,
-              color: selected ? _accentColor : null,
-            ),
-            Icon(
-              selected ? tab.selected : tab.unselected,
-              color: selected ? _accentColor : null,
-              size: 20,
-            ).marginOnly(left: 13, right: 10),
-            Text(
-              translate(tab.label),
-              style: TextStyle(
-                  color: selected ? _accentColor : null,
-                  fontWeight: FontWeight.w400,
-                  fontSize: _kContentFontSize),
-            ),
-          ]),
-        ),
-      );
-    });
-  }
 }
-
 //#region pages
 
 class _General extends StatefulWidget {
@@ -2721,35 +2756,203 @@ Widget _Card(
     {required String title,
     required List<Widget> children,
     List<Widget>? title_suffix}) {
-  return Row(
-    children: [
-      Flexible(
-        child: SizedBox(
-          width: _kCardFixedWidth,
-          child: Card(
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                        child: Text(
-                      translate(title),
-                      textAlign: TextAlign.start,
-                      style: const TextStyle(
-                        fontSize: _kTitleFontSize,
-                      ),
-                    )),
-                    ...?title_suffix
-                  ],
-                ).marginOnly(left: _kContentHMargin, top: 10, bottom: 10),
-                ...children
-                    .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
-              ],
-            ).marginOnly(bottom: 10),
-          ).marginOnly(left: _kCardLeftMargin, top: 15),
+  return Builder(builder: (context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark
+        ? Theme.of(context).textTheme.titleLarge?.color
+        : MyTheme.vdTextDark;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(left: 24, right: 24, top: 16),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      decoration: BoxDecoration(
+        color: isDark ? Theme.of(context).cardColor : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
         ),
       ),
-    ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                  child: Text(
+                translate(title),
+                textAlign: TextAlign.start,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              )),
+              ...?title_suffix
+            ],
+          ).marginOnly(bottom: 8),
+          ...children.map((e) => e.marginOnly(top: 4)),
+        ],
+      ),
+    );
+  });
+}
+
+// Virtux Desk: plain white panel in the round 3 design language, for
+// pages that do not use the _Card title row (e.g. About).
+Widget _VdPanel({required List<Widget> children}) {
+  return Builder(builder: (context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(left: 24, right: 24, top: 16),
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+      decoration: BoxDecoration(
+        color: isDark ? Theme.of(context).cardColor : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? Colors.white12 : const Color(0xFFE3E0DA),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  });
+}
+
+// Virtux Desk: radio row with a lime dot, in the round 3 design language.
+// Same contract as _Radio (value/groupValue/label/onChanged).
+Widget _VdRadio<T>(BuildContext context,
+    {required T value,
+    required T groupValue,
+    required String label,
+    required Function(T value)? onChanged}) {
+  final selected = value == groupValue;
+  final enabled = onChanged != null;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final ringColor = isDark
+      ? Theme.of(context).textTheme.titleLarge?.color
+      : MyTheme.vdTextDark;
+  return GestureDetector(
+    onTap: enabled ? () => onChanged(value) : null,
+    child: Row(
+      children: [
+        Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected
+                  ? MyTheme.vdLime
+                  : (ringColor?.withOpacity(0.35) ?? Colors.grey),
+              width: 2,
+            ),
+          ),
+          child: selected
+              ? Center(
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: MyTheme.vdLime,
+                    ),
+                  ),
+                )
+              : null,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            translate(label),
+            style: TextStyle(
+              fontSize: _kContentFontSize,
+              color: disabledTextColor(context, enabled),
+            ),
+          ),
+        ),
+      ],
+    ).marginOnly(left: _kRadioLeftMargin, top: 5, bottom: 5),
+  );
+}
+
+// Virtux Desk: option row with a lime switch instead of a checkbox.
+// Same semantics as _OptionCheckBox (server/local option, reverse,
+// isOptionFixed, fakeValue for access-mode profiles).
+// ignore: non_constant_identifier_names
+Widget _OptionSwitch(
+  BuildContext context,
+  String label,
+  String key, {
+  Function(bool)? update,
+  bool reverse = false,
+  bool enabled = true,
+  bool? fakeValue,
+  bool isServer = true,
+  bool Function()? optGetter,
+  Future<void> Function(String, bool)? optSetter,
+}) {
+  getOpt() => optGetter != null
+      ? optGetter()
+      : (isServer
+          ? mainGetBoolOptionSync(key)
+          : mainGetLocalBoolOptionSync(key));
+  bool value = getOpt();
+  final isOptFixed = isOptionFixed(key);
+  if (reverse) value = !value;
+  var ref = value.obs;
+  onChanged(option) async {
+    if (option != null) {
+      if (reverse) option = !option;
+      final setter =
+          optSetter ?? (isServer ? mainSetBoolOption : mainSetLocalBoolOption);
+      await setter(key, option);
+      final readOption = getOpt();
+      if (reverse) {
+        ref.value = !readOption;
+      } else {
+        ref.value = readOption;
+      }
+      update?.call(readOption);
+    }
+  }
+
+  if (fakeValue != null) {
+    ref.value = fakeValue;
+    enabled = false;
+  }
+
+  return GestureDetector(
+    child: Obx(
+      () => Row(
+        children: [
+          Expanded(
+            child: Text(
+              translate(label),
+              style: TextStyle(
+                fontSize: _kContentFontSize,
+                color: disabledTextColor(context, enabled),
+              ),
+            ),
+          ),
+          Switch(
+            value: ref.value,
+            onChanged: enabled && !isOptFixed ? (v) => onChanged(v) : null,
+            activeColor: Colors.white,
+            activeTrackColor: MyTheme.vdLime,
+            inactiveThumbColor: Colors.white,
+            inactiveTrackColor: const Color(0xFFD8D8D8),
+          ),
+        ],
+      ).marginOnly(left: _kCheckBoxLeftMargin, right: 4),
+    ),
+    onTap: enabled && !isOptFixed
+        ? () {
+            onChanged(!ref.value);
+          }
+        : null,
   );
 }
 
