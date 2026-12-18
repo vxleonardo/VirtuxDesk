@@ -1706,9 +1706,14 @@ class PeerTableRow extends StatelessWidget {
                 children: [
                   getOnline(8, peer.online),
                   const SizedBox(width: 6),
-                  Text(
-                    translate(peer.online ? 'Online' : 'Offline'),
-                    style: TextStyle(fontSize: 14, color: textColor),
+                  // Virtux Desk ETAPA 03: keep the status readable without
+                  // overflowing the column on narrow windows.
+                  Flexible(
+                    child: Text(
+                      translate(peer.online ? 'Online' : 'Offline'),
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, color: textColor),
+                    ),
                   ),
                 ],
               ),
