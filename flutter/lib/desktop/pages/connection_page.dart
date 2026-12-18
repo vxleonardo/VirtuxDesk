@@ -691,14 +691,29 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                 child: SizedBox(
                   height: 46,
                   child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: MyTheme.vdLime,
-                      foregroundColor: MyTheme.vdPetrolDeep,
-                      elevation: 0,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.only(
-                          topLeft: Radius.circular(10),
-                          bottomLeft: Radius.circular(10),
+                    // Virtux Desk premium: subtle hover/press feedback
+                    // on the lime; the button animates the color change
+                    // itself. Same shape, colors and behavior.
+                    style: ButtonStyle(
+                      backgroundColor:
+                          MaterialStateProperty.resolveWith((states) {
+                        if (states.contains(MaterialState.pressed)) {
+                          return MyTheme.vdLime.withOpacity(0.8);
+                        }
+                        if (states.contains(MaterialState.hovered)) {
+                          return MyTheme.vdLime.withOpacity(0.9);
+                        }
+                        return MyTheme.vdLime;
+                      }),
+                      foregroundColor: const MaterialStatePropertyAll(
+                          MyTheme.vdPetrolDeep),
+                      elevation: const MaterialStatePropertyAll(0),
+                      shape: const MaterialStatePropertyAll(
+                        RoundedRectangleBorder(
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(10),
+                            bottomLeft: Radius.circular(10),
+                          ),
                         ),
                       ),
                     ),
