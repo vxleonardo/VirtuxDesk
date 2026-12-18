@@ -266,14 +266,25 @@ class MyTheme {
   static const Color button = Color(0xFF016A7E);
   static const Color hoverBorder = Color(0xFF999999);
 
-  // Virtux Desk brand tokens (round 3 design language).
+  // Virtux Desk brand tokens (ETAPA 01 design system, PROMPT MASTER).
   static const Color vdPetrol = Color(0xFF012933);
   static const Color vdPetrolDeep = Color(0xFF01222A);
   static const Color vdPetrolLight = Color(0xFF0A3D4D);
   static const Color vdLime = Color(0xFFABDF2E);
-  static const Color vdContentBg = Color(0xFFF7F5F1);
-  static const Color vdTextDark = Color(0xFF14313A);
+  static const Color vdContentBg = Color(0xFFF5F4F0);
+  static const Color vdSurface = Color(0xFFFFFFFF);
+  static const Color vdTextDark = Color(0xFF10242B);
+  static const Color vdTextSecondary = Color(0xFF64748B);
+  static const Color vdBorder = Color(0xFFD6DBDD);
+  static const Color vdDarkSurface = Color(0xFF082F38);
+  static const Color vdTextOnDark = Color(0xFFF8FAFC);
+  static const Color vdError = Color(0xFFDC4545);
+  static const Color vdWarn = Color(0xFFD99B24);
   static const Color vdBannerBg = Color(0xFFF3EDE2);
+
+  // Bundled brand font (flutter/assets/fonts/Manrope.ttf, declared in
+  // pubspec.yaml). Falls back to the platform font when unavailable.
+  static const String vdFontFamily = 'Manrope';
 
 
   // ListTile
@@ -387,6 +398,7 @@ class MyTheme {
   static ThemeData lightTheme = ThemeData(
     // https://stackoverflow.com/questions/77537315/after-upgrading-to-flutter-3-16-the-app-bar-background-color-button-size-and
     useMaterial3: false,
+    fontFamily: vdFontFamily,
     brightness: Brightness.light,
     hoverColor: Color.fromARGB(255, 224, 224, 224),
     scaffoldBackgroundColor: Colors.white,
@@ -485,6 +497,7 @@ class MyTheme {
   );
   static ThemeData darkTheme = ThemeData(
     useMaterial3: false,
+    fontFamily: vdFontFamily,
     brightness: Brightness.dark,
     hoverColor: Color.fromARGB(255, 45, 46, 53),
     scaffoldBackgroundColor: Color(0xFF18191E),
