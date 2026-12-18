@@ -1185,7 +1185,15 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // No need to check `danger_accept_invalid_cert` for now.
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
+#[allow(unreachable_code)]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
+    // Virtux Desk: the upstream RustDesk update channel is disabled on
+    // purpose. The official check (https://api.rustdesk.com/version/latest,
+    // built in hbb_common::version_check_request) would offer the official
+    // RustDesk build, wiping the Virtux branding and the embedded server
+    // settings. Virtux Desk updates are distributed by Virtux Tech only.
+    clear_software_update_url();
+    return Ok(());
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
     let proxy_conf = Config::get_socks();
