@@ -264,7 +264,13 @@ class _PeerCardState extends State<_PeerCard>
         Obx(
           () => deco == null
               ? makeChild(stateGlobal.isPortrait.isTrue, peer)
-              : Container(
+              : AnimatedContainer(
+                  // Virtux Desk premium: the hover border fades in
+                  // instead of snapping (150 ms, reduced-motion aware).
+                  duration: MediaQuery.of(context).disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
                   foregroundDecoration: deco.value,
                   child: makeChild(stateGlobal.isPortrait.isTrue, peer),
                 ),
@@ -296,7 +302,12 @@ class _PeerCardState extends State<_PeerCard>
       // Continuous rebuilds of `Obx()` will cause memory leak here.
       // The simple demo does not have this issue.
       child: Obx(
-        () => Container(
+        () => AnimatedContainer(
+          // Virtux Desk premium: same hover border fade as the tile.
+          duration: MediaQuery.of(context).disableAnimations
+              ? Duration.zero
+              : const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
           foregroundDecoration: deco.value,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(_cardRadius - _borderWidth),
@@ -1599,7 +1610,7 @@ void connectInPeerTab(BuildContext context, Peer peer, PeerTabIndex tab,
 /// Virtux Desk: table-style row for a recent peer, used by the desktop
 /// home "Recent devices" list. Reuses the recent peer model, the standard
 /// connect action and the exact popup menu of [RecentPeerCard].
-class PeerTableRow extends StatelessWidget {
+class PeerTableRow extends StatefulWidget {
   final Peer peer;
   final EdgeInsets? menuPadding;
 
@@ -1614,7 +1625,19 @@ class PeerTableRow extends StatelessWidget {
   }
 
   @override
+  State<PeerTableRow> createState() => _PeerTableRowState();
+}
+
+class _PeerTableRowState extends State<PeerTableRow> {
+  // Virtux Desk premium: soft hover tint on the row.
+  bool _hovered = false;
+
+  String get _displayName => widget._displayName;
+
+  @override
   Widget build(BuildContext context) {
+    final peer = widget.peer;
+    final menuPadding = widget.menuPadding;
     final PeerTabModel peerTabModel = Provider.of(context);
     final menuCard = RecentPeerCard(peer: peer, menuPadding: menuPadding);
     var menuPos = RelativeRect.fill;
@@ -1629,13 +1652,29 @@ class PeerTableRow extends StatelessWidget {
     }
 
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
-    return GestureDetector(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
       onTap: () => peerTabModel.select(peer),
       onDoubleTap: peerTabModel.multiSelectionMode
           ? null
           : () => connectInPeerTab(context, peer, PeerTabIndex.recent),
-      child: Container(
-        color: Colors.transparent,
+      child: AnimatedContainer(
+        duration: MediaQuery.of(context).disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: _hovered
+              ? (isDark
+                  ? Colors.white.withOpacity(0.05)
+                  : MyTheme.vdTextDark.withOpacity(0.04))
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: [
@@ -1724,6 +1763,7 @@ class PeerTableRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
