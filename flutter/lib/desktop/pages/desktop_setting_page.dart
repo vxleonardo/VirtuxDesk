@@ -2915,17 +2915,17 @@ class __PrinterState extends State<_Printer> {
 
     PrinterOptions printerOptions = PrinterOptions.load();
     return _Card(title: 'Incoming Print Jobs', children: [
-      _Radio(context,
+      _VdRadio(context,
           value: kValuePrinterIncomingJobDismiss,
           groupValue: printerOptions.action,
           label: 'Dismiss',
           onChanged: onRadioChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: kValuePrinterIncomingJobDefault,
           groupValue: printerOptions.action,
           label: 'use-the-default-printer-tip',
           onChanged: onRadioChanged),
-      _Radio(context,
+      _VdRadio(context,
           value: kValuePrinterIncomingJobSelected,
           groupValue: printerOptions.action,
           label: 'use-the-selected-printer-tip',
@@ -2941,7 +2941,7 @@ class __PrinterState extends State<_Printer> {
                 key: kKeyPrinterSelected, value: value);
             setState(() {});
           },
-        ).marginOnly(left: 10),
+        ).marginOnly(left: _kRadioLeftMargin + 30),
       _OptionCheckBox(
         context,
         'auto-print-tip',
