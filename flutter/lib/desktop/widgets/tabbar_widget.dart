@@ -1484,17 +1484,20 @@ class TabbarTheme extends ThemeExtension<TabbarTheme> {
       closeHoverColor: Colors.white,
       selectedTabBackgroundColor: Colors.white54);
 
+  // Virtux Desk (ETAPA 19): the dark tab bar in the vd tokens — petrol
+  // washes and dividers, lime active icon, and the vd text ramp (60%
+  // vdTextOnDark for unselected). The light theme above is untouched.
   static const dark = TabbarTheme(
-      selectedTabIconColor: MyTheme.accent,
-      unSelectedTabIconColor: Color.fromARGB(255, 30, 65, 98),
-      selectedTextColor: Colors.white,
-      unSelectedTextColor: Color.fromARGB(255, 192, 192, 192),
-      selectedIconColor: Color.fromARGB(255, 192, 192, 192),
-      unSelectedIconColor: Color.fromARGB(255, 255, 255, 255),
-      dividerColor: Color.fromARGB(255, 64, 64, 64),
-      hoverColor: Colors.black26,
-      closeHoverColor: Colors.black,
-      selectedTabBackgroundColor: Colors.black26);
+      selectedTabIconColor: MyTheme.vdLime,
+      unSelectedTabIconColor: MyTheme.vdPetrolLight,
+      selectedTextColor: MyTheme.vdTextOnDark,
+      unSelectedTextColor: Color(0x99F8FAFC),
+      selectedIconColor: MyTheme.vdTextOnDark,
+      unSelectedIconColor: Color(0x99F8FAFC),
+      dividerColor: MyTheme.vdPetrolLight,
+      hoverColor: Color(0x660A3D4D),
+      closeHoverColor: MyTheme.vdPetrolLight,
+      selectedTabBackgroundColor: MyTheme.vdDarkSurface);
 
   @override
   ThemeExtension<TabbarTheme> copyWith({
