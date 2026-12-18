@@ -648,6 +648,21 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
     }
 
+    // Virtux Desk ETAPA 03: the legacy help/install cards keep their
+    // structure and behavior, but render in the Virtux Desk language
+    // (discreet surface card with vd tokens) instead of the upstream
+    // pink gradient, in both the new home and the incoming-only pane.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardTitleColor = isDark
+        ? Theme.of(context).textTheme.titleLarge?.color
+        : MyTheme.vdTextDark;
+    final cardBodyColor = isDark
+        ? cardTitleColor?.withOpacity(0.7)
+        : MyTheme.vdTextSecondary;
+    final cardBtnColor = isDark
+        ? (cardTitleColor ?? Colors.white)
+        : MyTheme.vdPetrol;
+
     return Stack(
       children: [
         Container(
@@ -655,14 +670,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
           child: Container(
               decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Color.fromARGB(255, 226, 66, 188),
-                  Color.fromARGB(255, 244, 114, 124),
-                ],
-              )),
+                color:
+                    isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isDark ? Colors.white12 : MyTheme.vdBorder,
+                ),
+              ),
               padding: EdgeInsets.all(20),
               child: Column(
                   mainAxisAlignment: MainAxisAlignment.start,
@@ -673,7 +687,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                   child: Text(
                                 translate(title),
                                 style: TextStyle(
-                                    color: Colors.white,
+                                    color: cardTitleColor,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 15),
                               ).marginOnly(bottom: 6)),
@@ -685,7 +699,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                             translate(content),
                             style: TextStyle(
                                 height: 1.5,
-                                color: Colors.white,
+                                color: cardBodyColor,
                                 fontWeight: FontWeight.normal,
                                 fontSize: 13),
                           ).marginOnly(bottom: 20)
@@ -700,8 +714,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                       padding: 8,
                                       isOutline: true,
                                       text: translate(btnText),
-                                      textColor: Colors.white,
-                                      borderColor: Colors.white,
+                                      textColor: cardBtnColor,
+                                      borderColor: cardBtnColor,
                                       textSize: 20,
                                       radius: 10,
                                       onTap: onPressed,
@@ -720,7 +734,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                         style: TextStyle(
                                             decoration:
                                                 TextDecoration.underline,
-                                            color: Colors.white,
+                                            color: cardBtnColor,
                                             fontSize: 12),
                                       )).marginOnly(top: 6)),
                             ]
@@ -733,7 +747,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             child: IconButton(
               icon: Icon(
                 Icons.close,
-                color: Colors.white,
+                color: cardTitleColor,
                 size: 20,
               ),
               onPressed: closeCard,
@@ -1487,9 +1501,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget _buildVdBottomCards(BuildContext context) {
+    // Virtux Desk ETAPA 03: a pending system error keeps the priority it
+    // had in the old layout (buildHelpCards shows it before the install
+    // card), so the discreet install banner only replaces the plain
+    // "not installed" card.
     if (isWindows &&
         !bind.isDisableInstallation() &&
-        !bind.mainIsInstalled()) {
+        !bind.mainIsInstalled() &&
+        systemError.isEmpty) {
       return _buildVdInstallBanner(context);
     }
     return FutureBuilder<Widget>(
