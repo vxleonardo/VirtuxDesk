@@ -1542,6 +1542,19 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               ],
             ),
           ),
+          // Virtux Desk ETAPA 03: the UAC explanation of the original
+          // install card ("install_tip") stays accessible from the
+          // discreet banner through this tooltip.
+          Tooltip(
+            waitDuration: const Duration(milliseconds: 350),
+            message: translate('install_tip'),
+            child: Icon(
+              Icons.info_outline,
+              size: 20,
+              color: MyTheme.vdTextDark.withOpacity(0.55),
+            ),
+          ),
+          const SizedBox(width: 12),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.white,
