@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "model": "",
+  "mode": "dry-run",
+  "capture_scope": "session-window",
+  "log_file": "assistant.log"
+}
