@@ -522,33 +522,48 @@ class _GeneralState extends State<_General> {
     }
 
     final isOptFixed = isOptionFixed(kCommConfKeyTheme);
+    final options = <Widget>[
+      _VdThemeOption(
+        value: 'light',
+        groupValue: current,
+        label: 'Light',
+        onChanged: isOptFixed ? null : onChanged,
+        preview: _VdThemePreview(dark: false),
+      ),
+      _VdThemeOption(
+        value: 'dark',
+        groupValue: current,
+        label: 'Dark',
+        onChanged: isOptFixed ? null : onChanged,
+        preview: _VdThemePreview(dark: true),
+      ),
+      _VdThemeOption(
+        value: 'system',
+        groupValue: current,
+        label: 'Follow System',
+        onChanged: isOptFixed ? null : onChanged,
+        preview: _VdThemePreview(dark: null),
+      ),
+    ];
     return _Card(title: 'Theme', children: [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _VdThemeOption(
-            value: 'light',
-            groupValue: current,
-            label: 'Light',
-            onChanged: isOptFixed ? null : onChanged,
-            preview: _VdThemePreview(dark: false),
-          ),
-          _VdThemeOption(
-            value: 'dark',
-            groupValue: current,
-            label: 'Dark',
-            onChanged: isOptFixed ? null : onChanged,
-            preview: _VdThemePreview(dark: true),
-          ),
-          _VdThemeOption(
-            value: 'system',
-            groupValue: current,
-            label: 'Follow System',
-            onChanged: isOptFixed ? null : onChanged,
-            preview: _VdThemePreview(dark: null),
-          ),
-        ],
-      ).marginOnly(left: _kContentHMargin),
+      LayoutBuilder(builder: (context, constraints) {
+        // Narrow content: stack the three previews in one column
+        // instead of squeezing them side by side.
+        if (constraints.maxWidth < 600) {
+          return Column(
+            children: [
+              for (int i = 0; i < options.length; i++) ...[
+                if (i > 0) const SizedBox(height: 14),
+                options[i],
+              ],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final option in options) Expanded(child: option)],
+        );
+      }).marginOnly(left: _kContentHMargin),
     ]);
   }
 
@@ -2941,7 +2956,8 @@ Widget _VdRadio<T>(BuildContext context,
 }
 
 // Virtux Desk: theme option card with a small window preview and a
-// lime radio, used by the General tab theme picker.
+// lime radio, used by the General tab theme picker. The caller decides
+// the width (Expanded in a row, full width in a stacked column).
 Widget _VdThemeOption({
   required String value,
   required String groupValue,
@@ -2950,62 +2966,60 @@ Widget _VdThemeOption({
   required Widget preview,
 }) {
   final selected = value == groupValue;
-  return Expanded(
-    child: GestureDetector(
-      onTap: onChanged == null ? null : () => onChanged(value),
-      child: Column(
-        children: [
-          Container(
-            height: 74,
-            margin: const EdgeInsets.symmetric(horizontal: 5),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: selected ? MyTheme.vdLime : MyTheme.vdBorder,
-                width: selected ? 2 : 1,
+  return GestureDetector(
+    onTap: onChanged == null ? null : () => onChanged(value),
+    child: Column(
+      children: [
+        Container(
+          height: 74,
+          margin: const EdgeInsets.symmetric(horizontal: 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? MyTheme.vdLime : MyTheme.vdBorder,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: preview,
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? MyTheme.vdLime : Colors.grey,
+                  width: 2,
+                ),
+              ),
+              child: selected
+                  ? Center(
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: MyTheme.vdLime,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                translate(label),
+                style: const TextStyle(fontSize: 14),
               ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: preview,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? MyTheme.vdLime : Colors.grey,
-                    width: 2,
-                  ),
-                ),
-                child: selected
-                    ? Center(
-                        child: Container(
-                          width: 9,
-                          height: 9,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: MyTheme.vdLime,
-                          ),
-                        ),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  translate(label),
-                  style: const TextStyle(fontSize: 14),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     ),
   );
 }
