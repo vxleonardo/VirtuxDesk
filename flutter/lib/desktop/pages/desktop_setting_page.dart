@@ -452,7 +452,7 @@ class _GeneralState extends State<_General> {
       children: [
         if (!isWeb) service(),
         theme(),
-        _Card(title: 'Language', children: [language()]),
+        languageCard(),
         if (!isWeb) hwcodec(),
         if (!isWeb) audio(context),
         if (!isWeb) record(context),
@@ -510,22 +510,46 @@ class _GeneralState extends State<_General> {
 
     final isOptFixed = isOptionFixed(kCommConfKeyTheme);
     return _Card(title: 'Theme', children: [
-      _Radio<String>(context,
-          value: 'light',
-          groupValue: current,
-          label: 'Light',
-          onChanged: isOptFixed ? null : onChanged),
-      _Radio<String>(context,
-          value: 'dark',
-          groupValue: current,
-          label: 'Dark',
-          onChanged: isOptFixed ? null : onChanged),
-      _Radio<String>(context,
-          value: 'system',
-          groupValue: current,
-          label: 'Follow System',
-          onChanged: isOptFixed ? null : onChanged),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _VdThemeOption(
+            value: 'light',
+            groupValue: current,
+            label: 'Light',
+            onChanged: isOptFixed ? null : onChanged,
+            preview: _VdThemePreview(dark: false),
+          ),
+          _VdThemeOption(
+            value: 'dark',
+            groupValue: current,
+            label: 'Dark',
+            onChanged: isOptFixed ? null : onChanged,
+            preview: _VdThemePreview(dark: true),
+          ),
+          _VdThemeOption(
+            value: 'system',
+            groupValue: current,
+            label: 'Follow System',
+            onChanged: isOptFixed ? null : onChanged,
+            preview: _VdThemePreview(dark: null),
+          ),
+        ],
+      ).marginOnly(left: _kContentHMargin),
     ]);
+  }
+
+  Widget languageCard() {
+    return _Card(
+      title: 'Language',
+      title_suffix: [
+        SizedBox(
+          width: 280,
+          child: language(),
+        ),
+      ],
+      children: const [],
+    );
   }
 
   Widget service() {
@@ -541,18 +565,43 @@ class _GeneralState extends State<_General> {
         return const Offstage();
       }
 
-      return _Card(title: 'Service', children: [
-        _Button(serviceStop.value ? 'Start' : 'Stop', () {
-          () async {
-            serviceBtnEnabled.value = false;
-            await start_service(serviceStop.value);
-            // enable the button after 1 second
-            Future.delayed(const Duration(seconds: 1), () {
-              serviceBtnEnabled.value = true;
-            });
-          }();
-        }, enabled: serviceBtnEnabled.value)
-      ]);
+      return _Card(
+        title: 'Service',
+        title_suffix: [
+          _Button(serviceStop.value ? 'Start' : 'Stop', () {
+            () async {
+              serviceBtnEnabled.value = false;
+              await start_service(serviceStop.value);
+              // enable the button after 1 second
+              Future.delayed(const Duration(seconds: 1), () {
+                serviceBtnEnabled.value = true;
+              });
+            }();
+          }, enabled: serviceBtnEnabled.value),
+        ],
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: serviceStop.value
+                      ? const Color(0xFFE04F5F)
+                      : MyTheme.vdLime,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Text(
+                translate(
+                    serviceStop.value ? 'Service is not running' : 'Running'),
+                style: const TextStyle(fontSize: _kContentFontSize),
+              ),
+            ],
+          ).marginOnly(left: _kContentHMargin),
+        ],
+      );
     });
   }
 
@@ -803,7 +852,7 @@ class _GeneralState extends State<_General> {
     return Offstage(
       offstage: !(hwcodec || vram),
       child: _Card(title: 'Hardware Codec', children: [
-        _OptionCheckBox(
+        _OptionSwitch(
           context,
           'Enable hardware codec',
           kOptionEnableHwcodec,
@@ -2876,6 +2925,127 @@ Widget _VdRadio<T>(BuildContext context,
       ],
     ).marginOnly(left: _kRadioLeftMargin, top: 5, bottom: 5),
   );
+}
+
+// Virtux Desk: theme option card with a small window preview and a
+// lime radio, used by the General tab theme picker.
+Widget _VdThemeOption({
+  required String value,
+  required String groupValue,
+  required String label,
+  required Function(String value)? onChanged,
+  required Widget preview,
+}) {
+  final selected = value == groupValue;
+  return Expanded(
+    child: GestureDetector(
+      onTap: onChanged == null ? null : () => onChanged(value),
+      child: Column(
+        children: [
+          Container(
+            height: 74,
+            margin: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: selected ? MyTheme.vdLime : const Color(0xFFE3E0DA),
+                width: selected ? 2 : 1,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: preview,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? MyTheme.vdLime : Colors.grey,
+                    width: 2,
+                  ),
+                ),
+                child: selected
+                    ? Center(
+                        child: Container(
+                          width: 9,
+                          height: 9,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: MyTheme.vdLime,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  translate(label),
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// Mini window preview for the theme picker.
+// dark: false = light, true = dark, null = split (system).
+Widget _VdThemePreview({required bool? dark}) {
+  Widget mini(bool isDark) {
+    return Container(
+      color: isDark ? const Color(0xFF14313A) : Colors.white,
+      child: Row(
+        children: [
+          Container(width: 16, color: MyTheme.vdPetrol),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 7,
+                  margin: const EdgeInsets.fromLTRB(6, 8, 10, 4),
+                  color: isDark ? Colors.white24 : const Color(0xFFE8E6E1),
+                ),
+                Container(
+                  height: 7,
+                  margin: const EdgeInsets.fromLTRB(6, 0, 16, 4),
+                  color: isDark ? Colors.white24 : const Color(0xFFE8E6E1),
+                ),
+                Container(
+                  height: 10,
+                  width: 34,
+                  margin: const EdgeInsets.only(left: 6),
+                  decoration: BoxDecoration(
+                    color: MyTheme.vdLime,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  if (dark == null) {
+    return Row(
+      children: [
+        Expanded(child: mini(false)),
+        Expanded(child: mini(true)),
+      ],
+    );
+  }
+  return mini(dark);
 }
 
 // Virtux Desk: option row with a lime switch instead of a checkbox.
