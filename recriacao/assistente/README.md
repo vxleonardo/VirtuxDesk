@@ -15,6 +15,7 @@ de acesso remoto. O cliente atendido não usa nada disto.
 | `vd_assistente_config.py` | Configuração do assistente: ligar e desligar, modelo, modo, voz, escopo de captura, e a chave de API em arquivo separado. |
 | `vd_assistente.py` | Controlador: recebe o pedido, registra tudo em log com data e hora, responde o estado e interrompe quando o prestador retoma o controle. |
 | `vd_assistente_painel.py` | Ponte do painel: visão segura pra tela, prontidão em linguagem simples e edição validada da configuração, com voz em pt-BR. A chave só entra e só sai mascarada. |
+| `vd_assistente_ponte.py` | Ponte com o painel do app: estado em linguagem simples (desligado, incompleto, pronto, executando), log ao vivo por cursor (só linhas novas a cada leitura, com aviso se o arquivo recomeçou), pedido por texto e pedido por voz já transcrito em pt-BR pelo mesmo caminho, e parar delegado ao controlador. Nenhum retorno traz a chave: o estado vem da visão segura e as linhas de log passam por redação defensiva da chave. |
 | `vd_assistente_companheiro.py` | Processo companheiro: recebe o pedido e o quadro já recortado, valida que o quadro é só da janela da sessão (pid reutilizado ou outra janela param tudo), descarta quadro com campo de senha, passa cada comando pelo portão (irreversível só com confirmação do prestador) e para na hora com `parar()`, retomada de controle ou Esc duas vezes. Executor padrão é dry-run. |
 
 ## Configuração
@@ -84,9 +85,8 @@ mostrou:
 
 Pra ligar no app do Virtux Desk:
 
-1. Ligar a tela do app nesta ponte (`vd_assistente_painel.py`): ela já lê e
-   grava a configuração no diretório de dados do usuário, mostra a visão
-   segura, a prontidão e as últimas linhas do log.
-2. Os botões de ativar e parar da tela chamam o controlador.
-3. A entrada por voz, quando `voice_enabled` estiver ligado, entra como
-   texto de pedido no mesmo `ativar()`.
+1. Ligar a tela do app na superfície da ponte (`vd_assistente_ponte.py`):
+   estado, log ao vivo por cursor, ativar/parar e voz já estão delegados
+   e testados aqui; falta só a tela em Flutter chamar essa superfície.
+2. A configuração segue no painel (`vd_assistente_painel.py`), que lê e
+   grava no diretório de dados do usuário e mostra a visão segura.
