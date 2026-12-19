@@ -1202,3 +1202,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 ## Ciclo horário 19/12/2026 17:22 — rodada (d) recriação, interface passo 2
 
 - Novo `recriacao/interface/lib/vd_moldura.dart` (original, da ESPEC-05 §7 passo 2): moldura do app com sidebar compartilhada, cabeçalho com breadcrumb/título/status, barra de abas de janela com regra de fechar aba, página de abas de peers (5 abas) e modo somente entrada. Exportado em `vd_interface.dart`. 8 verificações locais da lógica pura passaram; delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada; nenhum build disparado.
+
+## Ciclo horário — 19/12/2026 17:32 (rodada visual)
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer o mais polido pela interface limpa e consistente; AnyDesk o mais carregado.
+- Mudança: `flutter/lib/common.dart` — `shadowColor` nos dois temas com tons vd (`vdPetrol` a 18% no claro, `vdPetrolDeep` a 55% no escuro), no lugar do preto padrão das sombras. Sem layout, opção, chave ou FFI alterados.
+- Commits: código `d4b2578`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: diálogos e superfícies elevadas com sombra em tom petróleo, suave nos dois temas.
