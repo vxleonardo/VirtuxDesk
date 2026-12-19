@@ -1265,3 +1265,7 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common/widgets/dialog.dart` — `PasswordWidget` (campo de senha compartilhado dos diálogos de conexão) ganhou botão Colar (content_paste, tooltip "Paste") ao lado do olho de mostrar/ocultar: lê a área de transferência, usa o aviso existente de área vazia, posiciona o cursor no fim e devolve o foco ao campo. Olho, regras e gravação intactos. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
 - Commits: código efd17f2. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: colar a senha no diálogo de senha da conexão e conectar normalmente.
+
+## Ciclo 19/12/2026 19:12 — rodada (c) admin/assistente: prontidão sem segredos
+
+Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §7/§8): avalia ligado, modelo no formato fornecedor:modelo, chave presente (só sim/não), modo, voz e escopo; problemas e avisos em linguagem simples; `salvar()` grava `assistente-prontidao.json` no diretório de dados do usuário, fora do repo, e recusa se a chave aparecer; `carregar()` recusa arquivo com campo de segredo. Fonte: comparativos 2026 de assistência remota (expertinsights.com; teamviewer.com) e ESPEC-04. Testado localmente: 12 verificações passaram. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend; nenhum build disparado.
