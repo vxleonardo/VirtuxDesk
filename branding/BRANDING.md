@@ -1111,3 +1111,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — cartão do aparelho ganhou botão visível de copiar a senha temporária (ícone de copiar, tooltip "Copy to clipboard"), ao lado do botão de mostrar/ocultar, visível só quando a senha de uso único está ativa (`showOneTime`), usando a área de transferência e o aviso "Copied" que já existiam. O duplo clique que já copiava segue funcionando. Nenhuma opção, chave ou FFI alterada, sem backend.
 - Commits: código `c290b20`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: ao lado da senha temporária, o ícone de copiar aparece e um toque copia a senha com o aviso "Copied".
+
+## Ciclo horário — 19/12/2026 15:12 (rodada admin/assistente)
+
+- Pesquisa: TeamViewer Support Collector (teamviewer.com, base de suporte): o suporte coleta um pacote de diagnóstico do aparelho pra entender a falha sem pedir credencial. Ideia aplicada: o painel do assistente ganha um pacote de diagnóstico seguro, local.
+- Mudança: novo `recriacao/assistente/vd_assistente_diagnostico.py` (original, da ESPEC-04) — junta visão segura, prontidão, avisos e últimas linhas do log num pacote local sem rede; a chave só entra mascarada e qualquer linha de log com a chave sai redigida; `salvar()` grava `assistente-diagnostico.json` no diretório de dados do usuário, fora do repo. Testado localmente: 12 verificações passaram. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend; servidor e chave embutidos intocados.
+- Commits: diagnóstico `9890cb1`, README `8c53581`. Nenhum build disparado (só segunda 21/12).
+- Conferir depois: a tela do painel chamar o `salvar()` do diagnóstico e anexar o arquivo gerado ao chamado de suporte.
