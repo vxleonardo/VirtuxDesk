@@ -1326,3 +1326,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: TeamViewer, controle de acesso de conexões de entrada (teamviewer.com, base de suporte): quem recebe define o tipo de acesso (completo, confirmar tudo, só ver) antes e durante a sessão. Ideia aplicada: aceite e grade de permissões moram no painel de quem recebe, e a chamada de voz não muda o aceite de acesso.
 - Mudança: primeiro item não marcado da fila — interface passo 7 (CM). Novo `recriacao/interface/lib/vd_cm.dart` (original, da ESPEC-05 §3.11/§6.2): VdPainelClienteCm com cabeçalho (avatar/inicial, nome, ID com copiar e status/duração), grade de permissões reaproveitando as 13 definições das configurações e editável só quando o núcleo permite, solicitação com Aceitar/Aceitar e elevar e Cancelar (nada conecta antes do aceite), conectado com Chat, Elevar e Desconectar, e chamada de voz no mesmo painel com aceitar/recusar/encerrar separados do aceite de acesso; VdJanelaCm com estado vazio mostrando o próprio ID e o estado do serviço. Regras puras testadas localmente: 12 verificações passaram, delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 20:52 — rodada (a) visual
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer o mais polido pela interface limpa e consistente; AnyDesk o mais carregado.
+- Mudança: `flutter/lib/common.dart` — `chipTheme` novo nos dois temas com tokens vd (claro: superfície vd, borda vdBorder, selecionado em petróleo com marca lima; escuro: petróleo claro, selecionado lima), cantos de 8, no lugar do cinza padrão dos chips. Sem layout, opção, chave ou FFI alterados. Delimitadores balanceados conferidos e leitura de volta na master confirmou os 2 blocos.
+- Commit: d58b58186d78826d38b0a5f36558844040e6b45e
+- Build: nenhum disparado (só segunda 21/12).
