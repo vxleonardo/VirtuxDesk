@@ -1144,3 +1144,8 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: novo `recriacao/assistente/vd_assistente_perfil.py` (original, da ESPEC-04) — exportar só leva as preferências e a marca de que havia chave na origem (a chave crua nunca entra e vazamento aborta a exportação); importar valida tudo pela configuração, recusa arquivo com qualquer campo de segredo em qualquer nível ou campo desconhecido, e nunca apaga nem troca a chave guardada na máquina de destino. Testado localmente: 14 verificações passaram. README atualizado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend.
 - Commits: perfil `af4c9a6`, README `0de1a43`. Nenhum build disparado (só segunda 21/12).
 - Conferir depois: a tela do painel chamar o `salvar()` e o `importar_arquivo()` nos botões de exportar e importar.
+
+## Ciclo horário 19/12/2026 16:02 — rodada (d) recriação: cliente de sessão
+
+- Pesquisa: reimplementação do protocolo RustDesk em Go (dev.to, rdcli: login por desafio e prova de senha) e ESPEC-01 §3.1/§5, ESPEC-02 §5.2, ESPEC-03 §3/§7/§8.
+- Mudança: novo `recriacao/cliente/vd_cliente_sessao.py`, código original da recriação: contraparte do servidor de sessão — máquina de estados do controlador, prova por sal e desafio sem trafegar a senha, espera de aprovação, codec conferido contra o que decodifica, permissões efetivas respeitadas no próprio cliente, serviços assinados, quadro só do monitor atual, test_delay com atraso medido e troca de monitor validada. 24 verificações locais passaram falando com o servidor recriado. README do cliente criado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum build disparado.
