@@ -133,7 +133,7 @@ class _InstallPageBodyState extends State<_InstallPageBody>
         children: [
           Obx(
             () => CheckboxTheme(
-              data: CheckboxTheme.of(context).copyWith(
+              data: CheckboxTheme.of(this.context).copyWith(
                 fillColor: MaterialStateProperty.resolveWith((states) =>
                     states.contains(MaterialState.selected)
                         ? MyTheme.vdLime
