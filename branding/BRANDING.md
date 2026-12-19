@@ -1276,3 +1276,10 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: novo `recriacao/interface/lib/vd_configuracoes.dart` (original, da ESPEC-05 §3.5) — página de configurações com as 7 abas na ordem Geral, Segurança, Rede, Exibição, Conta, Impressora e Sobre (sublinhado lima, Impressora só no Windows), card largo com trava de cadeado em Segurança e Rede, grade das 13 permissões com perfis Personalizado/Acesso total/Compartilhar tela (switches forçados fora do personalizado), cartões de tema, slider de trackpad com porcentagem, conteúdo de Conta com o estado real (servidor open source sem contas) e Sobre com impressão digital mascarada e a atribuição Baseado no RustDesk. Regras puras testadas localmente: 21 verificações passaram, delimitadores balanceados. Export atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum servidor, porta ou protocolo mudado.
 - Commits: configurações 29bb43bc963540fef66c75ba61859d8828c635c9, export e67e3c90fe04853fac94d503804f89ba21b952ae.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário — 19/12/2026 19:32 — rodada (a) visual
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer o mais polido pela interface limpa e consistente; AnyDesk o mais carregado.
+- Mudança: `flutter/lib/common.dart` — `unselectedWidgetColor` nos dois temas com tokens vd (`vdTextSecondary` a 55% no claro; `vdTextOnDark` a 55% no escuro), no lugar do cinza padrão de caixas e botões de opção não marcados. Sem layout, opção, chave ou FFI alterados. Delimitadores balanceados conferidos.
+- Commit: 88714e29d1e25af484e5ee0ca894b5fc8031ead5.
+- Build: nenhum disparado (só segunda 21/12).
