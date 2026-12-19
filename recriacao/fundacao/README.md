@@ -1,4 +1,4 @@
-# Fundação recriada: identidade e configuração
+# Fundação recriada: identidade, configuração e enquadramento
 
 Primeira camada da recriação do Virtux Desk (método REA: entender →
 recriar com código novo), escrita em Python puro (só stdlib) a partir do
@@ -64,11 +64,26 @@ O diretório de dados segue a convenção dos demais módulos recriados:
 - Config: padrões corretos, salvar/carregar idêntico, e validação
   recusando qualidade inválida, ID fora do intervalo, UUID inválido e
   servidor malformado.
+- Enquadramento: fronteiras de cabeçalho, ida e volta em 8 tamanhos,
+  leitura em pedaços de 3 bytes, pacote vazio, teto do formato e
+  interoperação com o enquadramento do transporte.
+
+### `vd_enquadramento.py` — como os pacotes viajam
+
+- Cabeçalho de 1 a 4 bytes em little-endian antes de cada pacote: os
+  2 bits baixos do primeiro byte dizem o tamanho do cabeçalho, o resto
+  é o comprimento do pacote (máximo `2**30 - 1`, menor cabeçalho
+  possível, fronteiras em 64, 16.384 e 4.194.304 bytes).
+- `enquadrar(pacote)` monta o quadro; `LeitorQuadros.receber(pedaco)`
+  junta pedaços partidos do fio e devolve os pacotes completos, em
+  ordem. Cabeçalho acima do limite é recusado na hora.
+- Provado contra o enquadramento do transporte: os dois codificam e
+  decodificam um ao outro byte a byte (interoperação conferida em
+  teste local, 41 verificações). O formato é o mesmo fato de
+  interface; as duas escritas são independentes.
 
 ## O que falta
 
-- **Framing** (o enquadramento de pacotes da ESPEC-02) — outro item
-  desta mesma frente de fundação, ainda não recriado.
 - Ligação real com o transporte: registro `RegisterPk`/`RegisterPeer`
   de verdade é do módulo de transporte e encontro.
 - No produto final esta camada é reescrita na linguagem do núcleo; o
