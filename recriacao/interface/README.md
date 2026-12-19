@@ -14,6 +14,7 @@ descritos na especificação.
 | `lib/vd_tokens.dart` | `VdColors` (petróleo #012933, petróleo profundo #01222A, petróleo claro #0A3D4D, verde #ABDF2E, fundo #F5F4F0, texto #10242B, secundário #64748B, borda #D6DBDD, superfície escura #082F38, texto no escuro #F8FAFC, erro #DC4545, aviso #D99B24, fundo do banner #F3EDE2, accent #016A7E, verde do selo #5E940F), `VdRadius` (16 cards, 10 campos e botões, 18 diálogos), `VdSpacing`, `VdDurations` (hover 120 ms, menus 140/100 ms, switch 150 ms, aba 180 ms, modal 160 ms, tooltip 350 ms, pressionar 0,98), `VdType` (Manrope, TextTheme claro e escuro, algarismos tabulares pros IDs) e `VdTheme.light()` / `VdTheme.dark()` completos |
 | `lib/vd_sidebar.dart` | `VdSidebar`: barra petróleo fixa (232 px), logo no topo, itens Início, Dispositivos, Favoritos e Configurações (ativo com fundo petróleo claro e bolinha verde), rodapé com o status do serviço (`VdServiceStatus`: parado, conectando, pronto) |
 | `lib/vd_componentes.dart` | `VdCard` (branco arredondado com borda e sombra suave no claro, superfície escura no escuro), `VdSwitch` (trilha verde, com ou sem texto), `VdRadio` (anel com ponto verde, genérico), `VdBreadcrumb` (chevron entre itens, último é a página atual), `VdPrimaryButton` (verde com texto petróleo) e `VdSecondaryButton` (contorno), os dois com a microinteração de pressionar |
+| `lib/vd_home.dart` | Passo 3: `VdNovaConexaoCard` (petróleo, ID com sugestões, Conectar só com ID válido e menu de tipos), `VdSeuDispositivoCard` (ID com copiar, senha temporária com olho/atualizar/atalho pra Segurança, aviso de serviço parado), `VdRecentesSection` (busca, lista/tabela, estado vazio), `VdBannerInstalacao`, `VdCartaoAjuda` e `VdHome` (ordem da ESPEC-05 §3.1 e modo somente entrada só com o cartão do dispositivo); regras puras `vdIdRemotoValido`, `vdFormatarIdExibicao` e `vdFiltrarRecentes` |
 | `lib/vd_moldura.dart` | Passo 2: `VdAppFrame` (sidebar compartilhada + cabeçalho com breadcrumb, título e status; modo somente entrada sem sidebar e centrado), `VdContentHeader`, `VdWindowTabsBar` com `VdWindowTab` e a regra pura `vdIndiceAposFecharAba`, e `VdPeerTabs` com `VdPeerTab` (Recentes, Favoritos, Descobertos, Catálogo de endereços, Grupos), contagens tabulares e `vdPeerTabParaSecaoSidebar` |
 | `lib/vd_interface.dart` | Arquivo único de exportação do pacote |
 | `pubspec.yaml` | Pacote `vd_interface`, sem dependências além do Flutter |
@@ -58,7 +59,7 @@ compartilhada, breadcrumb no cabeçalho, barra de abas de janela e
 página de abas de peers). Falta ligar a moldura às telas reais,
 decisão do Leozera como toda troca de módulo recriado.
 
-Depois, na ordem: home desktop (passo 3), diálogos de conexão (4),
+Passo 3, home desktop: FEITO em `lib/vd_home.dart`. Depois, na ordem: diálogos de conexão (4),
 configurações (5), janela de sessão e barra flutuante (6), CM nos
 três estados (7), chat e gravação (8), janelas secundárias (9),
 instalador (10), mobile (11) e tema escuro completo com auditoria
