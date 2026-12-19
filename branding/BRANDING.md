@@ -1290,3 +1290,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — campo de busca de aparelhos da home (`_buildVdPeerSearchField`) ganhou botão Colar (content_paste, tooltip "Paste") visível com o campo vazio, no lugar do espaço vazio que ficava ali: lê a área de transferência, remove os espaços de agrupamento do ID, preenche a busca e atualiza o filtro existente (`peerSearchText`); área vazia usa o aviso existente de área de transferência vazia. Com texto, o botão Limpar que já existia segue igual. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
 - Commit: b0576678cbbf706c65237a72602c19085eb26b14.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário — 19/12/2026 19:52 — rodada (c) admin/assistente
+
+- Pesquisa: TeamViewer Intelligence/CoPilot (teamviewer.com): assistente dentro da sessão parte de tarefas comuns já prontas, como abrir o gerenciador de tarefas e puxar logs do sistema, em vez de digitar o pedido do zero.
+- Mudança: novo `recriacao/assistente/vd_assistente_atalhos.py` (original, da ESPEC-04) — atalhos de pedido do painel: 8 tarefas de fábrica de consulta e diagnóstico (reiniciar serviço marcado com requer confirmação), atalhos próprios do prestador no diretório de dados do usuário fora do repo, `montar()` que só devolve o texto pro caminho normal da ponte sem executar nada, recusando variável faltando, valor desconhecido, valor com chaves ou com a chave de API. Testado localmente: 16 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend; servidor e chave embutidos intocados.
+- Build: nenhum disparado (só segunda 21/12).
