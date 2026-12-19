@@ -1163,3 +1163,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — campo de busca de aparelhos (`_buildVdPeerSearchField`) ganhou botão Limpar (X, tooltip "Clear" já traduzido "Limpar"), visível só com texto, via ValueListenableBuilder no controlador existente; limpar esvazia o controlador e o filtro `peerSearchText`. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
 - Commits: código `6344d39`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: digitar na busca, tocar no X e ver a lista voltar completa na hora.
+
+## Ciclo horário — 19/12/2026 16:32 (rodada admin/assistente)
+
+- Pesquisa: comparativos 2026 de suporte remoto (axiobench.com; micronuage.ca): TeamViewer e AnyDesk se destacam pelo registro de auditoria das sessões, que permite revisar o que aconteceu depois do atendimento. Ideia aplicada: o assistente ganha histórico local próprio de ações.
+- Mudança: novo `recriacao/assistente/vd_assistente_historico.py` (original, da ESPEC-04) — registra pedido, confirmação, parada, teste, voz e erro em linhas JSON no diretório de dados do usuário, fora do repo, com a chave trocada pela máscara antes de gravar; listar com filtro por tipo, resumo com totais e limpar. Testado localmente: 18 verificações passaram. README atualizado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend.
+- Commits: histórico `4daac95`, README `105e4d7`. Nenhum build disparado (só segunda 21/12).
+- Conferir depois: a tela do painel chamar o `registrar()` nos pontos de pedido, confirmação e parada e mostrar o `listar()`.
