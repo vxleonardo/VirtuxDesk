@@ -382,15 +382,17 @@ class MyTheme {
       ? EdgeInsets.only(left: dialogPadding)
       : EdgeInsets.only(left: dialogPadding / 3);
 
+  // Virtux Desk (ciclo): light scrollbar thumbs derive from the vd
+  // tokens, matching the dark scrollbar, instead of the grey ramp.
   static ScrollbarThemeData scrollbarTheme = ScrollbarThemeData(
     thickness: MaterialStateProperty.all(6),
     thumbColor: MaterialStateProperty.resolveWith<Color?>((states) {
       if (states.contains(MaterialState.dragged)) {
-        return Colors.grey[900];
+        return vdPetrol;
       } else if (states.contains(MaterialState.hovered)) {
-        return Colors.grey[700];
+        return vdTextDark.withOpacity(0.55);
       } else {
-        return Colors.grey[500];
+        return vdTextSecondary.withOpacity(0.55);
       }
     }),
     crossAxisMargin: 4,
