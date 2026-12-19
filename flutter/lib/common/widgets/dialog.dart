@@ -901,6 +901,23 @@ class _PasswordWidgetState extends State<PasswordWidget> {
             tooltip: translate('Paste'),
             onPressed: _pastePassword,
           ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: widget.controller,
+            builder: (context, value, _) {
+              if (value.text.isEmpty) return const SizedBox.shrink();
+              return IconButton(
+                icon: Icon(Icons.close,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? MyTheme.vdTextOnDark
+                        : MyTheme.vdPetrol),
+                tooltip: translate('Clear'),
+                onPressed: () {
+                  widget.controller.clear();
+                  _focusNode.requestFocus();
+                },
+              );
+            },
+          ),
           IconButton(
             icon: Icon(
                 // Based on passwordVisible state choose the icon
