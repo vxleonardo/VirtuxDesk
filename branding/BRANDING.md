@@ -1269,3 +1269,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 ## Ciclo 19/12/2026 19:12 — rodada (c) admin/assistente: prontidão sem segredos
 
 Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §7/§8): avalia ligado, modelo no formato fornecedor:modelo, chave presente (só sim/não), modo, voz e escopo; problemas e avisos em linguagem simples; `salvar()` grava `assistente-prontidao.json` no diretório de dados do usuário, fora do repo, e recusa se a chave aparecer; `carregar()` recusa arquivo com campo de segredo. Fonte: comparativos 2026 de assistência remota (expertinsights.com; teamviewer.com) e ESPEC-04. Testado localmente: 12 verificações passaram. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend; nenhum build disparado.
+
+## Ciclo horário — 19/12/2026 19:22 — rodada (d) recriação, interface passo 5
+
+- Pesquisa: documentação de configurações avançadas do RustDesk (rustdesk.com/docs, access-mode custom/full/view e chaves de permissão) e categorias de configurações do AnyDesk (support.anydesk.com): configurações agrupadas por categoria, perfis de permissão forçando os switches.
+- Mudança: novo `recriacao/interface/lib/vd_configuracoes.dart` (original, da ESPEC-05 §3.5) — página de configurações com as 7 abas na ordem Geral, Segurança, Rede, Exibição, Conta, Impressora e Sobre (sublinhado lima, Impressora só no Windows), card largo com trava de cadeado em Segurança e Rede, grade das 13 permissões com perfis Personalizado/Acesso total/Compartilhar tela (switches forçados fora do personalizado), cartões de tema, slider de trackpad com porcentagem, conteúdo de Conta com o estado real (servidor open source sem contas) e Sobre com impressão digital mascarada e a atribuição Baseado no RustDesk. Regras puras testadas localmente: 21 verificações passaram, delimitadores balanceados. Export atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum servidor, porta ou protocolo mudado.
+- Commits: configurações 29bb43bc963540fef66c75ba61859d8828c635c9, export e67e3c90fe04853fac94d503804f89ba21b952ae.
+- Build: nenhum disparado (só segunda 21/12).
