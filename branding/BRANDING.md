@@ -1314,3 +1314,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: TeamViewer, senha pessoal de acesso remoto (teamviewer.com, base de suporte): corrigir ou apagar a senha digitada faz parte do fluxo de conexão por ID e senha.
 - Mudança: `flutter/lib/common/widgets/dialog.dart` — `PasswordWidget` (campo de senha compartilhado dos diálogos de conexão) ganhou botão Limpar (X, tooltip "Clear"), visível só com texto, via ValueListenableBuilder no controlador existente; limpar esvazia o campo e devolve o foco. Colar e mostrar/ocultar seguem iguais. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário — 19/12/2026 20:32 — rodada (c) admin/assistente
+
+- Pesquisa: comparativos 2026 de suporte remoto (itserva.com; hertiv.com): TeamViewer se destaca pela fila de serviço (service queue) pra pedidos que chegam com o canal ocupado, sem perder nenhum.
+- Mudança: novo `recriacao/assistente/vd_assistente_fila.py` (original, da ESPEC-04) — fila local de pedidos pendentes do assistente no diretório de dados do usuário, fora do repo: enfileirar por texto, voz ou atalho só guarda e nunca executa, ordem de chegada, prazo que vence sozinho (padrão 15 min, faixa 1 a 120), `proximo()` só espia, `atender_proximo()` retira pra ponte executar pelo caminho normal, cancelar e limpar; pedido com a chave de API é recusado e o texto lido sai com a chave mascarada. Testado localmente: 22 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend; servidor e chave embutidos intocados.
+- Build: nenhum disparado (só segunda 21/12).
