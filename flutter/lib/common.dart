@@ -436,6 +436,9 @@ class MyTheme {
     // Virtux Desk (ciclo): unselected toggles follow the vd text
     // tokens, softened secondary text instead of the default grey.
     unselectedWidgetColor: vdTextSecondary.withOpacity(0.55),
+    // Virtux Desk (ciclo): tab indicator follows the vd petrol
+    // token, instead of the default accent, on light surfaces.
+    indicatorColor: vdPetrol,
     // Virtux Desk (ciclo): text selection follows the same vd language,
     // lime tint with a petrol caret, instead of the default blue.
     textSelectionTheme: TextSelectionThemeData(
@@ -589,6 +592,9 @@ class MyTheme {
     // Virtux Desk (ciclo): unselected toggles stay readable on the
     // dark vd surfaces with the on-dark token, instead of grey.
     unselectedWidgetColor: vdTextOnDark.withOpacity(0.55),
+    // Virtux Desk (ciclo): tab indicator stays readable on dark
+    // vd surfaces with the lime token, instead of the default accent.
+    indicatorColor: vdLime,
     // Virtux Desk (ciclo): text selection follows the same vd language,
     // lime tint and caret, readable on the dark vd surfaces.
     textSelectionTheme: TextSelectionThemeData(
