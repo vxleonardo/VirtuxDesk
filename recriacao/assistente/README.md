@@ -16,6 +16,7 @@ de acesso remoto. O cliente atendido não usa nada disto.
 | `vd_assistente.py` | Controlador: recebe o pedido, registra tudo em log com data e hora, responde o estado e interrompe quando o prestador retoma o controle. |
 | `vd_assistente_painel.py` | Ponte do painel: visão segura pra tela, prontidão em linguagem simples e edição validada da configuração, com voz em pt-BR. A chave só entra e só sai mascarada. |
 | `vd_assistente_ponte.py` | Ponte com o painel do app: estado em linguagem simples (desligado, incompleto, pronto, executando), log ao vivo por cursor (só linhas novas a cada leitura, com aviso se o arquivo recomeçou), pedido por texto e pedido por voz já transcrito em pt-BR pelo mesmo caminho, e parar delegado ao controlador. Nenhum retorno traz a chave: o estado vem da visão segura e as linhas de log passam por redação defensiva da chave. |
+| `vd_assistente_voz.py` | Modo de voz do prestador (apertar pra falar): escuta só com voz ligada e sessão ativa, transcrição pt-BR vira pedido candidato sem executar, confirmar entrega à ponte pelo mesmo caminho do texto, cancelar/parar descartam, escuta e candidato expiram sozinhos e transcrição com a chave é recusada. |
 | `vd_assistente_companheiro.py` | Processo companheiro: recebe o pedido e o quadro já recortado, valida que o quadro é só da janela da sessão (pid reutilizado ou outra janela param tudo), descarta quadro com campo de senha, passa cada comando pelo portão (irreversível só com confirmação do prestador) e para na hora com `parar()`, retomada de controle ou Esc duas vezes. Executor padrão é dry-run. |
 
 ## Configuração
@@ -88,5 +89,6 @@ Pra ligar no app do Virtux Desk:
 1. Ligar a tela do app na superfície da ponte (`vd_assistente_ponte.py`):
    estado, log ao vivo por cursor, ativar/parar e voz já estão delegados
    e testados aqui; falta só a tela em Flutter chamar essa superfície.
-2. A configuração segue no painel (`vd_assistente_painel.py`), que lê e
+2. O modo de voz (`vd_assistente_voz.py`) já decide escuta, candidato e confirmação aqui; falta a tela ligar o apertar pra falar nele e o reconhecedor de fala do sistema entregar a transcrição.
+3. A configuração segue no painel (`vd_assistente_painel.py`), que lê e
    grava no diretório de dados do usuário e mostra a visão segura.
