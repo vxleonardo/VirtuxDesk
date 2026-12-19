@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/address_book.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/common/widgets/my_group.dart';
@@ -713,6 +714,21 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
             ));
   }
 
+  /// Pastes an ID from the clipboard into the peer search,
+  /// dropping grouping spaces so a copied ID finds its peer.
+  Future<void> _pasteSearchId() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = (data?.text ?? '').trim().replaceAll(' ', '');
+    if (text.isEmpty) {
+      showToast(translate('Clipboard is empty'));
+      return;
+    }
+    peerSearchTextController.text = text;
+    peerSearchTextController.selection =
+        TextSelection.collapsed(offset: text.length);
+    peerSearchText.value = text;
+  }
+
   Widget _buildSearchBar() {
     RxBool focused = false.obs;
     FocusNode focusNode = FocusNode();
@@ -768,6 +784,18 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
                       ).workaroundFreezeLinuxMint(),
                     ),
                     // Icon(Icons.close),
+                    IconButton(
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 2),
+                      onPressed: _pasteSearchId,
+                      icon: Tooltip(
+                          message: translate('Paste'),
+                          child: Icon(
+                            Icons.content_paste,
+                            size: 18,
+                            color: Theme.of(context).hintColor,
+                          )),
+                    ),
                     IconButton(
                       alignment: Alignment.centerRight,
                       padding: const EdgeInsets.only(right: 2),
