@@ -17,6 +17,7 @@ de acesso remoto. O cliente atendido não usa nada disto.
 | `vd_assistente_painel.py` | Ponte do painel: visão segura pra tela, prontidão em linguagem simples e edição validada da configuração, com voz em pt-BR. A chave só entra e só sai mascarada. |
 | `vd_assistente_ponte.py` | Ponte com o painel do app: estado em linguagem simples (desligado, incompleto, pronto, executando), log ao vivo por cursor (só linhas novas a cada leitura, com aviso se o arquivo recomeçou), pedido por texto e pedido por voz já transcrito em pt-BR pelo mesmo caminho, e parar delegado ao controlador. Nenhum retorno traz a chave: o estado vem da visão segura e as linhas de log passam por redação defensiva da chave. |
 | `vd_assistente_teste.py` | Teste de conexão do painel: checa modelo e chave no lugar (local, sem sair da máquina), com a chave só mascarada no resultado; com sondagem injetável do provedor, classifica a resposta em linguagem simples (confirmada, chave recusada, modelo não achado, limite, provedor com problema, sem rede) e nunca deixa a chave aparecer em resultado ou erro. |
+| `vd_assistente_perfil.py` | Exportar e importar as preferências do assistente num arquivo só, sem a chave: exportar só leva as preferências e a marca de que havia chave na origem; importar valida tudo, recusa arquivo com qualquer campo de segredo ou campo desconhecido e nunca apaga nem troca a chave guardada na máquina de destino. |
 | `vd_assistente_diagnostico.py` | Diagnóstico seguro pro suporte: junta visão segura, prontidão, avisos e últimas linhas do log (com a chave trocada pela máscara) num pacote local, sem rede e sem a chave crua em nenhum campo; salvar grava `assistente-diagnostico.json` no diretório de dados do usuário. |
 | `vd_assistente_voz.py` | Modo de voz do prestador (apertar pra falar): escuta só com voz ligada e sessão ativa, transcrição pt-BR vira pedido candidato sem executar, confirmar entrega à ponte pelo mesmo caminho do texto, cancelar/parar descartam, escuta e candidato expiram sozinhos e transcrição com a chave é recusada. |
 | `vd_assistente_companheiro.py` | Processo companheiro: recebe o pedido e o quadro já recortado, valida que o quadro é só da janela da sessão (pid reutilizado ou outra janela param tudo), descarta quadro com campo de senha, passa cada comando pelo portão (irreversível só com confirmação do prestador) e para na hora com `parar()`, retomada de controle ou Esc duas vezes. Executor padrão é dry-run. |
@@ -95,7 +96,8 @@ Pra ligar no app do Virtux Desk:
 3. A configuração segue no painel (`vd_assistente_painel.py`), que lê e
    grava no diretório de dados do usuário e mostra a visão segura.
 4. O diagnóstico (`vd_assistente_diagnostico.py`) já junta o pacote seguro pro suporte; falta a tela chamar o `salvar()` e anexar o arquivo gerado.
-5. O teste de conexão (`vd_assistente_teste.py`) já confere a parte local
+5. O perfil (`vd_assistente_perfil.py`) já exporta e importa as preferências sem a chave; falta a tela chamar o `salvar()` e o `importar_arquivo()` nos botões de exportar e importar do painel.
+6. O teste de conexão (`vd_assistente_teste.py`) já confere a parte local
    e classifica a resposta do provedor com sondagem injetável; falta a
    tela chamar o `testar()` e o motor ligar a sondagem real do provedor
    escolhido.
