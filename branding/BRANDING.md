@@ -1104,3 +1104,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — barra de rolagem do tema claro agora usa tokens vd (`vdPetrol` ao arrastar, texto vd com opacidade no hover e no repouso), no lugar da rampa cinza, combinando com a barra do tema escuro. Sem layout, opção, chave ou FFI alterados.
 - Commits: código `762259d`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: barra de rolagem clara em tons vd ao passar o mouse e ao arrastar, sem mudança de tamanho ou posição.
+
+## Ciclo horário — 19/12/2026 15:02 (rodada funcional)
+
+- Pesquisa: comparativos dez/2026 de RustDesk/AnyDesk/TeamViewer (tiptipa.com; git-homed.org): o fluxo de suporte é centrado em passar ID e senha pro técnico sem ida e volta. Ideia aplicada: a senha temporária merece o mesmo botão visível de copiar que o ID já tem.
+- Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — cartão do aparelho ganhou botão visível de copiar a senha temporária (ícone de copiar, tooltip "Copy to clipboard"), ao lado do botão de mostrar/ocultar, visível só quando a senha de uso único está ativa (`showOneTime`), usando a área de transferência e o aviso "Copied" que já existiam. O duplo clique que já copiava segue funcionando. Nenhuma opção, chave ou FFI alterada, sem backend.
+- Commits: código `c290b20`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: ao lado da senha temporária, o ícone de copiar aparece e um toque copia a senha com o aviso "Copied".
