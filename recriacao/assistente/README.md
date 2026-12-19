@@ -1,0 +1,90 @@
+# Assistente de IA: módulo de configuração e controle
+
+Primeira peça do projeto de **recriação** do Virtux Desk, escrita do zero
+pelo método entender e recriar: estuda-se como a função se comporta e
+escreve-se código novo, sem copiar o código de nenhum outro projeto.
+
+Este módulo é a parte do **prestador**: é ele quem liga o assistente, escolhe
+o modelo, guarda a própria chave de API e pede as tarefas durante a sessão
+de acesso remoto. O cliente atendido não usa nada disto.
+
+## Arquivos
+
+| Arquivo | O que faz |
+| --- | --- |
+| `vd_assistente_config.py` | Configuração do assistente: ligar e desligar, modelo, modo, voz, escopo de captura, e a chave de API em arquivo separado. |
+| `vd_assistente.py` | Controlador: recebe o pedido, registra tudo em log com data e hora, responde o estado e interrompe quando o prestador retoma o controle. |
+
+## Configuração
+
+Campos, nos mesmos moldes da configuração que o lançador atual já espera:
+
+| Campo | Valores | Padrão |
+| --- | --- | --- |
+| `enabled` | `true` ou `false` | `false` |
+| `model` | texto no formato `vendor:modelo` | vazio |
+| `mode` | `dry-run` ou `ativo` | `dry-run` |
+| `voice_enabled` | `true` ou `false` | `false` |
+| `capture_scope` | `session-window` ou `full-screen` | `session-window` |
+| `log_file` | nome do arquivo de log | `assistente.log` |
+
+Os arquivos ficam no **diretório de dados do usuário**, nunca no
+repositório:
+
+- Windows: `%APPDATA%\VirtuxDesk`
+- macOS: `~/Library/Application Support/VirtuxDesk`
+- Linux: `$XDG_DATA_HOME/VirtuxDesk` ou `~/.local/share/VirtuxDesk`
+- A variável `VIRTUX_DESK_DATA_DIR` troca o diretório, útil em teste.
+
+Dentro dele: `assistente-config.json` com as preferências e
+`assistente-chave.json` só com a chave de API, em arquivo separado e com
+permissão restrita onde o sistema permite. A chave nunca entra na
+configuração comum, nunca aparece no log e na tela só aparece mascarada,
+com os 4 últimos caracteres.
+
+## Como se usa
+
+```python
+from vd_assistente_config import ConfigAssistente
+from vd_assistente import ControladorAssistente
+
+config = ConfigAssistente.carregar()
+config.enabled = True
+config.model = "vendor:modelo-escolhido"
+config.salvar()
+
+controle = ControladorAssistente(config)
+print(controle.status())
+print(controle.ativar("abre o navegador e entra no site da Virtux"))
+print(controle.parar())
+```
+
+## Estado atual
+
+O controlador roda em **dry-run**: recebe o pedido, anota no log cada ação
+que executaria e não toca em nada na máquina do cliente. Pedir ativação com
+`mode` em `ativo` devolve recusa registrada no log, porque a execução real
+ainda não está ligada.
+
+## O que falta
+
+Pra ligar no motor real de IA, no estilo do que o estudo do Freefall
+mostrou:
+
+1. Um processo companheiro que receba o pedido, a configuração e a chave,
+   enxergue a tela da sessão e execute cliques e digitação de verdade.
+   O controlador passa a lançar e acompanhar esse processo no lugar da
+   simulação quando `mode` for `ativo`.
+2. A trava de supervisão: mexer o mouse ou o teclado tem que chamar o
+   `parar()` na hora, sem depender de botão.
+3. O recorte técnico do `capture_scope`: hoje o escopo é regra declarada;
+   falta limitar a captura à janela da sessão de fato.
+
+Pra ligar no app do Virtux Desk:
+
+1. O painel do assistente lê e grava a configuração deste módulo no
+   diretório de dados do usuário, nos mesmos campos da tabela acima.
+2. O painel mostra o `status()` e as últimas linhas do log, e os botões de
+   ativar e parar chamam o controlador.
+3. A entrada por voz, quando `voice_enabled` estiver ligado, entra como
+   texto de pedido no mesmo `ativar()`.
