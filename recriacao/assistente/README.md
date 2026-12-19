@@ -14,6 +14,7 @@ de acesso remoto. O cliente atendido não usa nada disto.
 | --- | --- |
 | `vd_assistente_config.py` | Configuração do assistente: ligar e desligar, modelo, modo, voz, escopo de captura, e a chave de API em arquivo separado. |
 | `vd_assistente.py` | Controlador: recebe o pedido, registra tudo em log com data e hora, responde o estado e interrompe quando o prestador retoma o controle. |
+| `vd_assistente_painel.py` | Ponte do painel: visão segura pra tela, prontidão em linguagem simples e edição validada da configuração, com voz em pt-BR. A chave só entra e só sai mascarada. |
 
 ## Configuração
 
@@ -82,9 +83,9 @@ mostrou:
 
 Pra ligar no app do Virtux Desk:
 
-1. O painel do assistente lê e grava a configuração deste módulo no
-   diretório de dados do usuário, nos mesmos campos da tabela acima.
-2. O painel mostra o `status()` e as últimas linhas do log, e os botões de
-   ativar e parar chamam o controlador.
+1. Ligar a tela do app nesta ponte (`vd_assistente_painel.py`): ela já lê e
+   grava a configuração no diretório de dados do usuário, mostra a visão
+   segura, a prontidão e as últimas linhas do log.
+2. Os botões de ativar e parar da tela chamam o controlador.
 3. A entrada por voz, quando `voice_enabled` estiver ligado, entra como
    texto de pedido no mesmo `ativar()`.
