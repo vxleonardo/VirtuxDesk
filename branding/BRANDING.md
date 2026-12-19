@@ -1198,3 +1198,7 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: novo `recriacao/assistente/vd_assistente_modelos.py` (original, da ESPEC-04) — lista de fornecedores conhecidos pro painel (OpenAI, Anthropic, Google, OpenRouter, Ollama local e serviço personalizado), análise de fornecedor:modelo com avisos simples (personalizado é aviso, nunca bloqueio), montagem normalizada do texto e conferência cruzada com a chave guardada. Testado localmente: 15 verificações passaram. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend; servidor e chave embutidos intocados.
 - Commits: catálogo `290f762`, README `4e9727c`. Nenhum build disparado (só segunda 21/12).
 - Conferir depois: a tela do painel montar a escolha de fornecedor a partir do catálogo e mostrar os avisos.
+
+## Ciclo horário 19/12/2026 17:22 — rodada (d) recriação, interface passo 2
+
+- Novo `recriacao/interface/lib/vd_moldura.dart` (original, da ESPEC-05 §7 passo 2): moldura do app com sidebar compartilhada, cabeçalho com breadcrumb/título/status, barra de abas de janela com regra de fechar aba, página de abas de peers (5 abas) e modo somente entrada. Exportado em `vd_interface.dart`. 8 verificações locais da lógica pura passaram; delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada; nenhum build disparado.
