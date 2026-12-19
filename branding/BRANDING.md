@@ -1123,3 +1123,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 
 - Pesquisa: DeepWiki, ciclo de vida de conexão do RustDesk (sessões e permissões no host) e ESPEC-01 §3.2/§5, ESPEC-02 §5.2, ESPEC-03 §3/§7/§8.
 - Mudança: novo `recriacao/servidor/vd_servidor_sessao.py`, código original da recriação: máquina de estados da conexão atendida, autenticação por sal e desafio sem trafegar a senha, freio de tentativas, aprovação local opcional, negociação de codec com queda pra VP9, permissões efetivas e somente-ver, serviços por conexão e distribuição de quadros por monitor, lista pro gerenciador de conexões sem segredos. 27 verificações locais passaram. README do servidor atualizado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum build disparado.
+
+## Ciclo horário — 19/12/2026 15:32 (rodada visual)
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer segue o mais polido pela interface limpa e consistente; AnyDesk, o mais carregado. Ideia aplicada: harmonizar mais um elemento genérico do tema com a linguagem vd.
+- Mudança: `flutter/lib/common.dart` — `hintColor` nos dois temas com tokens vd (`vdTextSecondary` no claro, no lugar do cinza 0xFFAAAAAA; `vdTextOnDark` a 45% no escuro, que nem definia a cor), combinando com os textos secundários. Sem layout, opção, chave ou FFI alterados.
+- Commits: código `fb9c3b1`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: textos de dica dos campos em tom vd nos dois temas, sem mudança de posição ou tamanho.
