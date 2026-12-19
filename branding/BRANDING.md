@@ -1209,3 +1209,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — `shadowColor` nos dois temas com tons vd (`vdPetrol` a 18% no claro, `vdPetrolDeep` a 55% no escuro), no lugar do preto padrão das sombras. Sem layout, opção, chave ou FFI alterados.
 - Commits: código `d4b2578`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: diálogos e superfícies elevadas com sombra em tom petróleo, suave nos dois temas.
+
+## Ciclo horário — 19/12/2026 17:42 (rodada funcional)
+
+- Pesquisa: comparativos dez/2026 de acesso remoto (rakibulinux.com; exedepot.com): AnyDesk elogiado pelo fluxo rápido de suporte, ler o número e aceitar; conferir a senha antes de confirmar é parte desse fluxo sem ida e volta.
+- Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — diálogo Definir senha (senha permanente) ganhou mostrar/ocultar: os campos Senha e Confirmação nasciam sempre ocultos e sem o olho que o resto do app já tem; agora um botão de olho no campo Senha alterna os dois campos juntos (`vdSetPassVisible`). Regras de senha, confirmação e gravação seguem iguais. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
+- Commits: código `11a0af1`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: abrir Definir senha, tocar no olho e conferir que os dois campos mostram e ocultam juntos.
