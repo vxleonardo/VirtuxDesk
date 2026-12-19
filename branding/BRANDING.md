@@ -1191,3 +1191,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — o painel antigo da senha temporária (`buildPasswordBoard2`), que mostrava a senha sempre aberta, ganhou o mesmo mostrar/ocultar que o cartão novo já tinha: campo nasce oculto (`obscureText`) e um botão de olho ao lado de copiar alterna a exibição, só com `showOneTime` ativo. Copiar e duplo clique seguem iguais. Zero perdas: nenhuma opção, chave ou FFI alterada, sem backend.
 - Commits: código `be49194`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: no painel antigo, a senha temporária nasce escondida, o olho mostra e esconde, e copiar segue funcionando.
+
+## 19/12/2026 17:12 — ciclo horário, rodada (c) admin/assistente: catálogo de fornecedores
+
+- Pesquisa: painéis de assistente de IA de suporte (MikroWizard, docs de dez/2026; HostKit): escolher fornecedor primeiro e modelo a partir dele, em vez de digitar o formato livre, com chave que nunca volta pra tela. Ideia aplicada: catálogo local de fornecedores, sem fixar nome de modelo no código.
+- Mudança: novo `recriacao/assistente/vd_assistente_modelos.py` (original, da ESPEC-04) — lista de fornecedores conhecidos pro painel (OpenAI, Anthropic, Google, OpenRouter, Ollama local e serviço personalizado), análise de fornecedor:modelo com avisos simples (personalizado é aviso, nunca bloqueio), montagem normalizada do texto e conferência cruzada com a chave guardada. Testado localmente: 15 verificações passaram. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend; servidor e chave embutidos intocados.
+- Commits: catálogo `290f762`, README `4e9727c`. Nenhum build disparado (só segunda 21/12).
+- Conferir depois: a tela do painel montar a escolha de fornecedor a partir do catálogo e mostrar os avisos.
