@@ -1118,3 +1118,8 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: novo `recriacao/assistente/vd_assistente_diagnostico.py` (original, da ESPEC-04) — junta visão segura, prontidão, avisos e últimas linhas do log num pacote local sem rede; a chave só entra mascarada e qualquer linha de log com a chave sai redigida; `salvar()` grava `assistente-diagnostico.json` no diretório de dados do usuário, fora do repo. Testado localmente: 12 verificações passaram. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend; servidor e chave embutidos intocados.
 - Commits: diagnóstico `9890cb1`, README `8c53581`. Nenhum build disparado (só segunda 21/12).
 - Conferir depois: a tela do painel chamar o `salvar()` do diagnóstico e anexar o arquivo gerado ao chamado de suporte.
+
+## Ciclo horário 19/12/2026 15:22 — rodada (d) recriação: servidor de sessão
+
+- Pesquisa: DeepWiki, ciclo de vida de conexão do RustDesk (sessões e permissões no host) e ESPEC-01 §3.2/§5, ESPEC-02 §5.2, ESPEC-03 §3/§7/§8.
+- Mudança: novo `recriacao/servidor/vd_servidor_sessao.py`, código original da recriação: máquina de estados da conexão atendida, autenticação por sal e desafio sem trafegar a senha, freio de tentativas, aprovação local opcional, negociação de codec com queda pra VP9, permissões efetivas e somente-ver, serviços por conexão e distribuição de quadros por monitor, lista pro gerenciador de conexões sem segredos. 27 verificações locais passaram. README do servidor atualizado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum build disparado.
