@@ -65,8 +65,13 @@ Passo 3, home desktop: FEITO em `lib/vd_home.dart`.
 
 Passo 4, diálogos de conexão: FEITO em `lib/vd_dialogos.dart`.
 
-Passo 5, configurações: FEITO em `lib/vd_configuracoes.dart`. Depois, na ordem:
-janela de sessão e barra flutuante (6), CM nos
+Passo 5, configurações: FEITO em `lib/vd_configuracoes.dart`.
+
+Passo 6, janela de sessão e barra flutuante: FEITO em `lib/vd_sessao.dart`
+(`VdJanelaSessao`, `VdBarraAbasSessao`, `VdSeloConexao` que só aparece com
+o dado real, `VdBarraSessao` com os 10 botões na ordem, estado salvo por
+sessão, menu de ações com os 16 itens e suas condições, menu de exibição
+e painel do assistente na sessão). Depois, na ordem: CM nos
 três estados (7), chat e gravação (8), janelas secundárias (9),
 instalador (10), mobile (11) e tema escuro completo com auditoria
 final tela a tela (12).
