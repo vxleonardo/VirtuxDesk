@@ -10,3 +10,4 @@ export 'vd_tokens.dart';
 export 'vd_moldura.dart';
 export 'vd_home.dart';
 export 'vd_dialogos.dart';
+export 'vd_configuracoes.dart';
