@@ -996,3 +996,11 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Pesquisa: RustDesk upstream 1.4.4/1.5.x e TeamViewer (toque no ID pra copiar) reforçam atalhos de um toque pro ID; a pendência da Etapa 18 já pedia isso no painel CM.
 - Mudança: `flutter/lib/desktop/pages/server_page.dart` — cabeçalho do CM (`_CmHeader`) ganhou botão de copiar ao lado de "ID {peerId}", reaproveitando `onCopyId` existente (clipboard + toast "Copied"). Nenhuma opção, chave ou FFI removida; sem backend novo.
 - Conferir no build de segunda: abrir uma conexão recebida, tocar no ícone de copiar no cartão do cliente e colar o ID pra confirmar.
+
+
+## Ciclo horário — 19/12/2026 11:31 (rodada admin/assistente)
+
+- Pesquisa: ESPEC-RECRIACAO-04 §7 (prontidão/readiness do Freefall) e separação de credenciais da API de gestão do AnyDesk (support.anydesk.com/docs/rest-api). Ideia aplicada: painel mostra prontidão em linguagem simples e a credencial nunca aparece em texto.
+- Mudança: `recriacao/assistente/vd_assistente_painel.py` (novo, código original) — ponte do painel do assistente: visão segura pra tela, lista de prontidão (ligado, modelo, chave guardada, modo, voz pt-BR), edição validada que salva na configuração local e voz em pt-BR. A chave de API continua só no arquivo separado fora do repo e só sai mascarada. README do módulo atualizado. Testado localmente antes de subir (edição, máscara, prontidão, ligar/desligar e voz).
+- Commits: painel `f4d1ce8`, README `5735031`. Nenhuma função, opção, chave ou FFI do produto foi alterada; nenhum build disparado.
+- Conferir no build de segunda: ligar a tela do app nesta ponte e conferir a prontidão com e sem modelo/chave.
