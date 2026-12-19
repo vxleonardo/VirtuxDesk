@@ -1020,3 +1020,11 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — `hoverColor` do tema claro saiu do cinza genérico `Color.fromARGB(255, 224, 224, 224)` pra `vdPetrol` a 6%, derivado do token petróleo vd, combinando com o hover do tema escuro (`vdPetrolLight`). Sem mudança de layout, estrutura, opção, chave ou FFI.
 - Commit: `a79ef7f`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: passar o mouse por itens de menu, linhas e botões no tema claro e ver a tinta petróleo bem sutil, igual em tudo.
+
+
+## Ciclo horário — 19/12/2026 13:02 (rodada funcional)
+
+- Pesquisa: RustDesk upstream 1.5.x (starstruk.ai, notas da linha 1.5) segue investindo em conveniências de um toque no cliente (atalhos, botão de console no catálogo de endereços); AnyDesk/TeamViewer reduzem ida e volta com área de transferência no centro do fluxo (gitnux.org, comparativo 2026). Ideia aplicada: quem recebe um ID por mensagem cola com um toque, sem caçar o Ctrl+V.
+- Mudança: `flutter/lib/desktop/pages/connection_page.dart` — o campo de ID remoto do cartão Nova conexão ganhou botão Colar (`Icons.content_paste`, tooltip "Paste"/"Colar", chave que já existia nas traduções). Ele lê a área de transferência, reaproveita o formatador de ID existente (que remove os espaços de agrupamento) e mostra o aviso já existente quando a área está vazia. Nenhuma opção, chave ou FFI removida; sem backend novo.
+- Commit: `6415579`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: copiar um ID, tocar em Colar no cartão Nova conexão e ver o ID formatado no campo, pronto pra conectar.
