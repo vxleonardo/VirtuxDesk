@@ -416,7 +416,9 @@ class MyTheme {
     useMaterial3: false,
     fontFamily: vdFontFamily,
     brightness: Brightness.light,
-    hoverColor: Color.fromARGB(255, 224, 224, 224),
+    // Virtux Desk (ciclo): light hover derives from the vd petrol token,
+    // matching the dark theme hover, instead of the generic grey.
+    hoverColor: vdPetrol.withOpacity(0.06),
     // Virtux Desk (ciclo): harmonized focus indication, vd lime tint.
     focusColor: vdLime.withOpacity(0.16),
     scaffoldBackgroundColor: Colors.white,
