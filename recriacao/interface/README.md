@@ -1,0 +1,63 @@
+# Interface recriada — fundação visual vd
+
+Pacote Dart próprio com a base do sistema visual vd do Virtux Desk,
+escrito do zero a partir da especificação
+`branding/ESPEC-RECRIACAO-05-interface.md` (passo 1 da ordem de
+recriação da interface). Nada aqui é cópia do código do fork: os
+arquivos nascem dos tokens, das formas e dos comportamentos
+descritos na especificação.
+
+## O que já existe
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `lib/vd_tokens.dart` | `VdColors` (petróleo #012933, petróleo profundo #01222A, petróleo claro #0A3D4D, verde #ABDF2E, fundo #F5F4F0, texto #10242B, secundário #64748B, borda #D6DBDD, superfície escura #082F38, texto no escuro #F8FAFC, erro #DC4545, aviso #D99B24, fundo do banner #F3EDE2, accent #016A7E, verde do selo #5E940F), `VdRadius` (16 cards, 10 campos e botões, 18 diálogos), `VdSpacing`, `VdDurations` (hover 120 ms, menus 140/100 ms, switch 150 ms, aba 180 ms, modal 160 ms, tooltip 350 ms, pressionar 0,98), `VdType` (Manrope, TextTheme claro e escuro, algarismos tabulares pros IDs) e `VdTheme.light()` / `VdTheme.dark()` completos |
+| `lib/vd_sidebar.dart` | `VdSidebar`: barra petróleo fixa (232 px), logo no topo, itens Início, Dispositivos, Favoritos e Configurações (ativo com fundo petróleo claro e bolinha verde), rodapé com o status do serviço (`VdServiceStatus`: parado, conectando, pronto) |
+| `lib/vd_componentes.dart` | `VdCard` (branco arredondado com borda e sombra suave no claro, superfície escura no escuro), `VdSwitch` (trilha verde, com ou sem texto), `VdRadio` (anel com ponto verde, genérico), `VdBreadcrumb` (chevron entre itens, último é a página atual), `VdPrimaryButton` (verde com texto petróleo) e `VdSecondaryButton` (contorno), os dois com a microinteração de pressionar |
+| `lib/vd_interface.dart` | Arquivo único de exportação do pacote |
+| `pubspec.yaml` | Pacote `vd_interface`, sem dependências além do Flutter |
+
+## Uso
+
+```dart
+import 'package:vd_interface/vd_interface.dart';
+
+MaterialApp(
+  theme: VdTheme.light(),
+  darkTheme: VdTheme.dark(),
+  home: Row(
+    children: [
+      VdSidebar(
+        selectedIndex: 0,
+        onSelect: (i) {},
+        status: VdServiceStatus.ready,
+        logo: meuLogo,
+      ),
+      // conteúdo claro à direita
+    ],
+  ),
+);
+```
+
+A família Manrope (arquivo variável, pesos 200 a 800) é registrada
+pelo app hospedeiro, que já embute o asset da fonte; o pacote só
+referencia o nome da família nos estilos.
+
+## Próximos passos (ordem da ESPEC-05)
+
+Passo 1, o que falta da fundação:
+
+- campos de texto e de senha com olho, seletor (combo) e slider vd
+- diálogo modal vd com as durações do sistema
+- sistema de menu único (suspenso e contextual com submenus) e tooltip vd
+- barra de título de janela e abas de janela
+
+Passo 2, moldura do app: sidebar compartilhada ligada às seções,
+breadcrumb no cabeçalho do conteúdo e a página de abas de peers
+(Recentes, Favoritos, Descobertos, Catálogo de endereços, Grupos).
+
+Depois, na ordem: home desktop (passo 3), diálogos de conexão (4),
+configurações (5), janela de sessão e barra flutuante (6), CM nos
+três estados (7), chat e gravação (8), janelas secundárias (9),
+instalador (10), mobile (11) e tema escuro completo com auditoria
+final tela a tela (12).
