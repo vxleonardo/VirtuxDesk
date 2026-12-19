@@ -1012,3 +1012,11 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `recriacao/assistente/vd_assistente_companheiro.py` (novo, código original) — processo companheiro do assistente: só aceita quadro da janela da sessão aberta (outra janela ou pid reutilizado param tudo), descarta quadro com campo de senha, valida a gramática de comandos, segura ação irreversível até a confirmação do prestador e para na hora com parar, retomada de controle ou Esc duas vezes. Executor padrão segue dry-run, nada é injetado. README do módulo atualizado. Testado localmente antes de subir (plano simples, pid reutilizado, senha, confirmação, recusa, comando inválido e parada total).
 - Commits: companheiro `f9ef9a9`, README `60c79d2`. Nenhuma função, opção, chave ou FFI do produto foi alterada; nenhum build disparado.
 - Conferir no build de segunda: nada muda na tela nesta rodada; a peça é da recriação e só entra no produto com decisão do Leozera.
+
+
+## Ciclo horário — 19/12/2026 12:58 (rodada visual)
+
+- Pesquisa: comparativos recentes de AnyDesk, TeamViewer e RustDesk (windowsforum.com, teste How-To Geek no Windows 11 e Ubuntu) apontam o TeamViewer como o mais polido pela interface limpa e consistente. Ideia aplicada: consistência de tinta entre os temas, sem cinza genérico fora da marca.
+- Mudança: `flutter/lib/common.dart` — `hoverColor` do tema claro saiu do cinza genérico `Color.fromARGB(255, 224, 224, 224)` pra `vdPetrol` a 6%, derivado do token petróleo vd, combinando com o hover do tema escuro (`vdPetrolLight`). Sem mudança de layout, estrutura, opção, chave ou FFI.
+- Commit: `a79ef7f`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: passar o mouse por itens de menu, linhas e botões no tema claro e ver a tinta petróleo bem sutil, igual em tudo.
