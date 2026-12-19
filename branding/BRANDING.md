@@ -1241,3 +1241,9 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common/widgets/peer_tab_page.dart` — barra Buscar ID das abas de aparelhos ganhou botão Colar (content_paste, tooltip "Paste" já traduzido "Colar"): lê a área de transferência, remove os espaços de agrupamento do ID, preenche a busca e atualiza o filtro existente; área vazia usa o aviso existente. O botão Fechar que limpa e fecha segue igual. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
 - Commits: código 1ccf43b. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: abrir a busca numa aba, colar um ID copiado e ver o aparelho filtrado na hora.
+
+## Ciclo horário 19/12/2026 18:32 — rodada (c) admin/assistente
+- Pesquisa: TeamViewer Session Insights (teamviewer.com): resumo curto de cada sessão de suporte pra revisão depois, com os passos do agente de IA registrados e exportáveis.
+- Mudança: novo `recriacao/assistente/vd_assistente_resumo.py` (original, da ESPEC-04) — resumo de sessão do assistente a partir do histórico local: período, totais por tipo e últimas ações em texto simples em português pra colar no chamado; chave só mascarada e detalhe com a chave redigido; salvar grava `assistente-resumo.txt` no diretório de dados do usuário, fora do repo. Testado localmente: 14 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
+- Commits: resumo cc6d79e, README 51abf42. Nenhum build disparado (só segunda 21/12).
+- Conferir depois: a tela chamar o texto()/salvar() no fim do atendimento e mostrar o resumo ao prestador.
