@@ -336,6 +336,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   buildPasswordBoard2(BuildContext context, ServerModel model) {
     RxBool refreshHover = false.obs;
     RxBool editHover = false.obs;
+    RxBool vdOldPassVisible = false.obs;
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
@@ -373,18 +374,33 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                               showToast(translate("Copied"));
                             }
                           },
-                          child: TextFormField(
-                            controller: model.serverPasswd,
-                            readOnly: true,
-                            decoration: InputDecoration(
-                              border: InputBorder.none,
-                              contentPadding:
-                                  EdgeInsets.only(top: 14, bottom: 10),
-                            ),
-                            style: TextStyle(fontSize: 15),
-                          ).workaroundFreezeLinuxMint(),
+                          child: Obx(() => TextFormField(
+                                controller: model.serverPasswd,
+                                readOnly: true,
+                                obscureText: !vdOldPassVisible.value,
+                                decoration: InputDecoration(
+                                  border: InputBorder.none,
+                                  contentPadding:
+                                      EdgeInsets.only(top: 14, bottom: 10),
+                                ),
+                                style: TextStyle(fontSize: 15),
+                              ).workaroundFreezeLinuxMint()),
                         ),
                       ),
+                      if (showOneTime)
+                        Obx(() => IconButton(
+                              onPressed: () => vdOldPassVisible.value =
+                                  !vdOldPassVisible.value,
+                              icon: Icon(
+                                  vdOldPassVisible.value
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 19,
+                                  color: textColor),
+                              padding: EdgeInsets.only(top: 4),
+                              constraints: BoxConstraints(),
+                              splashRadius: 14,
+                            )).marginOnly(right: 8),
                       if (showOneTime)
                         IconButton(
                           onPressed: () {
