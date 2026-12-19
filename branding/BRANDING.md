@@ -1056,3 +1056,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/desktop/pages/connection_page.dart` — campo de ID remoto ganhou botão Limpar (ícone X, tooltip "Limpar" já traduzido) ao lado do Colar, visível só quando há texto, usando `ValueListenableBuilder` no controlador do campo e o novo `_clearRemoteId` que limpa os dois controladores existentes. Sem opção, chave ou FFI alterada; sem backend.
 - Commit: `0e865db`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: digitar ou colar um ID, tocar no X e ver o campo vazio, pronto pra outro ID.
+
+## Ciclo horário — 19/12/2026 13:52 (rodada admin/assistente)
+
+- Pesquisa: comparativos de suporte remoto com IA em 2026 (hertiv.com; teamviewer.com): a ajuda de IA fica dentro do fluxo da sessão e cada passo segue com o prestador no controle. Ideia aplicada: voz é só mais uma entrada do prestador, com conferência antes de executar.
+- Mudança: `recriacao/assistente/vd_assistente_voz.py` (novo, código original) — modo de voz apertar pra falar do prestador: escuta só com voz ligada e sessão ativa, transcrição pt-BR vira pedido candidato sem executar, confirmar entrega à ponte pelo mesmo caminho do texto, cancelar/parar descartam, escuta (30 s) e candidato (60 s) expiram sozinhos e transcrição contendo a chave guardada é recusada. README atualizado. Testado localmente antes de subir: 14 verificações passaram. Nenhuma função, opção, chave ou FFI do produto foi alterada; chave segue fora do repo.
+- Commits: voz `ccc6f8b`, README `144188b`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: nada muda na tela nesta rodada; a peça é da recriação e só entra no produto com decisão do Leozera.
