@@ -1,0 +1,84 @@
+# Transporte recriado — enquadramento e cliente de encontro
+
+Pasta da recriação própria (método REA) do transporte do Virtux Desk,
+escrita do zero em Python puro (só biblioteca padrão) a partir do
+comportamento descrito em `branding/ESPEC-RECRIACAO-02-protocolo.md`.
+Os nomes de mensagens e os fluxos são os fatos de interface da
+especificação; a implementação é nova.
+
+## O que tem aqui
+
+- **`vd_enquadramento.py`** — o codec de enquadramento de pacotes:
+  cabeçalho de comprimento variável de 1 a 4 bytes (os dois bits baixos
+  do primeiro byte dizem o tamanho do cabeçalho; o comprimento do pacote
+  é o valor do cabeçalho deslocado de 2 bits; teto de 2^30 − 1 bytes).
+  `codificar(pacote)` enquadra escolhendo o menor cabeçalho, e a classe
+  `Decodificador` lê o fluxo de forma incremental: aceita pedaços
+  arbitrários, inclusive cabeçalho ou pacote partidos no meio, e devolve
+  os pacotes que forem completando. Este mesmo enquadramento é a peça
+  que faltava na frente de fundação comum da fila de recriação.
+
+- **`vd_encontro.py`** — a máquina de estados do cliente de encontro
+  (o lado do aparelho na conversa com o servidor de rendezvous):
+  registro de chave (`RegisterPk`, com tratamento de UUID que não
+  confere, ID duplicado e `keep_alive`), registro de presença
+  (`RegisterPeer`, incluindo o pedido de chave `request_pk`), teste de
+  NAT (`TestNat` com classificação cone/assimétrico versus simétrico
+  comparando as portas públicas observadas), pedido de furo
+  (`PunchHoleRequest`/`PunchHoleResponse`), atalho de mesma rede local
+  (endereço interno), corrida de transportes diretos com resultado
+  informado por fora, e o caminho de reserva pelo relay
+  (`RequestRelay`/`RelayResponse` com UUID de sessão). Estados e
+  transições são nomeados (`Estado`, `Transicao`) e cada mudança fica
+  registrada em `cliente.historico`.
+
+## Como se liga no conjunto
+
+- **Fundação** (`recriacao/fundacao/`): o cliente recebe ID, UUID do
+  aparelho e chave pública da identidade que a fundação cria e guarda;
+  quando a fundação ganhar a assinatura do vínculo ID+chave, ela entra
+  no campo `id_pk` que o cliente já guarda ao receber as respostas.
+- **Servidor de encontro** (`recriacao/servidor/`): é o outro lado
+  desta conversa. As mensagens que o cliente manda são as que o
+  servidor espera, e vice-versa; o transporte real entre os dois é um
+  soquete TCP enquadrado por `vd_enquadramento` (sinalização) mais o
+  canal UDP de presença.
+- **Transporte real**: fica atrás da interface `TransporteEncontro`
+  (um método, `enviar`). Quem lê da rede entrega as respostas com
+  `cliente.receber(mensagem)`. A tentativa direta (TCP, UDP, IPv6,
+  WebRTC) também roda por fora: o cliente entra em `TENTANDO_DIRETO` e
+  recebe o desfecho por `informar_resultado_direto(sucesso)`.
+- **Sessão**: quando o estado chega em `CONECTADO_DIRETO` ou
+  `CONECTADO_RELAY`, o fluxo enquadrado passa a carregar as mensagens
+  da sessão (o outro envelope da especificação), com o aperto de mão
+  seguro por cima do transporte escolhido.
+
+## Testes
+
+A lógica foi validada localmente antes de subir, com transporte falso:
+
+- enquadramento: ida e volta em 10 tamanhos (0 até 5 MB), tamanhos de
+  cabeçalho nas fronteiras (63/64/16383/16384), pacote partido byte a
+  byte, vários pacotes num pedaço só, cabeçalho no limite máximo e
+  recusa ao codificar acima do limite;
+- encontro: registro completo até ONLINE, NAT cone e NAT simétrico,
+  caminho direto com sucesso, direto que falha e cai para o relay,
+  relay forçado, atalho de mesma rede, alvo offline, conflito de UUID
+  com renovação e `request_pk` repetindo o registro de chave.
+
+45 verificações, todas passando.
+
+## O que falta
+
+- **Cripto de sessão**: o aperto de mão seguro (vínculo ID+chave
+  assinado, chave de sessão selada, troca de chaves efêmeras) que roda
+  sobre o transporte escolhido antes da sessão começar.
+- **Transporte real**: soquetes TCP/UDP com o enquadramento, temporizadores
+  de keep-alive e reconexão automática do mediador (hoje o cliente só
+  expõe `sinalizacao_caiu()` para quem vigia a conexão chamar).
+- **UDP de verdade**: furo UDP e o caminho de dados por datagrama.
+- **WebRTC**: oferta/resposta SDP e candidatos ICE pela sinalização,
+  como mais um corredor na corrida de transportes.
+- **Codificação das mensagens**: hoje as mensagens são dicionários;
+  falta o passo que as transforma nos esquemas binários da
+  especificação antes de enquadrar.
