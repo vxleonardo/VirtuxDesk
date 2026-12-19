@@ -1247,3 +1247,9 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: novo `recriacao/assistente/vd_assistente_resumo.py` (original, da ESPEC-04) — resumo de sessão do assistente a partir do histórico local: período, totais por tipo e últimas ações em texto simples em português pra colar no chamado; chave só mascarada e detalhe com a chave redigido; salvar grava `assistente-resumo.txt` no diretório de dados do usuário, fora do repo. Testado localmente: 14 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
 - Commits: resumo cc6d79e, README 51abf42. Nenhum build disparado (só segunda 21/12).
 - Conferir depois: a tela chamar o texto()/salvar() no fim do atendimento e mostrar o resumo ao prestador.
+
+## Ciclo horário 19/12/2026 18:42 — rodada (d) recriação, interface passo 4 (diálogos)
+- Pesquisa: comparativos 2026 de acesso remoto (opensourcepicks.com; deskin.io): conexão por ID e senha com 2FA TOTP, dispositivos confiáveis e Conectar só quando a credencial está pronta.
+- Mudança: novo `recriacao/interface/lib/vd_dialogos.dart` (original, da ESPEC-05 §3.2/§3.3/§3.6): modal de senha com variantes, 2FA, senha incorreta, login de conta com OIDC e código de verificação, e sair. Regras puras testadas localmente: 15 verificações passaram, delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada.
+- Commits: diálogos 7027329, export c158f33, README 62cddbf. Nenhum build disparado (só segunda 21/12).
+- Conferir depois: ligar os diálogos às telas reais, decisão do Leozera como toda troca de módulo recriado.
