@@ -7,3 +7,4 @@ library vd_interface;
 export 'vd_componentes.dart';
 export 'vd_sidebar.dart';
 export 'vd_tokens.dart';
+export 'vd_moldura.dart';
