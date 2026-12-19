@@ -1,0 +1,64 @@
+# Ponte FFI — recriação
+
+A nossa versão da fronteira entre a interface (Flutter/Dart) e o
+núcleo, escrita do zero em Python puro (biblioteca padrão) a partir de
+`branding/ESPEC-RECRIACAO-01-arquitetura.md` (§6).
+
+É um desenho próprio da fronteira, não uma cópia da ponte original:
+nada de código gerado foi reproduzido. O protocolo interno é em dict
+e não é compatível com o original de propósito.
+
+Arquivo: `vd_ponte_ffi.py` (um arquivo só, sem dependências).
+
+## O que faz
+
+- Inventário por grupos, como lista de verificação da superfície:
+  `main_*` (janela principal e estado global), `session_*` (uma
+  sessão remota), `cm_*` (gerenciador de conexões) e utilitárias.
+  Função fora do inventário, grupo desconhecido ou registro
+  duplicado falham na hora.
+- Backend injetável: a ponte chama métodos do backend com o mesmo
+  nome da função registrada; a interface nunca toca objeto interno
+  do núcleo.
+- Sessões por identificador opaco (`vd-sessao-N`): o objeto real da
+  sessão fica guardado na ponte; fechar invalida o identificador e
+  qualquer chamada com ele falha fechada (`sessao_fechada`).
+- Chamadas síncronas e assíncronas marcadas no inventário: chamar
+  pelo caminho errado é erro; a assíncrona devolve um identificador
+  de tarefa e o resultado é recuperado por `resultado_async()`.
+- Eventos do núcleo pra interface por fila com cursor (fluxo global
+  e fluxo por sessão): a interface lê só o que é novo, e um cursor
+  fora da faixa avisa que recomeçou.
+- Auditoria da fronteira sem segredos: argumentos de opções
+  sensíveis (senha, token, chave) entram só mascarados, e erro do
+  backend é traduzido pra código estável sem carregar a mensagem
+  original.
+
+## Uso
+
+```python
+ponte = PonteFFI(backend)
+ponte.registrar("main_get_version", sincrona=True)
+ponte.registrar("session_login", de_sessao=True)
+versao = ponte.chamar("main_get_version")
+sid = ponte.abrir_sessao(objeto_real_da_sessao)
+tarefa = ponte.chamar_async("session_login", {"sessao": sid, "senha": "..."})
+```
+
+## O que falta
+
+- Ligar o backend real (cliente/servidor de sessão recriados) atrás
+  do inventário, grupo por grupo, conferindo função a função.
+- Transporte de eventos em tempo real pra tela (hoje é fila local
+  com cursor, igual ao padrão das outras pontes da recriação).
+- Geração dos vínculos Dart/Rust equivalentes quando a interface
+  recriada consumir esta fronteira.
+
+## Teste
+
+Validado localmente antes de subir, com backend falso: inventário e
+grupos, registro duplicado recusado, função não registrada, caminho
+síncrono/assíncrono trocado, tarefa com resultado, sessão aberta e
+fechada falhando fechada, eventos por cursor e por sessão com aviso
+de recomeço, e auditoria com a senha mascarada sem vazar o valor.
+18 verificações passaram.
