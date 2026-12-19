@@ -1253,3 +1253,9 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: novo `recriacao/interface/lib/vd_dialogos.dart` (original, da ESPEC-05 §3.2/§3.3/§3.6): modal de senha com variantes, 2FA, senha incorreta, login de conta com OIDC e código de verificação, e sair. Regras puras testadas localmente: 15 verificações passaram, delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada.
 - Commits: diálogos 7027329, export c158f33, README 62cddbf. Nenhum build disparado (só segunda 21/12).
 - Conferir depois: ligar os diálogos às telas reais, decisão do Leozera como toda troca de módulo recriado.
+
+## Ciclo horário 19/12/2026 18:52 — rodada (a) visual
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com; xda-developers.com): TeamViewer o mais polido pela interface limpa e consistente; AnyDesk o mais carregado.
+- Mudança: `flutter/lib/common.dart` — `snackBarTheme` nos dois temas com tokens vd (fundo petróleo profundo e texto claro com ação lima no claro; fundo petróleo claro no escuro), cantos de 12, no lugar do cinza escuro padrão dos avisos rápidos. Sem layout, opção, chave ou FFI alterados.
+- Commits: código a572dea. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: avisos rápidos (copiado, erros curtos) em petróleo com texto claro e ação lima nos dois temas.
