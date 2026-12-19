@@ -1042,3 +1042,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `recriacao/assistente/vd_assistente_ponte.py` (novo, código original) — ponte com o painel do app: estado em linguagem simples (desligado, incompleto, pronto, executando), log ao vivo por cursor com aviso de recomeço, pedido por texto e por voz já transcrito em pt-BR pelo mesmo caminho do controlador, e parar delegado. Nenhum retorno traz a chave: estado vem da visão segura e o log passa por redação defensiva da chave. README atualizado. Testado localmente antes de subir: 15 verificações passaram (estados, cursor, voz ligada/desligada/idioma, redação da chave e parada).
 - Commits: ponte `82649ef`, README `efaff96`. Nenhuma função, opção, chave ou FFI do produto foi alterada; nenhum build disparado.
 - Conferir no build de segunda: nada muda na tela nesta rodada; a peça é da recriação e só entra no produto com decisão do Leozera.
+
+## Ciclo horário — 19/12/2026 13:32 (rodada visual)
+
+- Pesquisa: comparativos recentes de AnyDesk, TeamViewer e RustDesk (windowsforum.com e tiptipa.com, dez/2026, teste no Windows 11 e Ubuntu): o TeamViewer foi apontado como o mais polido pela interface limpa e consistente, e o AnyDesk como o mais carregado. Ideia aplicada: manter a linguagem vd consistente em todo estado interativo, inclusive na seleção de texto, que ainda usava o azul padrão.
+- Mudança: `flutter/lib/common.dart` — os dois temas ganharam `textSelectionTheme` nos tokens vd: tinta lima na seleção (28% no claro, 32% no escuro), cursor e alça em petróleo no claro e em lima no escuro. Sem layout, estrutura, opção, chave ou FFI alterados.
+- Commit: `199f671`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: selecionar um ID ou um texto num campo e ver a seleção em verde lima da marca, sem o azul padrão.
