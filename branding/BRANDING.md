@@ -989,3 +989,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Pesquisa: changelog do AnyDesk (download.anydesk.com/changelog.txt) — a linha 9.8.x trouxe "indicação de foco harmonizada" e a janela de aceite redesenhada. Ideia aplicada: foco visível e consistente em todos os controles, não só nos campos de texto.
 - Mudança: `flutter/lib/common.dart` ganhou `focusColor` nos dois temas vd — lima `vdLime` a 16% no claro e 20% no escuro, combinando com o anel de foco lima que os campos já tinham. Sem mudança de layout, estrutura, opção, chave ou FFI.
 - Conferir no build de segunda: navegar com Tab pela home e pelas configurações nos dois temas e ver a tinta lima de foco igual em botões, itens e campos.
+
+
+## Ciclo horário — 19/12/2026 10:31 (rodada funcional)
+
+- Pesquisa: RustDesk upstream 1.4.4/1.5.x e TeamViewer (toque no ID pra copiar) reforçam atalhos de um toque pro ID; a pendência da Etapa 18 já pedia isso no painel CM.
+- Mudança: `flutter/lib/desktop/pages/server_page.dart` — cabeçalho do CM (`_CmHeader`) ganhou botão de copiar ao lado de "ID {peerId}", reaproveitando `onCopyId` existente (clipboard + toast "Copied"). Nenhuma opção, chave ou FFI removida; sem backend novo.
+- Conferir no build de segunda: abrir uma conexão recebida, tocar no ícone de copiar no cartão do cliente e colar o ID pra confirmar.
