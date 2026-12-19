@@ -17,6 +17,7 @@ descritos na especificação.
 | `lib/vd_dialogos.dart` | Passo 4: `VdDialogoAutenticacao` (senha e variantes, login do sistema, usuário e senha, 2FA com Confiar neste dispositivo e Lembrar senha), `VdDialogoSenhaIncorreta`, `VdDialogoLoginConta` (OIDC, erro de campo/servidor e aviso de servidor sem contas), `VdDialogoCodigoVerificacao`, `VdDialogoSair` e `VdDialogoCasca`; regras puras `vdCodigoDoisFatoresValido`, `vdPodeConectar` e `vdErroCampoLogin` |
 | `lib/vd_home.dart` | Passo 3: `VdNovaConexaoCard` (petróleo, ID com sugestões, Conectar só com ID válido e menu de tipos), `VdSeuDispositivoCard` (ID com copiar, senha temporária com olho/atualizar/atalho pra Segurança, aviso de serviço parado), `VdRecentesSection` (busca, lista/tabela, estado vazio), `VdBannerInstalacao`, `VdCartaoAjuda` e `VdHome` (ordem da ESPEC-05 §3.1 e modo somente entrada só com o cartão do dispositivo); regras puras `vdIdRemotoValido`, `vdFormatarIdExibicao` e `vdFiltrarRecentes` |
 | `lib/vd_moldura.dart` | Passo 2: `VdAppFrame` (sidebar compartilhada + cabeçalho com breadcrumb, título e status; modo somente entrada sem sidebar e centrado), `VdContentHeader`, `VdWindowTabsBar` com `VdWindowTab` e a regra pura `vdIndiceAposFecharAba`, e `VdPeerTabs` com `VdPeerTab` (Recentes, Favoritos, Descobertos, Catálogo de endereços, Grupos), contagens tabulares e `vdPeerTabParaSecaoSidebar` |
+| `lib/vd_configuracoes.dart` | Passo 5: `VdPaginaConfiguracoes` e `VdAbasConfiguracao` (7 abas na ordem da ESPEC-05, sublinhado lima, Impressora só no Windows), `VdCartaoConfiguracao` com trava de cadeado, `VdGradePermissoes` (13 permissões, perfis forçados fora do personalizado), `VdCartaoTema`, `VdSliderPorcentagem`, `VdConteudoConta` (estado real sem backend de contas) e `VdConteudoSobre` (impressão digital mascarada e atribuição Baseado no RustDesk); regras puras `vdAbasVisiveis`, `vdAbaBloqueada`, `vdPermissoesEfetivas`, `vdCodecsDisponiveis`, `vdResolverEstadoImpressora` e `vdMascararImpressaoDigital` |
 | `lib/vd_interface.dart` | Arquivo único de exportação do pacote |
 | `pubspec.yaml` | Pacote `vd_interface`, sem dependências além do Flutter |
 
@@ -62,8 +63,10 @@ decisão do Leozera como toda troca de módulo recriado.
 
 Passo 3, home desktop: FEITO em `lib/vd_home.dart`.
 
-Passo 4, diálogos de conexão: FEITO em `lib/vd_dialogos.dart`. Depois, na ordem:
-configurações (5), janela de sessão e barra flutuante (6), CM nos
+Passo 4, diálogos de conexão: FEITO em `lib/vd_dialogos.dart`.
+
+Passo 5, configurações: FEITO em `lib/vd_configuracoes.dart`. Depois, na ordem:
+janela de sessão e barra flutuante (6), CM nos
 três estados (7), chat e gravação (8), janelas secundárias (9),
 instalador (10), mobile (11) e tema escuro completo com auditoria
 final tela a tela (12).
