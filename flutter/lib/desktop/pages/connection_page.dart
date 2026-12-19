@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
@@ -364,6 +365,22 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
         isTcpTunneling: isTcpTunneling);
   }
 
+  /// Pastes a remote ID from the clipboard into the ID field.
+  /// The ID formatter drops the grouping spaces, so an ID copied
+  /// from the home screen, the CM panel or a message pastes clean.
+  Future<void> _pasteRemoteId() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isEmpty) {
+      showToast(translate('Clipboard is empty'));
+      return;
+    }
+    setState(() {
+      _idController.id = text;
+      _idEditingController.text = _idController.text;
+    });
+  }
+
   MenuEntrySubMenu<String> _requestApprovalMenu(BuildContext context) {
     MenuEntryButton<String> action(String title,
             {bool isFileTransfer = false,
@@ -596,6 +613,14 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
+                          suffixIcon: IconButton(
+                            icon: Icon(Icons.content_paste,
+                                size: 20,
+                                color:
+                                    MyTheme.vdTextDark.withOpacity(0.55)),
+                            tooltip: translate('Paste'),
+                            onPressed: _pasteRemoteId,
+                          ),
                           hintText: _idInputFocused.value
                               ? null
                               : translate('Enter the device ID'),
