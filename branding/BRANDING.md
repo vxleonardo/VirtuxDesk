@@ -1308,3 +1308,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer o mais polido pela interface limpa e consistente; AnyDesk o mais carregado.
 - Mudança: `flutter/lib/common.dart` — `indicatorColor` nos dois temas com tokens vd (`vdPetrol` no claro, `vdLime` no escuro), no lugar do tom padrão do indicador de abas. Sem layout, opção, chave ou FFI alterados.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário — 19/12/2026 20:22 — rodada (b) funcional
+
+- Pesquisa: TeamViewer, senha pessoal de acesso remoto (teamviewer.com, base de suporte): corrigir ou apagar a senha digitada faz parte do fluxo de conexão por ID e senha.
+- Mudança: `flutter/lib/common/widgets/dialog.dart` — `PasswordWidget` (campo de senha compartilhado dos diálogos de conexão) ganhou botão Limpar (X, tooltip "Clear"), visível só com texto, via ValueListenableBuilder no controlador existente; limpar esvazia o campo e devolve o foco. Colar e mostrar/ocultar seguem iguais. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
+- Build: nenhum disparado (só segunda 21/12).
