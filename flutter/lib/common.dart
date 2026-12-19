@@ -446,6 +446,13 @@ class MyTheme {
     // Virtux Desk (ciclo): shadows follow the vd petrol tone,
     // instead of the default black, softening elevated surfaces.
     shadowColor: vdPetrol.withOpacity(0.18),
+    // Virtux Desk (ciclo): progress indicators follow the vd tokens,
+    // petrol spinner on the vd border track, instead of the old accent.
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: vdPetrol,
+      linearTrackColor: vdBorder,
+      circularTrackColor: vdBorder,
+    ),
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -578,6 +585,13 @@ class MyTheme {
     // Virtux Desk (ciclo): shadows deepen with the vd deep petrol
     // tone on dark surfaces, instead of the default black.
     shadowColor: vdPetrolDeep.withOpacity(0.55),
+    // Virtux Desk (ciclo): progress indicators follow the vd tokens,
+    // lime spinner on the vd petrol-light track, readable on dark.
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: vdLime,
+      linearTrackColor: vdPetrolLight,
+      circularTrackColor: vdPetrolLight,
+    ),
     scaffoldBackgroundColor: vdPetrolDeep,
     canvasColor: vdDarkSurface,
     dialogBackgroundColor: vdDarkSurface,
