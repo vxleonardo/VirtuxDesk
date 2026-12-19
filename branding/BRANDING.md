@@ -1069,3 +1069,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Pesquisa: reimplementação do protocolo em Go (dev.to, "I reimplemented the RustDesk wire protocol") e docs de compatibilidade do NeoDesk: framing é cabeçalho variável de 1–4 bytes, 2 bits baixos = tamanho do cabeçalho, fronteiras 0x3f/0x40 em diante.
 - Mudança: frente de fundação fechada com `recriacao/fundacao/vd_enquadramento.py` novo e original (enquadrar + LeitorQuadros incremental, teto 2^30-1 recusado na hora). 41 verificações locais, incluindo interoperação byte a byte com o enquadramento do transporte. README da fundação atualizado. Nenhuma função/opção/chave/FFI do produto alterada.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário — 19/12/2026 14:12 (rodada visual)
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer segue apontado como o mais polido pela interface limpa e consistente, e o RustDesk como funcional, mas menos polido. Ideia aplicada: harmonizar mais um elemento genérico do tema com a linguagem vd.
+- Mudança: `flutter/lib/common.dart` — `dividerColor` nos dois temas com tokens vd (`vdBorder` no claro, `vdPetrolLight` no escuro), no lugar do cinza padrão, combinando com bordas de diálogos e campos. Sem layout, opção, chave ou FFI alterados.
+- Commits: código `e356b0e`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: divisores de listas, menus e diálogos na cor vd nos dois temas, sem mudança de posição ou tamanho.
