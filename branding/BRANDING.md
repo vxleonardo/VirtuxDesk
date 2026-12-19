@@ -1137,3 +1137,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — painel antigo da senha temporária ganhou o mesmo botão visível de copiar que o cartão novo já tinha (ícone copy_outlined, tooltip "Copy to clipboard"), só com `showOneTime` ativo, usando Clipboard + toast "Copied" existentes; o duplo clique que já copiava segue. Zero perdas: nenhuma opção, chave ou FFI alterada, sem backend.
 - Commits: código `e79c71e`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: no painel antigo, ao lado da senha temporária, o ícone de copiar copia a senha com o aviso "Copied".
+
+## Ciclo horário — 19/12/2026 15:52 (rodada admin/assistente)
+
+- Pesquisa: TeamViewer Portable / exportar ajustes (teamviewer.com) e AnyDesk, backup de ID e configurações (support.anydesk.com): levar as configurações de uma máquina pra outra é função básica, feita por arquivo exportado ou pela pasta de configuração. Ideia aplicada: o painel do assistente ganha exportar/importar das preferências, sem levar a chave junto.
+- Mudança: novo `recriacao/assistente/vd_assistente_perfil.py` (original, da ESPEC-04) — exportar só leva as preferências e a marca de que havia chave na origem (a chave crua nunca entra e vazamento aborta a exportação); importar valida tudo pela configuração, recusa arquivo com qualquer campo de segredo em qualquer nível ou campo desconhecido, e nunca apaga nem troca a chave guardada na máquina de destino. Testado localmente: 14 verificações passaram. README atualizado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend.
+- Commits: perfil `af4c9a6`, README `0de1a43`. Nenhum build disparado (só segunda 21/12).
+- Conferir depois: a tela do painel chamar o `salvar()` e o `importar_arquivo()` nos botões de exportar e importar.
