@@ -1083,3 +1083,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — o ID próprio na tela inicial ganhou botão visível de copiar (ícone, tooltip "Copy to clipboard") ao lado do número, usando o `onCopyId` existente (clipboard + toast, com aviso de ID inválido se vazio). O duplo clique que já copiava segue funcionando. Sem opção, chave ou FFI alterados, sem backend.
 - Commits: código `d2cede2`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: tocar no ícone ao lado do ID próprio copia o número e mostra o aviso, e o duplo clique no número continua copiando.
+
+## Ciclo horário — 19/12/2026 14:32 (rodada admin/assistente)
+
+- Pesquisa: TeamViewer AI / Tia (teamviewer.com e community.teamviewer.com, 2026): os recursos de IA são conferidos nas Admin Settings antes da sessão, com o prestador no controle; e guias de verificação de integração (promptql.io): conferir conexão e credencial com a menor chamada possível antes de depender dela. Ideia aplicada: o painel ganha um "testar" que separa falta de modelo, falta de chave e recusa do provedor, em vez de falhar só na hora do pedido.
+- Mudança: `recriacao/assistente/vd_assistente_teste.py` (novo, código original) — teste de conexão do assistente: checagem local de modelo (fornecedor:modelo) e chave guardada (só mascarada no resultado), e sondagem injetável do provedor que classifica 2xx, 401/403, 404, 429, 5xx, timeout e falta de rede em linguagem simples; exceções da sondagem nunca são reembaladas, pra chave não vazar em texto de erro. README atualizado. Testado localmente antes de subir: 16 verificações passaram. Nenhuma função, opção, chave ou FFI do produto foi alterada; nenhum backend; servidor e chave embutidos intocados.
+- Commits: teste `252948e`, README `495b9b9`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: nada muda na tela nesta rodada; a peça é da recriação e só entra no produto com decisão do Leozera.
