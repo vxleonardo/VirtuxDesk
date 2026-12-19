@@ -1034,3 +1034,11 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Pesquisa: RustDesk Server OSS x Pro (noded.cloud; techpresso.co, dez/2026): o servidor open source nao tem contas, console web, lista central nem auditoria; isso so existe no Server Pro pago ou em backend proprio.
 - Mudanca: novo `branding/INVESTIGACAO-CONTAS.md` com as 4 opcoes (sem contas, Server Pro, fork de servidor com console, backend proprio tipo Supabase), pros e contras e recomendacao de manter sem contas ate a VPS. Nenhum backend implementado, nenhuma funcao, opcao, chave ou FFI alterada.
 - Build: nenhum disparado (so segunda 21/12).
+
+
+## Ciclo horário — 19/12/2026 13:22 (rodada recriação)
+
+- Pesquisa: ESPEC-RECRIACAO-04 §8 e §10 (superfícies do hospedeiro e painel dentro da sessão) e painéis de RustDesk que empurram presença ao vivo (RDPanel, github.com/bropines/rdpanel, presença via SSE e log de auditoria). Ideia aplicada: a tela acompanha o log por cursor, só com linhas novas, sem reler o arquivo inteiro.
+- Mudança: `recriacao/assistente/vd_assistente_ponte.py` (novo, código original) — ponte com o painel do app: estado em linguagem simples (desligado, incompleto, pronto, executando), log ao vivo por cursor com aviso de recomeço, pedido por texto e por voz já transcrito em pt-BR pelo mesmo caminho do controlador, e parar delegado. Nenhum retorno traz a chave: estado vem da visão segura e o log passa por redação defensiva da chave. README atualizado. Testado localmente antes de subir: 15 verificações passaram (estados, cursor, voz ligada/desligada/idioma, redação da chave e parada).
+- Commits: ponte `82649ef`, README `efaff96`. Nenhuma função, opção, chave ou FFI do produto foi alterada; nenhum build disparado.
+- Conferir no build de segunda: nada muda na tela nesta rodada; a peça é da recriação e só entra no produto com decisão do Leozera.
