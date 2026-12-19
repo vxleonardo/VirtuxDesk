@@ -1149,3 +1149,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 
 - Pesquisa: reimplementação do protocolo RustDesk em Go (dev.to, rdcli: login por desafio e prova de senha) e ESPEC-01 §3.1/§5, ESPEC-02 §5.2, ESPEC-03 §3/§7/§8.
 - Mudança: novo `recriacao/cliente/vd_cliente_sessao.py`, código original da recriação: contraparte do servidor de sessão — máquina de estados do controlador, prova por sal e desafio sem trafegar a senha, espera de aprovação, codec conferido contra o que decodifica, permissões efetivas respeitadas no próprio cliente, serviços assinados, quadro só do monitor atual, test_delay com atraso medido e troca de monitor validada. 24 verificações locais passaram falando com o servidor recriado. README do cliente criado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum build disparado.
+
+## Ciclo horário — 19/12/2026 16:12 (rodada visual)
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer segue o mais polido pela interface limpa e consistente; AnyDesk, o mais carregado. Ideia aplicada: harmonizar mais um elemento genérico do tema com a linguagem vd.
+- Mudança: `flutter/lib/common.dart` — `disabledColor` nos dois temas com tokens vd (`vdTextSecondary` a 38% no claro; `vdTextOnDark` a 38% no escuro, que nem definia a cor), no lugar do cinza padrão de controles desativados. Sem layout, opção, chave ou FFI alterados.
+- Commits: código `9ccfc78`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: botões e controles desativados em tom vd suave nos dois temas, sem mudança de posição ou tamanho.
