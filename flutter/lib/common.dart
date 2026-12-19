@@ -470,6 +470,20 @@ class MyTheme {
         borderRadius: BorderRadius.circular(12),
       ),
     ),
+    // Virtux Desk (ciclo): chips follow the vd language, light vd
+    // surface with a vd border and petrol label, selected in petrol
+    // with a lime check, instead of the default grey.
+    chipTheme: ChipThemeData(
+      backgroundColor: vdSurface,
+      selectedColor: vdPetrol,
+      checkmarkColor: vdLime,
+      labelStyle: TextStyle(color: vdTextDark, fontSize: 13),
+      secondaryLabelStyle: TextStyle(color: vdTextOnDark, fontSize: 13),
+      side: BorderSide(color: vdBorder),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+      ),
+    ),
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -623,6 +637,19 @@ class MyTheme {
       actionTextColor: vdLime,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
+      ),
+    ),
+    // Virtux Desk (ciclo): chips stay readable on dark vd surfaces,
+    // petrol-light surface and border, lime when selected.
+    chipTheme: ChipThemeData(
+      backgroundColor: vdPetrolLight,
+      selectedColor: vdLime,
+      checkmarkColor: vdPetrolDeep,
+      labelStyle: TextStyle(color: vdTextOnDark, fontSize: 13),
+      secondaryLabelStyle: TextStyle(color: vdPetrolDeep, fontSize: 13),
+      side: BorderSide(color: vdPetrolLight),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
       ),
     ),
     scaffoldBackgroundColor: vdPetrolDeep,
