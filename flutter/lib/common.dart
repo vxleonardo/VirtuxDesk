@@ -421,6 +421,13 @@ class MyTheme {
     hoverColor: vdPetrol.withOpacity(0.06),
     // Virtux Desk (ciclo): harmonized focus indication, vd lime tint.
     focusColor: vdLime.withOpacity(0.16),
+    // Virtux Desk (ciclo): text selection follows the same vd language,
+    // lime tint with a petrol caret, instead of the default blue.
+    textSelectionTheme: TextSelectionThemeData(
+      selectionColor: vdLime.withOpacity(0.28),
+      cursorColor: vdPetrol,
+      selectionHandleColor: vdPetrol,
+    ),
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -535,6 +542,13 @@ class MyTheme {
     hoverColor: vdPetrolLight,
     // Virtux Desk (ciclo): harmonized focus indication, vd lime tint.
     focusColor: vdLime.withOpacity(0.20),
+    // Virtux Desk (ciclo): text selection follows the same vd language,
+    // lime tint and caret, readable on the dark vd surfaces.
+    textSelectionTheme: TextSelectionThemeData(
+      selectionColor: vdLime.withOpacity(0.32),
+      cursorColor: vdLime,
+      selectionHandleColor: vdLime,
+    ),
     scaffoldBackgroundColor: vdPetrolDeep,
     canvasColor: vdDarkSurface,
     dialogBackgroundColor: vdDarkSurface,
