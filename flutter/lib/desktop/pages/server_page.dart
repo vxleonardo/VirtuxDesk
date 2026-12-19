@@ -498,12 +498,26 @@ class _CmHeaderState extends State<_CmHeader>
                   maxLines: 1,
                 )),
                 FittedBox(
-                  child: Text(
-                    "ID ${client.peerId}",
-                    style: TextStyle(
-                        color: MyTheme.vdTextOnDark,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        "ID ${client.peerId}",
+                        style: TextStyle(
+                            color: MyTheme.vdTextOnDark,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600),
+                      ),
+                      IconButton(
+                        onPressed: () => onCopyId(client.peerId),
+                        icon: Icon(Icons.content_copy,
+                            size: 16, color: MyTheme.vdTextOnDark),
+                        tooltip: translate("Copy to clipboard"),
+                        padding: EdgeInsets.only(left: 6.0),
+                        constraints: BoxConstraints(),
+                        splashRadius: 14,
+                      ),
+                    ],
                   ),
                 ),
                 if (client.type_() == ClientType.terminal)
