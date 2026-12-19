@@ -1,0 +1,15 @@
+name: vd_interface
+description: Fundação visual vd do Virtux Desk recriado — tokens, temas claro e escuro, sidebar e componentes compartilhados.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.10.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+# A família Manrope (arquivo variável) é registrada pelo app hospedeiro,
+# que já embute o asset da fonte. Este pacote só referencia o nome da família.
