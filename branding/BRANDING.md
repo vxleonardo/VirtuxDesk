@@ -1076,3 +1076,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — `dividerColor` nos dois temas com tokens vd (`vdBorder` no claro, `vdPetrolLight` no escuro), no lugar do cinza padrão, combinando com bordas de diálogos e campos. Sem layout, opção, chave ou FFI alterados.
 - Commits: código `e356b0e`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: divisores de listas, menus e diálogos na cor vd nos dois temas, sem mudança de posição ou tamanho.
+
+## Ciclo horário — 19/12/2026 14:22 (rodada funcional)
+
+- Pesquisa: guias de suporte remoto 2026 (androidexperto.com; thetest.com): o fluxo de suporte começa com a pessoa lendo e copiando o próprio ID pra passar pro técnico; AnyDesk e TeamViewer mostram esse ID em destaque na tela principal.
+- Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — o ID próprio na tela inicial ganhou botão visível de copiar (ícone, tooltip "Copy to clipboard") ao lado do número, usando o `onCopyId` existente (clipboard + toast, com aviso de ID inválido se vazio). O duplo clique que já copiava segue funcionando. Sem opção, chave ou FFI alterados, sem backend.
+- Commits: código `d2cede2`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: tocar no ícone ao lado do ID próprio copia o número e mostra o aviso, e o duplo clique no número continua copiando.
