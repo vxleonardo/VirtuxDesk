@@ -453,6 +453,17 @@ class MyTheme {
       linearTrackColor: vdBorder,
       circularTrackColor: vdBorder,
     ),
+    // Virtux Desk (ciclo): snackbars follow the vd language, deep
+    // petrol surface with light text and a lime action, instead of
+    // the default dark grey.
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: vdPetrolDeep,
+      contentTextStyle: TextStyle(color: vdTextOnDark, fontSize: 14),
+      actionTextColor: vdLime,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+    ),
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -591,6 +602,16 @@ class MyTheme {
       color: vdLime,
       linearTrackColor: vdPetrolLight,
       circularTrackColor: vdPetrolLight,
+    ),
+    // Virtux Desk (ciclo): snackbars stay readable on dark vd
+    // surfaces, petrol-light surface with light text and lime action.
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: vdPetrolLight,
+      contentTextStyle: TextStyle(color: vdTextOnDark, fontSize: 14),
+      actionTextColor: vdLime,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
     ),
     scaffoldBackgroundColor: vdPetrolDeep,
     canvasColor: vdDarkSurface,
