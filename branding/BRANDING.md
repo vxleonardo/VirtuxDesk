@@ -1236,3 +1236,8 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — `progressIndicatorTheme` nos dois temas com tokens vd (girador em petróleo e trilho em vdBorder no claro; girador em lima e trilho em petróleo claro no escuro), no lugar do tom antigo herdado. Sem layout, opção, chave ou FFI alterados.
 - Commits: código 9d5c015. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: telas de carregamento com o girador em petróleo no claro e em lima no escuro.
+## Ciclo horário 19/12/2026 18:22 — rodada (b) funcional
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): fluxo centrado em copiar e colar texto/ID entre aparelhos, sem ida e volta.
+- Mudança: `flutter/lib/common/widgets/peer_tab_page.dart` — barra Buscar ID das abas de aparelhos ganhou botão Colar (content_paste, tooltip "Paste" já traduzido "Colar"): lê a área de transferência, remove os espaços de agrupamento do ID, preenche a busca e atualiza o filtro existente; área vazia usa o aviso existente. O botão Fechar que limpa e fecha segue igual. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
+- Commits: código 1ccf43b. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: abrir a busca numa aba, colar um ID copiado e ver o aparelho filtrado na hora.
