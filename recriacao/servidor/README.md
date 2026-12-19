@@ -1,0 +1,118 @@
+# Servidor de encontro — recriação
+
+A nossa versão do servidor de rendezvous (o papel que o hbbs faz no
+desenho original), escrita do zero em Python puro (biblioteca padrão,
+`asyncio`) a partir dos fluxos descritos em
+`branding/ESPEC-RECRIACAO-02-protocolo.md`.
+
+É o "catálogo e porteiro" do Virtux Desk recriado: guarda quem está
+online e onde, apresenta um aparelho ao outro, coordena a tentativa de
+conexão direta e pareia os dois lados quando a sessão precisa de relay.
+Ele não vê imagem, som nem comandos da sessão.
+
+Arquivo: `vd_servidor_encontro.py` (um arquivo só, sem dependências).
+
+## Como subir
+
+```bash
+python3 vd_servidor_encontro.py                 # 0.0.0.0:21116
+python3 vd_servidor_encontro.py --porta 21116 --ttl-presenca 45 --ttl-relay 120
+```
+
+- `--ttl-presenca`: segundos sem batimento até a presença do aparelho
+  expirar (padrão 45). O servidor sugere ao aparelho um `keep_alive` de
+  um terço desse valor na resposta do registro.
+- `--ttl-relay`: segundos de validade do código de pareamento de relay
+  (padrão 120).
+
+## Protocolo (o nosso, interno da recriação)
+
+Transporte: TCP, uma mensagem JSON por linha (terminada em `\n`), UTF-8.
+Não é compatível com o protocolo original de propósito: é o protocolo
+da recriação, desenhado a partir dos mesmos fluxos.
+
+Toda conexão começa sem registro: qualquer mensagem antes de `registrar`
+recebe `{"tipo": "erro", "motivo": "nao_registrado"}`. Depois do
+registro, qualquer mensagem do aparelho renova a presença dele (o canal
+vivo é o batimento, como no desenho estudado).
+
+### Mensagens do aparelho para o servidor
+
+| tipo | campos | o que faz |
+|---|---|---|
+| `registrar` | `id`, `chave_publica`, `uuid` | Registra o aparelho. O endereço público é o observado na conexão, nunca o declarado. |
+| `presenca` | — | Batimento: renova a presença. |
+| `consultar` | `ids` (lista) | Pergunta quem da lista está online. |
+| `pedir_furo` | `alvo`, `nat`, `tipo_conexao` | Pede conexão com um aparelho. O servidor avisa o alvo na hora. |
+| `furo_enviado` | `para`, `nat` | O alvo confirma que disparou o furo. O servidor libera os dois lados ao mesmo tempo. |
+| `relay_criar` | — | Pede um código de pareamento de relay. |
+| `relay_entrar` | `codigo` | O segundo lado apresenta o código e pareia. |
+| `sair` | — | Encerra a conexão. A presença continua até o prazo vencer. |
+
+### Mensagens do servidor
+
+| tipo | quando |
+|---|---|
+| `registrado` | Resposta do registro: `resultado` é `ok`, `id_invalido`, `uuid_nao_confere`, `chave_nao_confere` ou `dados_faltando`; em `ok` vem o `keep_alive` sugerido. |
+| `presenca_ok` | Resposta do batimento, com `expira_em_segundos`. |
+| `presenca_resposta` | Resposta da consulta: `online` é um mapa id → verdadeiro/falso. |
+| `furo` | Aviso ao alvo: quem chamou (`de`), endereço público dele, NAT e tipo de conexão. |
+| `furo_a_caminho` | Ao solicitante: o alvo foi avisado. |
+| `furo_resposta` | Ao solicitante: `resultado` `ok` com endereço público e `chave_publica` do alvo, ou o motivo (`alvo_offline`, `alvo_sem_canal`). |
+| `furo_confirmado` | Ao alvo, no mesmo instante da `furo_resposta`: endereço do solicitante e o mesmo carimbo `agora`, pra os dois tentarem juntos. |
+| `relay_codigo` | Ao criador: `codigo` (6 caracteres, sem ambíguos), `sessao` e o prazo. |
+| `relay_pareado` | Aos dois lados ao parear: mesma `sessao`, o `par` e a `chave_publica_par`. |
+| `relay_resposta` | Recusa do pareamento: `codigo_invalido`, `codigo_expirado`, `codigo_do_proprio_aparelho` ou `par_offline`. |
+| `erro` | `json_invalido`, `nao_registrado`, `tipo_desconhecido` ou `controlador_offline`. |
+
+### Regras que o servidor garante
+
+- **Um ID, uma máquina**: re-registro do mesmo ID com outro UUID ou
+  outra chave é recusado enquanto a presença estiver válida.
+- **Presença com prazo**: sem batimento, o aparelho some da consulta
+  quando o prazo vence (uma varredura a cada segundo limpa os vencidos).
+- **Código de relay de uso único e com prazo**: pareou, o código deixa
+  de existir; venceu o prazo, é recusado e apagado. O alfabeto não tem
+  caracteres ambíguos (0/O, 1/I), pra poder ser ditado por telefone.
+
+## Modelo de confiança
+
+Hoje o servidor **confia na declaração** do aparelho no registro: quem
+chega primeiro com um ID novo fica com ele, e a trava de UUID/chave só
+protege IDs já registrados e presentes. A `chave_publica` entregue no
+furo é a que o próprio aparelho declarou.
+
+**Próximo passo (desenhado na ESPEC-02, seção 6):** o servidor ganha um
+par de chaves raiz próprio e passa a **assinar o vínculo ID + chave
+pública** de cada aparelho registrado. Quem recebe a chave de um par
+confere a assinatura da raiz embutida no programa, e o aparelho prova
+ser dono da chave privada no aperto de mão da sessão. Só com isso o
+vínculo vira prova, e não declaração. A troca de chaves da sessão
+(cifragem de ponta a ponta) é frente do transporte, não deste servidor.
+
+## O que falta
+
+- **Relay de tráfego**: hoje o pareamento só junta os dois lados e
+  entrega a sessão; repassar os bytes cifrados entre eles é o próximo
+  módulo (o nosso hbbr).
+- **UDP**: o registro de presença por datagrama (que revela o endereço
+  público também atrás de NATs mais chatos) e o furo em UDP.
+- **Persistência**: registros vivem em memória; reiniciou o servidor,
+  todo mundo registra de novo (os aparelhos já fazem isso sozinhos pelo
+  batimento, mas o ideal é guardar em disco).
+- **Assinatura do vínculo ID + chave** pela raiz do servidor (acima).
+- **Teste de NAT** assistido pelo servidor (medir o mapeamento em duas
+  conexões e classificar cone/simétrico).
+- **Canal cifrado** entre aparelho e servidor.
+- **Atalho de mesma rede** (endereço local quando os dois estão na
+  mesma LAN).
+
+## Teste
+
+O módulo foi validado nesta máquina antes de subir, com dois aparelhos
+falsos falando o protocolo de verdade: registro dos dois, recusa de
+UUID de outra máquina, consulta de presença, batimento, furo coordenado
+com liberação simultânea dos dois lados, furo pra alvo offline, relay
+com código errado, pareamento com a mesma sessão dos dois lados e
+reuso de código recusado. Numa segunda instância com presença de 2
+segundos, o aparelho some da consulta quando o prazo vence.
