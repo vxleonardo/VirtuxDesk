@@ -348,6 +348,13 @@ class MyTheme {
   static TooltipThemeData tooltipTheme() {
     return TooltipThemeData(
       waitDuration: Duration(seconds: 1, milliseconds: 500),
+      // Virtux Desk (ciclo): tooltips follow the vd language, deep
+      // petrol surface with light text, instead of the default grey.
+      decoration: BoxDecoration(
+        color: vdPetrolDeep,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      textStyle: TextStyle(color: vdTextOnDark, fontSize: 12),
     );
   }
 
