@@ -1223,3 +1223,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: novo `recriacao/assistente/vd_assistente_limites.py` (original, da ESPEC-04) — limites de uso do painel: teto de pedidos por dia e por sessão no diretório de dados do usuário, fora do repo (0 = sem limite), contagem que vira sozinha quando o dia muda, recusa sem contar quando passa do teto e motivo em linguagem simples; o módulo nem lê a chave de API. Testado localmente: 15 verificações passaram. README atualizado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend.
 - Commits: limites `0966ca5`, README `6d6902e`. Nenhum build disparado (só segunda 21/12).
 - Conferir depois: a tela do painel editar os tetos, chamar o `registrar_pedido()` antes de cada pedido e mostrar o motivo da recusa.
+
+
+## Ciclo horário 19/12/2026 18:02 — rodada (d) recriação, interface passo 3 (home)
+- Pesquisa: comparativos dez/2026 de acesso remoto (rakibulinux.com; exedepot.com): a home é centrada no ID — ler o próprio ID/senha e digitar o ID remoto sem ida e volta.
+- Mudança: novo `recriacao/interface/lib/vd_home.dart` (original, da ESPEC-05 §3.1): Nova conexão em petróleo, Seu dispositivo, recentes com busca e lista/tabela, ajuda contextual, banner de instalação e modo somente entrada. Regras puras testadas localmente: 15 verificações passaram, delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada.
+- Commits: home 7cf74bd, export 8c52e81, README (ver log do ciclo).
+- Build: nenhum disparado (só segunda 21/12).
