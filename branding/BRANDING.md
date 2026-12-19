@@ -1130,3 +1130,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — `hintColor` nos dois temas com tokens vd (`vdTextSecondary` no claro, no lugar do cinza 0xFFAAAAAA; `vdTextOnDark` a 45% no escuro, que nem definia a cor), combinando com os textos secundários. Sem layout, opção, chave ou FFI alterados.
 - Commits: código `fb9c3b1`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: textos de dica dos campos em tom vd nos dois temas, sem mudança de posição ou tamanho.
+
+## Ciclo horário — 19/12/2026 15:42 (rodada funcional)
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; git-homed.org): fluxo de suporte centrado em passar ID e senha sem ida e volta, com área de transferência no centro do fluxo.
+- Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — painel antigo da senha temporária ganhou o mesmo botão visível de copiar que o cartão novo já tinha (ícone copy_outlined, tooltip "Copy to clipboard"), só com `showOneTime` ativo, usando Clipboard + toast "Copied" existentes; o duplo clique que já copiava segue. Zero perdas: nenhuma opção, chave ou FFI alterada, sem backend.
+- Commits: código `e79c71e`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: no painel antigo, ao lado da senha temporária, o ícone de copiar copia a senha com o aviso "Copied".
