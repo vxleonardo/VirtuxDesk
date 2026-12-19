@@ -1511,6 +1511,19 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         decoration: InputDecoration(
           border: InputBorder.none,
           prefixIcon: const Icon(Icons.search, size: 19),
+          suffixIcon: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: peerSearchTextController,
+            builder: (context, value, child) => value.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: translate('Clear'),
+                    onPressed: () {
+                      peerSearchTextController.clear();
+                      peerSearchText.value = '';
+                    },
+                  ),
+          ),
           hintText: translate('Search devices...'),
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
         ),
