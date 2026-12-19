@@ -116,3 +116,22 @@ com liberação simultânea dos dois lados, furo pra alvo offline, relay
 com código errado, pareamento com a mesma sessão dos dois lados e
 reuso de código recusado. Numa segunda instância com presença de 2
 segundos, o aparelho some da consulta quando o prazo vence.
+
+
+## Servidor de sessão (o lado controlado)
+
+Arquivo: `vd_servidor_sessao.py` (um arquivo só, sem dependências),
+escrito do zero a partir da ESPEC-01 §3.2/§5, ESPEC-02 §5.2 e
+ESPEC-03 §3/§7/§8. É quem atende uma conexão já transportada:
+máquina de estados aguardando_login -> desafio -> ativa (com parada
+opcional em aguardando_aprovacao), autenticação por sal + desafio
+sem a senha trafegar, freio de tentativas por endereço, negociação
+de codec por interseção com queda pra VP9, permissões efetivas com
+modo somente-ver, serviços por conexão com distribuição de quadros
+só pra quem assinou o monitor atual, test_delay, troca de monitor
+validada e a lista de sessões pro gerenciador de conexões. Senha e
+prova nunca entram na auditoria. Validado localmente com 27
+verificações antes de subir (login, freio, aprovação, somente-ver,
+fallback de codec, quadros por monitor e limite de sessões).
+Falta: transporte TCP real ligando este núcleo, captura/encoder de
+verdade atrás das injeções, e a cifragem de ponta a ponta.
