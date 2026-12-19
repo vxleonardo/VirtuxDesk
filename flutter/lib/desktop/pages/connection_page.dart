@@ -381,6 +381,15 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
     });
   }
 
+  /// Clears the remote ID field in one tap, so a wrong or
+  /// pasted ID can be replaced without selecting all first.
+  void _clearRemoteId() {
+    setState(() {
+      _idController.id = '';
+      _idEditingController.clear();
+    });
+  }
+
   MenuEntrySubMenu<String> _requestApprovalMenu(BuildContext context) {
     MenuEntryButton<String> action(String title,
             {bool isFileTransfer = false,
@@ -613,13 +622,31 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
-                          suffixIcon: IconButton(
-                            icon: Icon(Icons.content_paste,
-                                size: 20,
-                                color:
-                                    MyTheme.vdTextDark.withOpacity(0.55)),
-                            tooltip: translate('Paste'),
-                            onPressed: _pasteRemoteId,
+                          suffixIcon: ValueListenableBuilder<
+                              TextEditingValue>(
+                            valueListenable: fieldTextEditingController,
+                            builder: (context, value, child) => Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (value.text.isNotEmpty)
+                                  IconButton(
+                                    icon: Icon(Icons.close,
+                                        size: 20,
+                                        color: MyTheme.vdTextDark
+                                            .withOpacity(0.55)),
+                                    tooltip: translate('Clear'),
+                                    onPressed: _clearRemoteId,
+                                  ),
+                                IconButton(
+                                  icon: Icon(Icons.content_paste,
+                                      size: 20,
+                                      color: MyTheme.vdTextDark
+                                          .withOpacity(0.55)),
+                                  tooltip: translate('Paste'),
+                                  onPressed: _pasteRemoteId,
+                                ),
+                              ],
+                            ),
                           ),
                           hintText: _idInputFocused.value
                               ? null
