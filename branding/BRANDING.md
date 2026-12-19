@@ -1302,3 +1302,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: AnyDesk session settings (somehelpwith.com, espelho da KB): barra da sessão reúne monitores, chat, ações, gravação e permissões, com troca pro monitor da janela em foco.
 - Mudança: novo `recriacao/interface/lib/vd_sessao.dart` (original, da ESPEC-05 §3.7 a §3.10) — janela de sessão com selo que só aparece com dado real, barra flutuante com 10 botões e estado por sessão, menu de ações com 16 itens condicionados e menu de exibição. Testado localmente: delimitadores balanceados e lógica pura conferida. Nenhuma função/opção/chave/FFI do produto alterada.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário — 19/12/2026 20:12 — rodada (a) visual
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer o mais polido pela interface limpa e consistente; AnyDesk o mais carregado.
+- Mudança: `flutter/lib/common.dart` — `indicatorColor` nos dois temas com tokens vd (`vdPetrol` no claro, `vdLime` no escuro), no lugar do tom padrão do indicador de abas. Sem layout, opção, chave ou FFI alterados.
+- Build: nenhum disparado (só segunda 21/12).
