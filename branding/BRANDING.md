@@ -1063,3 +1063,9 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `recriacao/assistente/vd_assistente_voz.py` (novo, código original) — modo de voz apertar pra falar do prestador: escuta só com voz ligada e sessão ativa, transcrição pt-BR vira pedido candidato sem executar, confirmar entrega à ponte pelo mesmo caminho do texto, cancelar/parar descartam, escuta (30 s) e candidato (60 s) expiram sozinhos e transcrição contendo a chave guardada é recusada. README atualizado. Testado localmente antes de subir: 14 verificações passaram. Nenhuma função, opção, chave ou FFI do produto foi alterada; chave segue fora do repo.
 - Commits: voz `ccc6f8b`, README `144188b`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: nada muda na tela nesta rodada; a peça é da recriação e só entra no produto com decisão do Leozera.
+
+## Ciclo horário 19/12/2026 14:02 — rodada (d) recriação: framing da fundação
+
+- Pesquisa: reimplementação do protocolo em Go (dev.to, "I reimplemented the RustDesk wire protocol") e docs de compatibilidade do NeoDesk: framing é cabeçalho variável de 1–4 bytes, 2 bits baixos = tamanho do cabeçalho, fronteiras 0x3f/0x40 em diante.
+- Mudança: frente de fundação fechada com `recriacao/fundacao/vd_enquadramento.py` novo e original (enquadrar + LeitorQuadros incremental, teto 2^30-1 recusado na hora). 41 verificações locais, incluindo interoperação byte a byte com o enquadramento do transporte. README da fundação atualizado. Nenhuma função/opção/chave/FFI do produto alterada.
+- Build: nenhum disparado (só segunda 21/12).
