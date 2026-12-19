@@ -1,0 +1,9 @@
+/// Fundação visual vd do Virtux Desk recriado.
+///
+/// Importe este arquivo pra ter tokens, temas, sidebar e
+/// componentes compartilhados do sistema visual.
+library vd_interface;
+
+export 'vd_componentes.dart';
+export 'vd_sidebar.dart';
+export 'vd_tokens.dart';
