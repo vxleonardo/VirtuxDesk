@@ -18,6 +18,7 @@ descritos na especificação.
 | `lib/vd_home.dart` | Passo 3: `VdNovaConexaoCard` (petróleo, ID com sugestões, Conectar só com ID válido e menu de tipos), `VdSeuDispositivoCard` (ID com copiar, senha temporária com olho/atualizar/atalho pra Segurança, aviso de serviço parado), `VdRecentesSection` (busca, lista/tabela, estado vazio), `VdBannerInstalacao`, `VdCartaoAjuda` e `VdHome` (ordem da ESPEC-05 §3.1 e modo somente entrada só com o cartão do dispositivo); regras puras `vdIdRemotoValido`, `vdFormatarIdExibicao` e `vdFiltrarRecentes` |
 | `lib/vd_moldura.dart` | Passo 2: `VdAppFrame` (sidebar compartilhada + cabeçalho com breadcrumb, título e status; modo somente entrada sem sidebar e centrado), `VdContentHeader`, `VdWindowTabsBar` com `VdWindowTab` e a regra pura `vdIndiceAposFecharAba`, e `VdPeerTabs` com `VdPeerTab` (Recentes, Favoritos, Descobertos, Catálogo de endereços, Grupos), contagens tabulares e `vdPeerTabParaSecaoSidebar` |
 | `lib/vd_configuracoes.dart` | Passo 5: `VdPaginaConfiguracoes` e `VdAbasConfiguracao` (7 abas na ordem da ESPEC-05, sublinhado lima, Impressora só no Windows), `VdCartaoConfiguracao` com trava de cadeado, `VdGradePermissoes` (13 permissões, perfis forçados fora do personalizado), `VdCartaoTema`, `VdSliderPorcentagem`, `VdConteudoConta` (estado real sem backend de contas) e `VdConteudoSobre` (impressão digital mascarada e atribuição Baseado no RustDesk); regras puras `vdAbasVisiveis`, `vdAbaBloqueada`, `vdPermissoesEfetivas`, `vdCodecsDisponiveis`, `vdResolverEstadoImpressora` e `vdMascararImpressaoDigital` |
+| `lib/vd_cm.dart` | Passo 7: `VdPainelClienteCm` e `VdJanelaCm` (CM em solicitação, conectado e chamada de voz, grade de permissões editável e estado vazio com ID próprio e estado do serviço); regras puras `vdRotuloAceite`, `vdFormatarDuracaoCm`, `vdPodeEditarPermissoesCm`, `vdAcoesCm`, `vdAoAceitarChamada` e `vdInicialCliente` |
 | `lib/vd_interface.dart` | Arquivo único de exportação do pacote |
 | `pubspec.yaml` | Pacote `vd_interface`, sem dependências além do Flutter |
 
@@ -75,3 +76,12 @@ e painel do assistente na sessão). Depois, na ordem: CM nos
 três estados (7), chat e gravação (8), janelas secundárias (9),
 instalador (10), mobile (11) e tema escuro completo com auditoria
 final tela a tela (12).
+
+Passo 7, CM nos três estados: FEITO em `lib/vd_cm.dart`
+(`VdPainelClienteCm` com cabeçalho, cópia do ID e grade de permissões
+editável, aceite com elevação quando possível, conectado com duração,
+chat, elevar e desconectar, e chamada de voz no mesmo painel com
+aceite separado do acesso; `VdJanelaCm` com estado vazio mostrando o
+próprio ID e o estado do serviço). Depois, na ordem: chat e gravação
+(8), janelas secundárias (9), instalador (10), mobile (11) e tema
+escuro completo com auditoria final tela a tela (12).
