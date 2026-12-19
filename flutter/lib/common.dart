@@ -423,6 +423,9 @@ class MyTheme {
     hoverColor: vdPetrol.withOpacity(0.06),
     // Virtux Desk (ciclo): harmonized focus indication, vd lime tint.
     focusColor: vdLime.withOpacity(0.16),
+    // Virtux Desk (ciclo): disabled controls follow the vd text tokens,
+    // softened secondary text instead of the default grey.
+    disabledColor: vdTextSecondary.withOpacity(0.38),
     // Virtux Desk (ciclo): text selection follows the same vd language,
     // lime tint with a petrol caret, instead of the default blue.
     textSelectionTheme: TextSelectionThemeData(
@@ -549,6 +552,9 @@ class MyTheme {
     hoverColor: vdPetrolLight,
     // Virtux Desk (ciclo): harmonized focus indication, vd lime tint.
     focusColor: vdLime.withOpacity(0.20),
+    // Virtux Desk (ciclo): disabled controls follow the vd text tokens,
+    // softened light text on the dark vd surfaces.
+    disabledColor: vdTextOnDark.withOpacity(0.38),
     // Virtux Desk (ciclo): text selection follows the same vd language,
     // lime tint and caret, readable on the dark vd surfaces.
     textSelectionTheme: TextSelectionThemeData(
