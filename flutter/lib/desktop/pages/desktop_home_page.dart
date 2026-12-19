@@ -1720,6 +1720,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
       (await bind.mainGetCommon(key: "permanent-password-set")) == "true";
   final presetPassword = permanentPasswordSet && !localPasswordSet;
   var canSubmit = false;
+  var vdSetPassVisible = false;
   final RxString rxPass = "".obs;
   final rules = [
     DigitValidationRule(),
@@ -1799,10 +1800,22 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
               children: [
                 Expanded(
                   child: TextField(
-                    obscureText: true,
+                    obscureText: !vdSetPassVisible,
                     decoration: InputDecoration(
                         labelText: translate('Password'),
-                        errorText: errMsg0.isNotEmpty ? errMsg0 : null),
+                        errorText: errMsg0.isNotEmpty ? errMsg0 : null,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                              vdSetPassVisible
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 19),
+                          onPressed: () {
+                            setState(() {
+                              vdSetPassVisible = !vdSetPassVisible;
+                            });
+                          },
+                        )),
                     controller: p0,
                     autofocus: true,
                     onChanged: (value) {
@@ -1829,7 +1842,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
               children: [
                 Expanded(
                   child: TextField(
-                    obscureText: true,
+                    obscureText: !vdSetPassVisible,
                     decoration: InputDecoration(
                         labelText: translate('Confirmation'),
                         errorText: errMsg1.isNotEmpty ? errMsg1 : null),
