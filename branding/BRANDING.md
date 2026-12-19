@@ -1170,3 +1170,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: novo `recriacao/assistente/vd_assistente_historico.py` (original, da ESPEC-04) — registra pedido, confirmação, parada, teste, voz e erro em linhas JSON no diretório de dados do usuário, fora do repo, com a chave trocada pela máscara antes de gravar; listar com filtro por tipo, resumo com totais e limpar. Testado localmente: 18 verificações passaram. README atualizado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend.
 - Commits: histórico `4daac95`, README `105e4d7`. Nenhum build disparado (só segunda 21/12).
 - Conferir depois: a tela do painel chamar o `registrar()` nos pontos de pedido, confirmação e parada e mostrar o `listar()`.
+
+## Ciclo horário — 19/12/2026 16:42 (rodada recriação)
+
+- Pesquisa: arquitetura do RustDesk (stackitfast.com; instagit.com): núcleo Rust + interface Flutter ligados por flutter_rust_bridge, com a fronteira em src/flutter_ffi.rs e os models no Dart. Ideia aplicada: a fronteira recriada se organiza por inventário de grupos, não por chamadas soltas.
+- Mudança: novo `recriacao/ponte/vd_ponte_ffi.py` (original, da ESPEC-01 §6) — ponte FFI recriada: inventário main/session/cm/util como lista de verificação, backend injetável, sessões por identificador opaco que falha fechado ao fechar, chamadas síncronas/assíncronas marcadas com resultado por tarefa, eventos do núcleo por fila com cursor e auditoria com valores sensíveis mascarados. Testado localmente: 18 verificações passaram. README do módulo criado. Nenhuma função, opção, chave ou FFI do produto alterada.
+- Commits: ver LOG do ciclo. Nenhum build disparado (só segunda 21/12).
+- Conferir depois: ligar o backend real (cliente/servidor recriados) atrás do inventário, grupo por grupo.
