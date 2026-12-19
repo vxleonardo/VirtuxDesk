@@ -1508,6 +1508,21 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           ));
   }
 
+  /// Pastes an ID from the clipboard into the device search,
+  /// dropping grouping spaces so a copied ID finds its device.
+  Future<void> _pasteVdPeerSearch() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = (data?.text ?? '').trim().replaceAll(' ', '');
+    if (text.isEmpty) {
+      showToast(translate('Clipboard is empty'));
+      return;
+    }
+    peerSearchTextController.text = text;
+    peerSearchTextController.selection =
+        TextSelection.collapsed(offset: text.length);
+    peerSearchText.value = text;
+  }
+
   Widget _buildVdPeerSearchField(BuildContext context,
       {bool fillWidth = false}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1530,7 +1545,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           suffixIcon: ValueListenableBuilder<TextEditingValue>(
             valueListenable: peerSearchTextController,
             builder: (context, value, child) => value.text.isEmpty
-                ? const SizedBox.shrink()
+                ? IconButton(
+                    icon: const Icon(Icons.content_paste, size: 18),
+                    tooltip: translate('Paste'),
+                    onPressed: _pasteVdPeerSearch,
+                  )
                 : IconButton(
                     icon: const Icon(Icons.close, size: 18),
                     tooltip: translate('Clear'),
