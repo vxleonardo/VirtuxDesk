@@ -477,7 +477,9 @@ class MyTheme {
             TextStyle(fontSize: 14, color: Colors.black87, height: 1.25),
         labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
     cardColor: grayBg,
-    hintColor: Color(0xFFAAAAAA),
+    // Virtux Desk (ciclo): hint text follows the vd secondary text
+    // token, instead of the generic grey, matching the light labels.
+    hintColor: vdTextSecondary,
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.black87,
@@ -606,6 +608,9 @@ class MyTheme {
       ),
     ),
     cardColor: vdDarkSurface,
+    // Virtux Desk (ciclo): hint text stays readable on the dark vd
+    // surfaces with the on-dark token, instead of the default grey.
+    hintColor: vdTextOnDark.withOpacity(0.45),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
