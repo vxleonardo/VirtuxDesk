@@ -1004,3 +1004,11 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `recriacao/assistente/vd_assistente_painel.py` (novo, código original) — ponte do painel do assistente: visão segura pra tela, lista de prontidão (ligado, modelo, chave guardada, modo, voz pt-BR), edição validada que salva na configuração local e voz em pt-BR. A chave de API continua só no arquivo separado fora do repo e só sai mascarada. README do módulo atualizado. Testado localmente antes de subir (edição, máscara, prontidão, ligar/desligar e voz).
 - Commits: painel `f4d1ce8`, README `5735031`. Nenhuma função, opção, chave ou FFI do produto foi alterada; nenhum build disparado.
 - Conferir no build de segunda: ligar a tela do app nesta ponte e conferir a prontidão com e sem modelo/chave.
+
+
+## Ciclo horário — 19/12/2026 12:31 (rodada recriação)
+
+- Pesquisa: ESPEC-RECRIACAO-04 §2, §4 e §9 (captura restrita, portão de segurança e o caso do prestador) e a lição de suporte seguro com RustDesk de que o escopo da sessão tem que valer na fronteira real, não só na tela de aprovação (academy.starcaller.uk/how-to/remote-support). Ideia aplicada: o companheiro falha fechado fora da janela da sessão.
+- Mudança: `recriacao/assistente/vd_assistente_companheiro.py` (novo, código original) — processo companheiro do assistente: só aceita quadro da janela da sessão aberta (outra janela ou pid reutilizado param tudo), descarta quadro com campo de senha, valida a gramática de comandos, segura ação irreversível até a confirmação do prestador e para na hora com parar, retomada de controle ou Esc duas vezes. Executor padrão segue dry-run, nada é injetado. README do módulo atualizado. Testado localmente antes de subir (plano simples, pid reutilizado, senha, confirmação, recusa, comando inválido e parada total).
+- Commits: companheiro `f9ef9a9`, README `60c79d2`. Nenhuma função, opção, chave ou FFI do produto foi alterada; nenhum build disparado.
+- Conferir no build de segunda: nada muda na tela nesta rodada; a peça é da recriação e só entra no produto com decisão do Leozera.
