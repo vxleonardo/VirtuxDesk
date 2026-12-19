@@ -1312,6 +1312,17 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                               !_vdPasswordVisible.value,
                         )),
                     if (showOneTime)
+                      IconButton(
+                        icon: Icon(Icons.copy_outlined,
+                            size: 19, color: iconColor),
+                        tooltip: translate('Copy to clipboard'),
+                        onPressed: () {
+                          Clipboard.setData(
+                              ClipboardData(text: model.serverPasswd.text));
+                          showToast(translate('Copied'));
+                        },
+                      ),
+                    if (showOneTime)
                       AnimatedRotationWidget(
                         onPressed: () => bind.mainUpdateTemporaryPassword(),
                         child: Tooltip(
