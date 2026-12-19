@@ -1049,3 +1049,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — os dois temas ganharam `textSelectionTheme` nos tokens vd: tinta lima na seleção (28% no claro, 32% no escuro), cursor e alça em petróleo no claro e em lima no escuro. Sem layout, estrutura, opção, chave ou FFI alterados.
 - Commit: `199f671`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: selecionar um ID ou um texto num campo e ver a seleção em verde lima da marca, sem o azul padrão.
+
+## Ciclo horário — 19/12/2026 13:42 (rodada funcional)
+
+- Pesquisa: comparativos 2026 de RustDesk, AnyDesk e TeamViewer (rakibulinux.com, dez/2026): o fluxo rápido de suporte é ditado pelo ID — ler, colar e corrigir sem ida e volta. O cartão Nova conexão já tinha Colar; faltava limpar um ID errado com um toque.
+- Mudança: `flutter/lib/desktop/pages/connection_page.dart` — campo de ID remoto ganhou botão Limpar (ícone X, tooltip "Limpar" já traduzido) ao lado do Colar, visível só quando há texto, usando `ValueListenableBuilder` no controlador do campo e o novo `_clearRemoteId` que limpa os dois controladores existentes. Sem opção, chave ou FFI alterada; sem backend.
+- Commit: `0e865db`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: digitar ou colar um ID, tocar no X e ver o campo vazio, pronto pra outro ID.
