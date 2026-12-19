@@ -443,6 +443,9 @@ class MyTheme {
     // Virtux Desk (ciclo): dividers follow the vd border token,
     // instead of the default grey, matching dialogs and fields.
     dividerColor: vdBorder,
+    // Virtux Desk (ciclo): shadows follow the vd petrol tone,
+    // instead of the default black, softening elevated surfaces.
+    shadowColor: vdPetrol.withOpacity(0.18),
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -572,6 +575,9 @@ class MyTheme {
     // Virtux Desk (ciclo): dividers follow the vd petrol-light
     // token on dark surfaces, matching dialogs and fields.
     dividerColor: vdPetrolLight,
+    // Virtux Desk (ciclo): shadows deepen with the vd deep petrol
+    // tone on dark surfaces, instead of the default black.
+    shadowColor: vdPetrolDeep.withOpacity(0.55),
     scaffoldBackgroundColor: vdPetrolDeep,
     canvasColor: vdDarkSurface,
     dialogBackgroundColor: vdDarkSurface,
