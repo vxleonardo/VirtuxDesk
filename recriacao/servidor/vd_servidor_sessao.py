@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""Virtux Desk — servidor de sessão (o lado controlado, recriado).
+
+Código novo e original, em Python puro (biblioteca padrão), escrito a
+partir das especificações branding/ESPEC-RECRIACAO-01-arquitetura.md
+(§3.2 e §5), ESPEC-RECRIACAO-02-protocolo.md (§4.5, §5.2) e
+ESPEC-RECRIACAO-03-sessao-midia.md (§3, §7 e §8). Não é compatível com
+o protocolo original de propósito: é o protocolo interno da recriação,
+com mensagens em dict (JSON por linha no fio, como no servidor de
+encontro).
+
+O que este módulo faz:
+
+- aceita uma conexão já transportada (direta, relay ou LAN — o transporte
+  é problema de outra frente) e conduz a máquina de estados dela:
+  aguardando_login -> desafio -> (aguardando_aprovacao) -> ativa ->
+  encerrada;
+- autentica sem receber a senha: emite sal + desafio e confere a prova
+  sha256(sal + desafio + hash_da_senha); a senha e a prova nunca entram
+  no log de auditoria;
+- freio de tentativas: depois de N provas erradas na janela, o endereço
+  fica bloqueado por um tempo (o papel do login_failure_check estudado);
+- aprovação local opcional: quando ligada, mesmo com a prova certa a
+  sessão só ativa quando quem está no aparelho aprova (aprovar/recusar
+  são chamadas de quem opera o aparelho, não mensagens do controlador);
+- negocia o codec por interseção (o que o host codifica x o que o
+  controlador decodifica), honrando a preferência do controlador e
+  caindo pra VP9 software quando o escolhido falha ao ser criado;
+- calcula as permissões efetivas: padrão do host, interseção com o
+  pedido, e modo somente-ver zerando tudo que é ação;
+- mantém o registro de serviços por conexão (vídeo, áudio, entrada,
+  clipboard, exibição, arquivo, terminal) e distribui quadros de vídeo
+  só pras conexões ativas inscritas naquele monitor;
+- mede atraso com test_delay e troca de monitor validada contra a
+  lista anunciada, devolvendo a nova geometria;
+- lista as sessões pro gerenciador de conexões (quem está conectado,
+  desde quando, com quais permissões) sem expor segredo nenhum.
+
+O que ele NÃO faz: não captura tela, não codifica vídeo de verdade
+(o encoder é injetável e o padrão só registra o codec escolhido), não
+injeta entrada (delega ao serviço injetado) e não cifra o canal — a
+cifragem de ponta a ponta é frente do transporte.
+
+Uso como biblioteca (o transporte chama tratar() e envia as respostas):
+    servidor = ServidorSessao(ConfigSessao(senha_hash=hash_da_senha))
+    sessao = servidor.nova_sessao(endereco=("203.0.113.9", 5000))
+    respostas = sessao.tratar({"tipo": "iniciar", "nome": "prestador"})
+"""
+
+import hashlib
+import secrets
+import time
+import uuid
+
+CODECS_SOFTWARE = ("VP8", "VP9", "AV1")
+CODEC_PADRAO = "VP9"
+
+PERMISSOES_TODAS = (
+    "teclado", "clipboard", "arquivo", "audio", "camera", "terminal",
+    "tunel", "reiniciar", "gravacao", "bloquear_entrada", "impressora",
+    "privacidade",
+)
+
+SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
+            "arquivo", "terminal", "cursor")
+
+
+def hash_senha(senha):
+    """Hash guardado da senha (nunca a senha em si)."""
+    return hashlib.sha256(senha.encode("utf-8")).hexdigest()
+
+
+def gerar_prova(senha_hash, sal, desafio):
+    """Prova que o controlador envia: sha256(sal:desafio:hash_da_senha)."""
+    base = f"{sal}:{desafio}:{senha_hash}".encode("utf-8")
+    return hashlib.sha256(base).hexdigest()
+
+
+class ConfigSessao:
+    def __init__(self, senha_hash=None, exigir_senha=True,
+                 exigir_aprovacao=False, somente_ver=False,
+                 permissoes_padrao=None, monitores=None,
+                 codecs_codificar=None, plataforma="windows",
+                 max_sessoes=8, timeout_login=30.0,
+                 max_tentativas=5, janela_tentativas=60.0,
+                 bloqueio_segundos=60.0, relogio=None, criar_encoder=None):
+        self.senha_hash = senha_hash
+        self.exigir_senha = exigir_senha
+        self.exigir_aprovacao = exigir_aprovacao
+        self.somente_ver = somente_ver
+        self.permissoes_padrao = list(
+            permissoes_padrao if permissoes_padrao is not None
+            else PERMISSOES_TODAS)
+        self.monitores = list(monitores if monitores is not None else [
+            {"indice": 0, "x": 0, "y": 0, "largura": 1920, "altura": 1080,
+             "escala": 1.0}])
+        self.codecs_codificar = list(
+            codecs_codificar if codecs_codificar is not None
+            else ["VP9", "VP8", "AV1"])
+        self.plataforma = plataforma
+        self.max_sessoes = max_sessoes
+        self.timeout_login = timeout_login
+        self.max_tentativas = max_tentativas
+        self.janela_tentativas = janela_tentativas
+        self.bloqueio_segundos = bloqueio_segundos
+        self.relogio = relogio or time.monotonic
+        # criar_encoder(codec) -> bool; padrão aceita qualquer codec.
+        self.criar_encoder = criar_encoder or (lambda codec: True)
+
+
+class FreioLogin:
+    """Conta falhas por endereço e bloqueia quem passa do limite."""
+
+    def __init__(self, config):
+        self._cfg = config
+        self._falhas = {}     # endereco -> [instantes]
+        self._bloqueado = {}  # endereco -> instante em que libera
+
+    def bloqueado(self, endereco):
+        ate = self._bloqueado.get(endereco)
+        if ate is None:
+            return False
+        if self._cfg.relogio() >= ate:
+            del self._bloqueado[endereco]
+            return False
+        return True
+
+    def registrar_falha(self, endereco):
+        agora = self._cfg.relogio()
+        lista = [t for t in self._falhas.get(endereco, [])
+                 if agora - t <= self._cfg.janela_tentativas]
+        lista.append(agora)
+        self._falhas[endereco] = lista
+        if len(lista) >= self._cfg.max_tentativas:
+            self._bloqueado[endereco] = agora + self._cfg.bloqueio_segundos
+            self._falhas[endereco] = []
+
+    def registrar_sucesso(self, endereco):
+        self._falhas.pop(endereco, None)
+
+
+def negociar_codec(config, decodifica, prefere):
+    """Interseção host x controlador, preferência, queda pra VP9."""
+    inter = [c for c in config.codecs_codificar if c in (decodifica or [])]
+    if not inter:
+        return None, None
+    escolhido = prefere if prefere in inter else None
+    if escolhido is None:
+        escolhido = CODEC_PADRAO if CODEC_PADRAO in inter else inter[0]
+    if not config.criar_encoder(escolhido):
+        if escolhido != CODEC_PADRAO and CODEC_PADRAO in inter \
+                and config.criar_encoder(CODEC_PADRAO):
+            return CODEC_PADRAO, "fallback_vp9"
+        return None, "encoder_falhou"
+    return escolhido, None
+
+
+def permissoes_efetivas(config, pedidas):
+    """Padrão do host, interseção com o pedido, somente-ver zera ação."""
+    if config.somente_ver:
+        return []
+    base = [p for p in config.permissoes_padrao if p in PERMISSOES_TODAS]
+    if pedidas is None:
+        return base
+    return [p for p in base if p in pedidas]
+
+
+class Sessao:
+    """Uma conexão atendida: máquina de estados + serviços inscritos."""
+
+    def __init__(self, servidor, endereco):
+        self.servidor = servidor
+        self.config = servidor.config
+        self.id = uuid.uuid4().hex[:12]
+        self.endereco = endereco
+        self.estado = "aguardando_login"
+        self.criada_em = self.config.relogio()
+        self.nome_par = None
+        self.sistema_par = None
+        self.permissoes = []
+        self.codec = None
+        self.chroma = "I420"
+        self.monitor_atual = 0
+        self.servicos = set()
+        self.quadros_recebidos = 0
+        self._sal = None
+        self._desafio = None
+        self._pendente = None  # dados do login aguardando aprovação
+        self.saida = []        # mensagens servidor -> controlador
+
+    # ---------- saída e auditoria ----------
+    def _emitir(self, msg):
+        self.saida.append(msg)
+        return msg
+
+    def _erro(self, motivo):
+        return [self._emitir({"tipo": "erro", "motivo": motivo})]
+
+    def drenar_saida(self):
+        out, self.saida = self.saida, []
+        return out
+
+    # ---------- máquina de estados ----------
+    def tratar(self, msg):
+        tipo = (msg or {}).get("tipo")
+        if self.estado == "encerrada":
+            return self._erro("sessao_encerrada")
+        if self.estado == "aguardando_login":
+            if tipo == "iniciar":
+                return self._iniciar(msg)
+            return self._erro("login_esperado")
+        if self.estado == "desafio":
+            if tipo == "login":
+                return self._login(msg)
+            if tipo == "encerrar":
+                return self._encerrar("pedido_do_par")
+            return self._erro("login_esperado")
+        if self.estado == "aguardando_aprovacao":
+            if tipo == "encerrar":
+                return self._encerrar("pedido_do_par")
+            return self._erro("aguardando_aprovacao")
+        # ativa
+        return self._tratar_ativa(msg)
+
+    def _iniciar(self, msg):
+        cfg = self.config
+        if cfg.relogio() - self.criada_em > cfg.timeout_login:
+            self._encerrar("timeout_login")
+            return self._erro("timeout_login")
+        if self.servidor.freio.bloqueado(self.endereco):
+            self._encerrar("bloqueado")
+            return self._erro("muitas_tentativas")
+        self.nome_par = msg.get("nome")
+        self._sal = secrets.token_hex(8)
+        self._desafio = secrets.token_hex(16)
+        self.estado = "desafio"
+        self.servidor.auditar("desafio_emitido", sessao=self.id)
+        return [self._emitir({
+            "tipo": "desafio", "sal": self._sal, "desafio": self._desafio,
+            "exige_senha": cfg.exigir_senha,
+            "exige_aprovacao": cfg.exigir_aprovacao})]
+
+    def _login(self, msg):
+        cfg = self.config
+        if self.servidor.freio.bloqueado(self.endereco):
+            self._encerrar("bloqueado")
+            return self._erro("muitas_tentativas")
+        if cfg.exigir_senha:
+            esperada = gerar_prova(cfg.senha_hash or "", self._sal,
+                                   self._desafio)
+            prova = str(msg.get("prova") or "")
+            if not secrets.compare_digest(prova, esperada):
+                self.servidor.freio.registrar_falha(self.endereco)
+                self.servidor.auditar("login_recusado", sessao=self.id,
+                                      motivo="prova_invalida")
+                self._encerrar("prova_invalida")
+                return self._erro("prova_invalida")
+        codec, falha = negociar_codec(cfg, msg.get("decodifica"),
+                                      msg.get("prefere_codec"))
+        if codec is None:
+            self.servidor.auditar("login_recusado", sessao=self.id,
+                                  motivo=falha or "sem_codec_comum")
+            self._encerrar("sem_codec")
+            return self._erro(falha or "sem_codec_comum")
+        dados = {
+            "nome": msg.get("nome") or self.nome_par,
+            "sistema": msg.get("sistema"),
+            "codec": codec,
+            "chroma": "I444" if (msg.get("quer_i444") and codec in
+                                 ("VP9", "AV1", "H265")) else "I420",
+            "permissoes": permissoes_efetivas(cfg,
+                                              msg.get("permissoes")),
+        }
+        self.servidor.freio.registrar_sucesso(self.endereco)
+        if cfg.exigir_aprovacao:
+            self._pendente = dados
+            self.estado = "aguardando_aprovacao"
+            self.servidor.auditar("login_pendente", sessao=self.id)
+            return [self._emitir({"tipo": "login_pendente",
+                                  "motivo": "aguardando_aprovacao"})]
+        return self._ativar(dados)
+
+    def _ativar(self, dados):
+        self.nome_par = dados["nome"]
+        self.sistema_par = dados["sistema"]
+        self.codec = dados["codec"]
+        self.chroma = dados["chroma"]
+        self.permissoes = dados["permissoes"]
+        self.estado = "ativa"
+        self.servidor.auditar("sessao_ativa", sessao=self.id,
+                              codec=self.codec)
+        return [self._emitir({
+            "tipo": "login_ok", "sessao": self.id, "codec": self.codec,
+            "chroma": self.chroma, "permissoes": list(self.permissoes),
+            "par_info": {
+                "plataforma": self.config.plataforma,
+                "monitores": list(self.config.monitores),
+                "somente_ver": self.config.somente_ver}})]
+
+    # Chamadas de quem opera o aparelho (não são mensagens do par).
+    def aprovar(self):
+        if self.estado != "aguardando_aprovacao" or not self._pendente:
+            return []
+        dados, self._pendente = self._pendente, None
+        return self._ativar(dados)
+
+    def recusar(self, motivo="recusado_no_aparelho"):
+        if self.estado != "aguardando_aprovacao":
+            return []
+        self._pendente = None
+        out = [self._emitir({"tipo": "login_recusado",
+                             "motivo": motivo})]
+        self._encerrar("recusado_no_aparelho")
+        return out
+
+    # ---------- sessão ativa ----------
+    def _tratar_ativa(self, msg):
+        tipo = (msg or {}).get("tipo")
+        if tipo == "encerrar":
+            return self._encerrar("pedido_do_par")
+        if tipo == "test_delay":
+            return [self._emitir({
+                "tipo": "test_delay_resposta",
+                "carimbo": msg.get("carimbo"),
+                "recebido_em": self.config.relogio()})]
+        if tipo == "assinar":
+            servico = msg.get("servico")
+            if servico not in SERVICOS:
+                return self._erro("servico_desconhecido")
+            self.servicos.add(servico)
+            return [self._emitir({"tipo": "assinatura_ok",
+                                  "servico": servico})]
+        if tipo == "cancelar_assinatura":
+            self.servicos.discard(msg.get("servico"))
+            return [self._emitir({"tipo": "assinatura_cancelada",
+                                  "servico": msg.get("servico")})]
+        if tipo == "trocar_monitor":
+            return self._trocar_monitor(msg)
+        if tipo == "entrada":
+            if "teclado" not in self.permissoes:
+                return self._erro("sem_permissao_teclado")
+            if self.servidor.ao_receber_entrada:
+                self.servidor.ao_receber_entrada(self, msg)
+            return [self._emitir({"tipo": "entrada_ok"})]
+        if tipo == "clipboard":
+            if "clipboard" not in self.permissoes:
+                return self._erro("sem_permissao_clipboard")
+            if self.servidor.ao_receber_clipboard:
+                self.servidor.ao_receber_clipboard(self, msg)
+            return [self._emitir({"tipo": "clipboard_ok"})]
+        if tipo == "arquivo":
+            if "arquivo" not in self.permissoes:
+                return self._erro("sem_permissao_arquivo")
+            return [self._emitir({"tipo": "arquivo_ok"})]
+        return self._erro("tipo_desconhecido")
+
+    def _trocar_monitor(self, msg):
+        indice = msg.get("indice")
+        for m in self.config.monitores:
+            if m.get("indice") == indice:
+                self.monitor_atual = indice
+                return [self._emitir({
+                    "tipo": "exibicao_alterada", "monitor": m})]
+        return self._erro("monitor_invalido")
+
+    def receber_quadro(self, quadro):
+        """Entrega um quadro de vídeo se a sessão quer esse monitor."""
+        if self.estado != "ativa" or "video" not in self.servicos:
+            return False
+        if quadro.get("monitor", 0) != self.monitor_atual:
+            return False
+        self.quadros_recebidos += 1
+        self._emitir({"tipo": "quadro", "quadro": quadro})
+        return True
+
+    def _encerrar(self, motivo):
+        if self.estado == "encerrada":
+            return []
+        self.estado = "encerrada"
+        self.servicos.clear()
+        self._pendente = None
+        self.servidor.auditar("sessao_encerrada", sessao=self.id,
+                              motivo=motivo)
+        self.servidor._remover(self)
+        return [self._emitir({"tipo": "encerrada", "motivo": motivo})]
+
+    def visao_cm(self):
+        """O que o gerenciador de conexões pode mostrar (sem segredos)."""
+        return {"sessao": self.id, "nome": self.nome_par,
+                "sistema": self.sistema_par, "estado": self.estado,
+                "permissoes": list(self.permissoes),
+                "codec": self.codec, "monitor": self.monitor_atual,
+                "desde": self.criada_em}
+
+
+class ServidorSessao:
+    """Orquestra as conexões atendidas e os serviços por conexão."""
+
+    def __init__(self, config=None, ao_receber_entrada=None,
+                 ao_receber_clipboard=None):
+        self.config = config or ConfigSessao()
+        self.freio = FreioLogin(self.config)
+        self.sessoes = []
+        self.auditoria = []  # linhas simples, sem senha nem prova
+        self.ao_receber_entrada = ao_receber_entrada
+        self.ao_receber_clipboard = ao_receber_clipboard
+
+    def auditar(self, evento, **campos):
+        linha = {"evento": evento, "em": self.config.relogio()}
+        linha.update(campos)
+        self.auditoria.append(linha)
+
+    def nova_sessao(self, endereco=None):
+        ativas = [s for s in self.sessoes if s.estado != "encerrada"]
+        if len(ativas) >= self.config.max_sessoes:
+            return None
+        sessao = Sessao(self, endereco)
+        self.sessoes.append(sessao)
+        self.auditar("conexao_aceita", sessao=sessao.id)
+        return sessao
+
+    def _remover(self, sessao):
+        if sessao in self.sessoes:
+            self.sessoes.remove(sessao)
+
+    def publicar_quadro(self, quadro):
+        """Distribui um quadro pras sessões ativas inscritas nele."""
+        return sum(1 for s in list(self.sessoes)
+                   if s.receber_quadro(quadro))
+
+    def listar_cm(self):
+        return [s.visao_cm() for s in self.sessoes]
+
+    def encerrar_todas(self, motivo="servidor_parando"):
+        for s in list(self.sessoes):
+            s._encerrar(motivo)
