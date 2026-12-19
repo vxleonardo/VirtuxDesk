@@ -1296,3 +1296,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: TeamViewer Intelligence/CoPilot (teamviewer.com): assistente dentro da sessão parte de tarefas comuns já prontas, como abrir o gerenciador de tarefas e puxar logs do sistema, em vez de digitar o pedido do zero.
 - Mudança: novo `recriacao/assistente/vd_assistente_atalhos.py` (original, da ESPEC-04) — atalhos de pedido do painel: 8 tarefas de fábrica de consulta e diagnóstico (reiniciar serviço marcado com requer confirmação), atalhos próprios do prestador no diretório de dados do usuário fora do repo, `montar()` que só devolve o texto pro caminho normal da ponte sem executar nada, recusando variável faltando, valor desconhecido, valor com chaves ou com a chave de API. Testado localmente: 16 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend; servidor e chave embutidos intocados.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário — 19/12/2026 20:02 — rodada (d) recriação
+
+- Pesquisa: AnyDesk session settings (somehelpwith.com, espelho da KB): barra da sessão reúne monitores, chat, ações, gravação e permissões, com troca pro monitor da janela em foco.
+- Mudança: novo `recriacao/interface/lib/vd_sessao.dart` (original, da ESPEC-05 §3.7 a §3.10) — janela de sessão com selo que só aparece com dado real, barra flutuante com 10 botões e estado por sessão, menu de ações com 16 itens condicionados e menu de exibição. Testado localmente: delimitadores balanceados e lógica pura conferida. Nenhuma função/opção/chave/FFI do produto alterada.
+- Build: nenhum disparado (só segunda 21/12).
