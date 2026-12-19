@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""Virtux Desk — cliente de sessão (o lado controlador, recriado).
+
+Código novo e original, em Python puro (biblioteca padrão), escrito a
+partir das especificações branding/ESPEC-RECRIACAO-01-arquitetura.md
+(§3.1 e §5), ESPEC-RECRIACAO-02-protocolo.md (§5.2) e
+ESPEC-RECRIACAO-03-sessao-midia.md (§3, §7 e §8). É a contraparte do
+servidor de sessão recriado (recriacao/servidor/vd_servidor_sessao.py):
+fala o mesmo protocolo interno da recriação, com mensagens em dict.
+Não é compatível com o protocolo original de propósito.
+
+O que este módulo faz:
+
+- conduz a máquina de estados do controlador:
+  ocioso -> aguardando_desafio -> aguardando_login
+  -> (aguardando_aprovacao) -> ativa -> encerrada;
+- responde ao desafio sem trafegar a senha: guarda só o hash dela e
+  monta a prova sha256(sal + desafio + hash_da_senha), a mesma fórmula
+  que o lado controlado confere; senha e prova nunca entram no
+  histórico público da sessão;
+- espera a aprovação local do outro lado quando o servidor anuncia
+  login_pendente, sem tentar de novo por conta própria;
+- ao receber login_ok, confere se o codec devolvido está entre os que
+  este cliente decodifica de verdade e guarda permissões efetivas,
+  plataforma e monitores do par (o monitor atual começa no primeiro
+  monitor anunciado);
+- respeita as permissões efetivas no próprio lado: sem a permissão
+  correspondente, entrada, clipboard e arquivo nem saem daqui;
+- assina e cancela serviços (vídeo, áudio, entrada, clipboard,
+  exibição, arquivo, terminal, cursor) e só aceita quadro de vídeo
+  quando o serviço de vídeo está assinado e o quadro é do monitor
+  atual — quadro de outro monitor é contado como ignorado, não
+  entregue pra tela;
+- mede o atraso com test_delay: guarda o carimbo enviado e, na
+  resposta, devolve o tempo de ida e volta pelo relógio injetável;
+- troca de monitor só pra índice anunciado pelo par; pedido fora da
+  lista nem é enviado;
+- encerra dos dois lados: pedido local emite o encerramento, e
+  encerrada/erro do par fecham a máquina de estados sem reabrir.
+
+O que ele NÃO faz: não abre transporte (direto, relay ou LAN é outra
+frente), não decodifica vídeo de verdade (o decodificador é injetável
+e o padrão só conta os quadros) e não cifra o canal — a cifragem de
+ponta a ponta é frente do transporte.
+
+Uso como biblioteca (o transporte envia o que sai e entrega o que
+chega em tratar()):
+    cliente = ClienteSessao(ConfigCliente(senha="..."))
+    saida = cliente.iniciar()
+    for msg in respostas_do_par:
+        saida += cliente.tratar(msg)
+"""
+
+import hashlib
+import time
+
+CODECS_DECODIFICAR_PADRAO = ("VP9", "VP8", "AV1", "H264", "H265")
+
+SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
+            "arquivo", "terminal", "cursor")
+
+# Permissão que cada tipo de pedido exige, nas permissões efetivas.
+PERMISSAO_DO_PEDIDO = {"entrada": "teclado", "clipboard": "clipboard",
+                       "arquivo": "arquivo"}
+
+
+def hash_senha(senha):
+    """Hash da senha, igual ao que o lado controlado guarda."""
+    return hashlib.sha256(senha.encode("utf-8")).hexdigest()
+
+
+def gerar_prova(senha_hash, sal, desafio):
+    """Prova enviada no login: sha256(sal:desafio:hash_da_senha)."""
+    base = f"{sal}:{desafio}:{senha_hash}".encode("utf-8")
+    return hashlib.sha256(base).hexdigest()
+
+
+class ConfigCliente:
+    def __init__(self, senha=None, senha_hash=None, nome=None,
+                 sistema=None, decodifica=None, prefere_codec="VP9",
+                 quer_i444=False, permissoes=None,
+                 timeout_resposta=30.0, relogio=None,
+                 ao_receber_quadro=None):
+        if senha is not None and senha_hash is not None:
+            raise ValueError("informe senha ou senha_hash, nao os dois")
+        self.senha_hash = (senha_hash if senha_hash is not None
+                           else hash_senha(senha) if senha is not None
+                           else None)
+        self.nome = nome
+        self.sistema = sistema
+        self.decodifica = list(decodifica if decodifica is not None
+                               else CODECS_DECODIFICAR_PADRAO)
+        self.prefere_codec = prefere_codec
+        self.quer_i444 = bool(quer_i444)
+        self.permissoes = list(permissoes) if permissoes is not None else None
+        self.timeout_resposta = timeout_resposta
+        self.relogio = relogio or time.monotonic
+        # ao_receber_quadro(quadro) -> None; padrão só conta.
+        self.ao_receber_quadro = ao_receber_quadro
+
+
+class ClienteSessao:
+    """Uma sessão do controlador: estados, permissões e serviços."""
+
+    def __init__(self, config=None):
+        self.config = config or ConfigCliente()
+        self.estado = "ocioso"
+        self.sessao_id = None
+        self.codec = None
+        self.chroma = None
+        self.permissoes = []
+        self.par_info = None
+        self.monitores = []
+        self.monitor_atual = None
+        self.servicos = set()
+        self.quadros_recebidos = 0
+        self.quadros_ignorados = 0
+        self.ultimo_atraso = None
+        self.ultimo_erro = None
+        self.motivo_fim = None
+        self.historico = []  # eventos simples, sem senha nem prova
+        self._criada_em = self.config.relogio()
+        self._esperando_desde = None
+        self._testes_pendentes = {}  # carimbo -> instante enviado
+
+    # ---------- apoio ----------
+    def _registrar(self, evento, **campos):
+        linha = {"evento": evento, "em": self.config.relogio()}
+        linha.update(campos)
+        self.historico.append(linha)
+
+    def _falhar(self, motivo):
+        self.ultimo_erro = motivo
+        self._registrar("erro", motivo=motivo)
+        return []
+
+    def expirada(self):
+        """Verdade se uma espera (desafio/login) passou do prazo."""
+        if self.estado not in ("aguardando_desafio", "aguardando_login",
+                              "aguardando_aprovacao"):
+            return False
+        if self._esperando_desde is None:
+            return False
+        return (self.config.relogio() - self._esperando_desde
+                > self.config.timeout_resposta)
+
+    # ---------- abertura ----------
+    def iniciar(self):
+        if self.estado != "ocioso":
+            return self._falhar("sessao_ja_iniciada")
+        self.estado = "aguardando_desafio"
+        self._esperando_desde = self.config.relogio()
+        self._registrar("iniciar")
+        return [{"tipo": "iniciar", "nome": self.config.nome}]
+
+    def tratar(self, msg):
+        tipo = (msg or {}).get("tipo")
+        if self.estado == "encerrada":
+            return self._falhar("sessao_encerrada")
+        if tipo == "encerrada":
+            return self._fechar(msg.get("motivo") or "par_encerrou")
+        if tipo == "erro":
+            motivo = msg.get("motivo") or "erro_do_par"
+            if self.estado in ("aguardando_desafio", "aguardando_login",
+                               "aguardando_aprovacao"):
+                return self._fechar(motivo)
+            return self._falhar(motivo)
+        if self.estado == "aguardando_desafio":
+            if tipo == "desafio":
+                return self._responder_desafio(msg)
+            return self._falhar("desafio_esperado")
+        if self.estado in ("aguardando_login", "aguardando_aprovacao"):
+            if tipo == "login_pendente":
+                self.estado = "aguardando_aprovacao"
+                self._esperando_desde = self.config.relogio()
+                self._registrar("aguardando_aprovacao")
+                return []
+            if tipo == "login_ok":
+                return self._ativar(msg)
+            if tipo == "login_recusado":
+                return self._fechar(msg.get("motivo")
+                                    or "login_recusado")
+            return self._falhar("login_esperado")
+        if self.estado == "ativa":
+            return self._tratar_ativa(msg)
+        return self._falhar("sessao_nao_iniciada")
+
+    def _responder_desafio(self, msg):
+        cfg = self.config
+        if msg.get("exige_senha") and not cfg.senha_hash:
+            return self._fechar("senha_nao_informada")
+        prova = (gerar_prova(cfg.senha_hash or "", msg.get("sal") or "",
+                             msg.get("desafio") or "")
+                 if msg.get("exige_senha") else "")
+        self.estado = "aguardando_login"
+        self._esperando_desde = cfg.relogio()
+        self._registrar("login_enviado")
+        return [{"tipo": "login", "nome": cfg.nome,
+                 "sistema": cfg.sistema, "prova": prova,
+                 "decodifica": list(cfg.decodifica),
+                 "prefere_codec": cfg.prefere_codec,
+                 "quer_i444": cfg.quer_i444,
+                 "permissoes": (list(cfg.permissoes)
+                                if cfg.permissoes is not None else None)}]
+
+    def _ativar(self, msg):
+        codec = msg.get("codec")
+        if codec not in self.config.decodifica:
+            return self._fechar("codec_nao_decodificavel")
+        self.sessao_id = msg.get("sessao")
+        self.codec = codec
+        self.chroma = msg.get("chroma")
+        self.permissoes = list(msg.get("permissoes") or [])
+        self.par_info = msg.get("par_info") or {}
+        self.monitores = list(self.par_info.get("monitores") or [])
+        self.monitor_atual = (self.monitores[0].get("indice", 0)
+                              if self.monitores else 0)
+        self.estado = "ativa"
+        self._esperando_desde = None
+        self._registrar("sessao_ativa", codec=codec)
+        return []
+
+    def _fechar(self, motivo):
+        self.estado = "encerrada"
+        self.motivo_fim = motivo
+        self.servicos.clear()
+        self._testes_pendentes.clear()
+        self._registrar("sessao_encerrada", motivo=motivo)
+        return []
+
+    def encerrar(self):
+        """Pedido local de encerramento; devolve a mensagem pro par."""
+        if self.estado == "encerrada":
+            return []
+        self._fechar("pedido_local")
+        return [{"tipo": "encerrar"}]
+
+    # ---------- sessão ativa: chegadas ----------
+    def _tratar_ativa(self, msg):
+        tipo = (msg or {}).get("tipo")
+        if tipo == "quadro":
+            return self._receber_quadro(msg.get("quadro") or {})
+        if tipo == "test_delay_resposta":
+            return self._receber_test_delay(msg)
+        if tipo == "exibicao_alterada":
+            monitor = msg.get("monitor") or {}
+            if any(m.get("indice") == monitor.get("indice")
+                   for m in self.monitores):
+                self.monitor_atual = monitor.get("indice")
+                self._registrar("monitor_alterado",
+                                monitor=self.monitor_atual)
+            return []
+        if tipo in ("assinatura_ok", "assinatura_cancelada",
+                    "entrada_ok", "clipboard_ok", "arquivo_ok"):
+            self._registrar("confirmacao", tipo=tipo)
+            return []
+        return self._falhar("tipo_desconhecido")
+
+    def _receber_quadro(self, quadro):
+        if "video" not in self.servicos:
+            self.quadros_ignorados += 1
+            return []
+        if quadro.get("monitor", 0) != self.monitor_atual:
+            self.quadros_ignorados += 1
+            return []
+        self.quadros_recebidos += 1
+        if self.config.ao_receber_quadro:
+            self.config.ao_receber_quadro(quadro)
+        return []
+
+    def _receber_test_delay(self, msg):
+        carimbo = msg.get("carimbo")
+        enviado_em = self._testes_pendentes.pop(carimbo, None)
+        if enviado_em is None:
+            return self._falhar("test_delay_sem_pedido")
+        self.ultimo_atraso = self.config.relogio() - enviado_em
+        self._registrar("test_delay", atraso=self.ultimo_atraso)
+        return []
+
+    # ---------- sessão ativa: pedidos ----------
+    def _exigir_ativa(self):
+        return self.estado == "ativa"
+
+    def assinar(self, servico):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if servico not in SERVICOS:
+            self._falhar("servico_desconhecido")
+            return []
+        self.servicos.add(servico)
+        return [{"tipo": "assinar", "servico": servico}]
+
+    def cancelar_assinatura(self, servico):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        self.servicos.discard(servico)
+        return [{"tipo": "cancelar_assinatura", "servico": servico}]
+
+    def trocar_monitor(self, indice):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if not any(m.get("indice") == indice for m in self.monitores):
+            self._falhar("monitor_invalido")
+            return []
+        return [{"tipo": "trocar_monitor", "indice": indice}]
+
+    def test_delay(self):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        carimbo = self.config.relogio()
+        self._testes_pendentes[carimbo] = carimbo
+        return [{"tipo": "test_delay", "carimbo": carimbo}]
+
+    def _pedido_com_permissao(self, tipo, campos):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        permissao = PERMISSAO_DO_PEDIDO[tipo]
+        if permissao not in self.permissoes:
+            self._falhar(f"sem_permissao_{permissao}")
+            return []
+        msg = {"tipo": tipo}
+        msg.update(campos)
+        return [msg]
+
+    def enviar_entrada(self, evento):
+        return self._pedido_com_permissao("entrada",
+                                          {"evento": evento})
+
+    def enviar_clipboard(self, conteudo):
+        return self._pedido_com_permissao("clipboard",
+                                          {"conteudo": conteudo})
+
+    def enviar_arquivo(self, acao):
+        return self._pedido_com_permissao("arquivo", {"acao": acao})
+
+    def visao_local(self):
+        """Resumo seguro da sessão pra interface (sem senha nem prova)."""
+        return {"sessao": self.sessao_id, "estado": self.estado,
+                "codec": self.codec, "chroma": self.chroma,
+                "permissoes": list(self.permissoes),
+                "monitor": self.monitor_atual,
+                "servicos": sorted(self.servicos),
+                "quadros_recebidos": self.quadros_recebidos,
+                "quadros_ignorados": self.quadros_ignorados,
+                "ultimo_atraso": self.ultimo_atraso}
