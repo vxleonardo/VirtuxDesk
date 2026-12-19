@@ -1177,3 +1177,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: novo `recriacao/ponte/vd_ponte_ffi.py` (original, da ESPEC-01 §6) — ponte FFI recriada: inventário main/session/cm/util como lista de verificação, backend injetável, sessões por identificador opaco que falha fechado ao fechar, chamadas síncronas/assíncronas marcadas com resultado por tarefa, eventos do núcleo por fila com cursor e auditoria com valores sensíveis mascarados. Testado localmente: 18 verificações passaram. README do módulo criado. Nenhuma função, opção, chave ou FFI do produto alterada.
 - Commits: ver LOG do ciclo. Nenhum build disparado (só segunda 21/12).
 - Conferir depois: ligar o backend real (cliente/servidor recriados) atrás do inventário, grupo por grupo.
+
+## Ciclo horário — 19/12/2026 16:52 (rodada visual)
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer segue o mais polido pela interface limpa e consistente; AnyDesk, o mais carregado. Ideia aplicada: harmonizar mais um elemento genérico do tema com a linguagem vd.
+- Mudança: `flutter/lib/common.dart` — `tooltipTheme()` ganhou fundo em petróleo profundo vd, cantos de 8 e texto claro vd de 12, no lugar do cinza padrão dos tooltips. Sem layout, opção, chave ou FFI alterados.
+- Commits: código `228d724`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: passar o mouse nos botões com dica e ver o tooltip petróleo com texto claro nos dois temas.
