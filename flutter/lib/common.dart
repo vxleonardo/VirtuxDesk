@@ -428,6 +428,9 @@ class MyTheme {
       cursorColor: vdPetrol,
       selectionHandleColor: vdPetrol,
     ),
+    // Virtux Desk (ciclo): dividers follow the vd border token,
+    // instead of the default grey, matching dialogs and fields.
+    dividerColor: vdBorder,
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -549,6 +552,9 @@ class MyTheme {
       cursorColor: vdLime,
       selectionHandleColor: vdLime,
     ),
+    // Virtux Desk (ciclo): dividers follow the vd petrol-light
+    // token on dark surfaces, matching dialogs and fields.
+    dividerColor: vdPetrolLight,
     scaffoldBackgroundColor: vdPetrolDeep,
     canvasColor: vdDarkSurface,
     dialogBackgroundColor: vdDarkSurface,
