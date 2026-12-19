@@ -1283,3 +1283,10 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/common.dart` — `unselectedWidgetColor` nos dois temas com tokens vd (`vdTextSecondary` a 55% no claro; `vdTextOnDark` a 55% no escuro), no lugar do cinza padrão de caixas e botões de opção não marcados. Sem layout, opção, chave ou FFI alterados. Delimitadores balanceados conferidos.
 - Commit: 88714e29d1e25af484e5ee0ca894b5fc8031ead5.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário — 19/12/2026 19:42 — rodada (b) funcional
+
+- Pesquisa: guias e comparativos 2026 de acesso remoto (tecxskill.com; exedepot.com; rakibulinux.com): fluxo de suporte centrado no ID — quem recebe o ID por mensagem cola direto onde vai usar, sem digitar.
+- Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — campo de busca de aparelhos da home (`_buildVdPeerSearchField`) ganhou botão Colar (content_paste, tooltip "Paste") visível com o campo vazio, no lugar do espaço vazio que ficava ali: lê a área de transferência, remove os espaços de agrupamento do ID, preenche a busca e atualiza o filtro existente (`peerSearchText`); área vazia usa o aviso existente de área de transferência vazia. Com texto, o botão Limpar que já existia segue igual. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
+- Commit: b0576678cbbf706c65237a72602c19085eb26b14.
+- Build: nenhum disparado (só segunda 21/12).
