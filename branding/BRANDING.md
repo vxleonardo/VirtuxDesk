@@ -1259,3 +1259,9 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — `snackBarTheme` nos dois temas com tokens vd (fundo petróleo profundo e texto claro com ação lima no claro; fundo petróleo claro no escuro), cantos de 12, no lugar do cinza escuro padrão dos avisos rápidos. Sem layout, opção, chave ou FFI alterados.
 - Commits: código a572dea. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: avisos rápidos (copiado, erros curtos) em petróleo com texto claro e ação lima nos dois temas.
+
+## Ciclo horário 19/12/2026 19:02 — rodada (b) funcional
+- Pesquisa: guias de acesso remoto 2026 (tecxskill.com): fluxo de suporte é ID + senha recebidos por mensagem; colar a senha evita digitar caractere por caractere e errar.
+- Mudança: `flutter/lib/common/widgets/dialog.dart` — `PasswordWidget` (campo de senha compartilhado dos diálogos de conexão) ganhou botão Colar (content_paste, tooltip "Paste") ao lado do olho de mostrar/ocultar: lê a área de transferência, usa o aviso existente de área vazia, posiciona o cursor no fim e devolve o foco ao campo. Olho, regras e gravação intactos. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
+- Commits: código efd17f2. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: colar a senha no diálogo de senha da conexão e conectar normalmente.
