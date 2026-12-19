@@ -1184,3 +1184,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — `tooltipTheme()` ganhou fundo em petróleo profundo vd, cantos de 8 e texto claro vd de 12, no lugar do cinza padrão dos tooltips. Sem layout, opção, chave ou FFI alterados.
 - Commits: código `228d724`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: passar o mouse nos botões com dica e ver o tooltip petróleo com texto claro nos dois temas.
+
+## Ciclo horário — 19/12/2026 17:02 (rodada funcional)
+
+- Pesquisa: comparativos dez/2026 de acesso remoto (softpicker.com; rakibulinux.com): o fluxo de suporte vive de ler e passar ID e senha sem exposição desnecessária. Ideia aplicada: a senha temporária não precisa ficar visível o tempo todo em todos os painéis.
+- Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — o painel antigo da senha temporária (`buildPasswordBoard2`), que mostrava a senha sempre aberta, ganhou o mesmo mostrar/ocultar que o cartão novo já tinha: campo nasce oculto (`obscureText`) e um botão de olho ao lado de copiar alterna a exibição, só com `showOneTime` ativo. Copiar e duplo clique seguem iguais. Zero perdas: nenhuma opção, chave ou FFI alterada, sem backend.
+- Commits: código `be49194`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: no painel antigo, a senha temporária nasce escondida, o olho mostra e esconde, e copiar segue funcionando.
