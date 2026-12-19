@@ -835,6 +835,21 @@ class PasswordWidget extends StatefulWidget {
 
 class _PasswordWidgetState extends State<PasswordWidget> {
   bool _passwordVisible = false;
+
+  /// Pastes a password from the clipboard into the field, so a
+  /// password received in a message can be used without typing it.
+  Future<void> _pastePassword() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isEmpty) {
+      showToast(translate('Clipboard is empty'));
+      return;
+    }
+    widget.controller.text = text;
+    widget.controller.selection =
+        TextSelection.collapsed(offset: text.length);
+    _focusNode.requestFocus();
+  }
   final _focusNode = FocusNode();
   Timer? _timer;
   Timer? _timerReRequestFocus;
@@ -875,19 +890,32 @@ class _PasswordWidgetState extends State<PasswordWidget> {
       hintText: translate(widget.hintText ?? 'Enter your password'),
       controller: widget.controller,
       prefixIcon: DialogTextField.kPasswordIcon,
-      suffixIcon: IconButton(
-        icon: Icon(
-            // Based on passwordVisible state choose the icon
-            _passwordVisible ? Icons.visibility : Icons.visibility_off,
-            color: Theme.of(context).brightness == Brightness.dark
-                ? MyTheme.vdTextOnDark
-                : MyTheme.vdPetrol),
-        onPressed: () {
-          // Update the state i.e. toggle the state of passwordVisible variable
-          setState(() {
-            _passwordVisible = !_passwordVisible;
-          });
-        },
+      suffixIcon: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: Icon(Icons.content_paste,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? MyTheme.vdTextOnDark
+                    : MyTheme.vdPetrol),
+            tooltip: translate('Paste'),
+            onPressed: _pastePassword,
+          ),
+          IconButton(
+            icon: Icon(
+                // Based on passwordVisible state choose the icon
+                _passwordVisible ? Icons.visibility : Icons.visibility_off,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? MyTheme.vdTextOnDark
+                    : MyTheme.vdPetrol),
+            onPressed: () {
+              // Update the state i.e. toggle the state of passwordVisible variable
+              setState(() {
+                _passwordVisible = !_passwordVisible;
+              });
+            },
+          ),
+        ],
       ),
       obscureText: !_passwordVisible,
       errorText: widget.errorText,
