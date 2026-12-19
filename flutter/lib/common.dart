@@ -417,6 +417,8 @@ class MyTheme {
     fontFamily: vdFontFamily,
     brightness: Brightness.light,
     hoverColor: Color.fromARGB(255, 224, 224, 224),
+    // Virtux Desk (ciclo): harmonized focus indication, vd lime tint.
+    focusColor: vdLime.withOpacity(0.16),
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -529,6 +531,8 @@ class MyTheme {
     // petrol page background, vd dark surface for cards/menus/canvas.
     // The light theme above keeps its previous values.
     hoverColor: vdPetrolLight,
+    // Virtux Desk (ciclo): harmonized focus indication, vd lime tint.
+    focusColor: vdLime.withOpacity(0.20),
     scaffoldBackgroundColor: vdPetrolDeep,
     canvasColor: vdDarkSurface,
     dialogBackgroundColor: vdDarkSurface,
@@ -4447,3 +4451,4 @@ Widget? buildAvatarWidget({
     ),
   );
 }
+

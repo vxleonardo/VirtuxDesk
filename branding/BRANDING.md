@@ -982,3 +982,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 
 - Sem toolchain local nesta rodada, como nas etapas: conferência sintática por delimitadores balanceados em todos os arquivos editados e relida dos commits na master. A prova é no build, pelo roteiro.
 - Conferir em tela: (1) instalação em máquina limpa criando `C:\Program Files\VirtuxDesk` e o serviço `VirtuxDesk`, sem o erro do print — **só depois do upload do workflow corrigido**; (2) janela abrindo em 1280×800 numa instalação sem geometria salva (apagar a configuração de teste ou usar usuário novo); (3) anel de foco lima nos campos dos dois temas; (4) sombra dos cards no tema claro; (5) botões de provedor do login nos dois temas, com o glifo do GitHub legível no escuro; (6) janela de instalação com o primário lima nos dois temas.
+
+
+## Ciclo horário — 19/12/2026 09:31 (rodada visual)
+
+- Pesquisa: changelog do AnyDesk (download.anydesk.com/changelog.txt) — a linha 9.8.x trouxe "indicação de foco harmonizada" e a janela de aceite redesenhada. Ideia aplicada: foco visível e consistente em todos os controles, não só nos campos de texto.
+- Mudança: `flutter/lib/common.dart` ganhou `focusColor` nos dois temas vd — lima `vdLime` a 16% no claro e 20% no escuro, combinando com o anel de foco lima que os campos já tinham. Sem mudança de layout, estrutura, opção, chave ou FFI.
+- Conferir no build de segunda: navegar com Tab pela home e pelas configurações nos dois temas e ver a tinta lima de foco igual em botões, itens e campos.
