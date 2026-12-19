@@ -15,6 +15,7 @@ de acesso remoto. O cliente atendido não usa nada disto.
 | `vd_assistente_config.py` | Configuração do assistente: ligar e desligar, modelo, modo, voz, escopo de captura, e a chave de API em arquivo separado. |
 | `vd_assistente.py` | Controlador: recebe o pedido, registra tudo em log com data e hora, responde o estado e interrompe quando o prestador retoma o controle. |
 | `vd_assistente_painel.py` | Ponte do painel: visão segura pra tela, prontidão em linguagem simples e edição validada da configuração, com voz em pt-BR. A chave só entra e só sai mascarada. |
+| `vd_assistente_companheiro.py` | Processo companheiro: recebe o pedido e o quadro já recortado, valida que o quadro é só da janela da sessão (pid reutilizado ou outra janela param tudo), descarta quadro com campo de senha, passa cada comando pelo portão (irreversível só com confirmação do prestador) e para na hora com `parar()`, retomada de controle ou Esc duas vezes. Executor padrão é dry-run. |
 
 ## Configuração
 
@@ -72,10 +73,10 @@ ainda não está ligada.
 Pra ligar no motor real de IA, no estilo do que o estudo do Freefall
 mostrou:
 
-1. Um processo companheiro que receba o pedido, a configuração e a chave,
-   enxergue a tela da sessão e execute cliques e digitação de verdade.
-   O controlador passa a lançar e acompanhar esse processo no lugar da
-   simulação quando `mode` for `ativo`.
+1. Um executor real de cliques e digitação ligado ao companheiro
+   (`vd_assistente_companheiro.py` já recebe o pedido, valida o quadro
+   da sessão, aplica o portão de confirmação e a parada total; o
+   executor padrão dele ainda é dry-run).
 2. A trava de supervisão: mexer o mouse ou o teclado tem que chamar o
    `parar()` na hora, sem depender de botão.
 3. O recorte técnico do `capture_scope`: hoje o escopo é regra declarada;
