@@ -386,6 +386,20 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                         ),
                       ),
                       if (showOneTime)
+                        IconButton(
+                          onPressed: () {
+                            Clipboard.setData(
+                                ClipboardData(text: model.serverPasswd.text));
+                            showToast(translate("Copied"));
+                          },
+                          icon: Icon(Icons.copy_outlined,
+                              size: 19, color: textColor),
+                          tooltip: translate("Copy to clipboard"),
+                          padding: EdgeInsets.only(top: 4),
+                          constraints: BoxConstraints(),
+                          splashRadius: 14,
+                        ).marginOnly(right: 8),
+                      if (showOneTime)
                         AnimatedRotationWidget(
                           onPressed: () => bind.mainUpdateTemporaryPassword(),
                           child: Tooltip(
