@@ -3,8 +3,9 @@
 Código 100% novo, em Python com biblioteca padrão apenas, escrito a
 partir da especificação de comportamento
 (`branding/ESPEC-RECRIACAO-03-sessao-midia.md`), sem copiar código do
-projeto original. É a primeira peça da frente "captura de tela e
-injeção de entrada" da fila de recriação.
+projeto original. É a frente "captura de tela e injeção de entrada" da fila de
+recriação: captura entregue na onda 2 e injeção de entrada nesta
+rodada, fechando a frente.
 
 ## Desenho do pipeline
 
@@ -36,6 +37,8 @@ injeção de entrada" da fila de recriação.
 | --- | --- |
 | `vd_captura.py` | Núcleo: `Quadro`, interface `FonteQuadro`, `FonteSimulada` (quadros sintéticos determinísticos) e `DetectorMudancas` (grade + hash por bloco + estatísticas). |
 | `vd_captura_windows.py` | Backend Windows via GDI (`BitBlt` + `GetDIBits`) só com `ctypes`: captura a tela virtual inteira em BGRA top-down, recria o bitmap se a resolução mudar e libera os recursos GDI na ordem certa. Guarda de plataforma: fora do Windows, instanciar levanta `ErroPlataforma` com mensagem clara. |
+| `vd_injecao.py` | Injeção de entrada, núcleo independente de plataforma: interface `Injetor`, `InjetorSimulado` e `ServicoEntrada` com permissão (somente ver/teclado), sincronia de modificadores e travas, vigia de teclas presas, soltar tudo no fim da sessão ou na queda, mouse relativo por conexão e conversão de coordenadas remoto→host com trava na borda. |
+| `vd_injecao_windows.py` | Backend Windows via SendInput (`ctypes`): mouse absoluto normalizado 0–65535, relativo, botões, rolagem nos dois eixos, teclas por código virtual, texto como eventos Unicode e estado real de tecla/trava por `GetAsyncKeyState`/`GetKeyState`. Mesma guarda de plataforma da captura. |
 
 ## O que está provado (teste local com a fonte simulada)
 
@@ -50,6 +53,24 @@ injeção de entrada" da fila de recriação.
   inteiro.
 - A guarda de plataforma do backend Windows dispara fora do Windows.
 
+## Injeção de entrada — o que está provado (teste local, backend simulado)
+
+- Coordenada absoluta convertida da resolução remota para a do host e
+  presa dentro da tela (canto e valores negativos conferidos).
+- Mouse relativo por evento e por conexão (modo de jogos da ESPEC-03).
+- Clique completo aperta e solta; botão desconhecido é recusado;
+  rolagem é limitada a 120 passos por evento e rolagem zero é ignorada.
+- Sincronia: modificador faltando é apertado **antes** da tecla,
+  modificador sobrando é solto antes, e trava divergente é corrigida
+  com um clique completo na trava.
+- Somente ver (ou teclado desligado) descarta a entrada, conta os
+  descartes e **solta na hora** o que estava apertado — sem esperar o
+  vigia. Mouse segue funcionando com só o teclado desligado.
+- Vigia: tecla/botão apertado além do prazo (padrão 360 s, configurável)
+  é solto sozinho; fim de sessão e queda de conexão soltam tudo.
+- Backend Windows: guarda de plataforma fora do Windows e códigos
+  virtuais conferidos (Enter, letras). Total: 40 verificações locais.
+
 ## O que falta
 
 - **Backend DXGI Desktop Duplication** no Windows (o caminho principal
@@ -62,3 +83,8 @@ injeção de entrada" da fila de recriação.
 - Cursor como canal separado (forma e posição), fora do vídeo.
 - Um capturador por monitor com índice próprio (hoje o backend GDI
   captura a tela virtual inteira de uma vez).
+- Backends de injeção macOS (CGEvent), Linux X11 (XTest), Wayland
+  (uinput) e Android (acessibilidade), atrás da mesma interface.
+- Modos de teclado mapa/traduzido/legado como escolha do usuário no
+  serviço (hoje o evento já carrega código ou caractere, sem a
+  preferência guardada) e o laço que chama o vigia periodicamente.
