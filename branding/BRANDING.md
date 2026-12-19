@@ -1028,3 +1028,9 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/desktop/pages/connection_page.dart` — o campo de ID remoto do cartão Nova conexão ganhou botão Colar (`Icons.content_paste`, tooltip "Paste"/"Colar", chave que já existia nas traduções). Ele lê a área de transferência, reaproveita o formatador de ID existente (que remove os espaços de agrupamento) e mostra o aviso já existente quando a área está vazia. Nenhuma opção, chave ou FFI removida; sem backend novo.
 - Commit: `6415579`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: copiar um ID, tocar em Colar no cartão Nova conexão e ver o ID formatado no campo, pronto pra conectar.
+
+## Ciclo horario - 19/12/2026 13:12 - rodada (c) admin/assistente
+
+- Pesquisa: RustDesk Server OSS x Pro (noded.cloud; techpresso.co, dez/2026): o servidor open source nao tem contas, console web, lista central nem auditoria; isso so existe no Server Pro pago ou em backend proprio.
+- Mudanca: novo `branding/INVESTIGACAO-CONTAS.md` com as 4 opcoes (sem contas, Server Pro, fork de servidor com console, backend proprio tipo Supabase), pros e contras e recomendacao de manter sem contas ate a VPS. Nenhum backend implementado, nenhuma funcao, opcao, chave ou FFI alterada.
+- Build: nenhum disparado (so segunda 21/12).
