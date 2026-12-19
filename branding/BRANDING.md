@@ -1097,3 +1097,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: frente "captura de tela e injeção de entrada" fechada com `recriacao/captura/vd_injecao.py` (novo, código original da ESPEC-03 §4) — serviço de entrada com permissão (somente ver/teclado), sincronia de modificadores e travas antes de injetar, vigia de teclas presas, soltar tudo no fim da sessão, na queda e ao desligar a permissão, mouse relativo por conexão e conversão de coordenadas remoto→host — e `vd_injecao_windows.py`, backend Windows via SendInput com estado real de tecla/trava. README atualizado. Testado localmente antes de subir: 40 verificações passaram. Nenhuma função, opção, chave ou FFI do produto foi alterada.
 - Commits: injeção `850c6c1`, backend Windows `bfa8577`, README `f0a8367`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: nada muda na tela nesta rodada; a peça é da recriação e só entra no produto com decisão do Leozera.
+
+## Ciclo horário — 19/12/2026 14:52 (rodada visual)
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer segue o mais polido pela interface limpa e consistente; AnyDesk, o mais carregado. Ideia aplicada: harmonizar mais um elemento genérico do tema com a linguagem vd.
+- Mudança: `flutter/lib/common.dart` — barra de rolagem do tema claro agora usa tokens vd (`vdPetrol` ao arrastar, texto vd com opacidade no hover e no repouso), no lugar da rampa cinza, combinando com a barra do tema escuro. Sem layout, opção, chave ou FFI alterados.
+- Commits: código `762259d`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: barra de rolagem clara em tons vd ao passar o mouse e ao arrastar, sem mudança de tamanho ou posição.
