@@ -1156,3 +1156,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/common.dart` — `disabledColor` nos dois temas com tokens vd (`vdTextSecondary` a 38% no claro; `vdTextOnDark` a 38% no escuro, que nem definia a cor), no lugar do cinza padrão de controles desativados. Sem layout, opção, chave ou FFI alterados.
 - Commits: código `9ccfc78`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: botões e controles desativados em tom vd suave nos dois temas, sem mudança de posição ou tamanho.
+
+## Ciclo horário 19/12/2026 16:22 — rodada (b) funcional: limpar a busca de aparelhos
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (rakibulinux.com; mahapps.com): fluxo de suporte centrado no aparelho, achar e conectar sem ida e volta.
+- Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — campo de busca de aparelhos (`_buildVdPeerSearchField`) ganhou botão Limpar (X, tooltip "Clear" já traduzido "Limpar"), visível só com texto, via ValueListenableBuilder no controlador existente; limpar esvazia o controlador e o filtro `peerSearchText`. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
+- Commits: código `6344d39`. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: digitar na busca, tocar no X e ver a lista voltar completa na hora.
