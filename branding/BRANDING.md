@@ -1216,3 +1216,10 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: `flutter/lib/desktop/pages/desktop_home_page.dart` — diálogo Definir senha (senha permanente) ganhou mostrar/ocultar: os campos Senha e Confirmação nasciam sempre ocultos e sem o olho que o resto do app já tem; agora um botão de olho no campo Senha alterna os dois campos juntos (`vdSetPassVisible`). Regras de senha, confirmação e gravação seguem iguais. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
 - Commits: código `11a0af1`. Nenhum build disparado (só segunda 21/12).
 - Conferir no build de segunda: abrir Definir senha, tocar no olho e conferir que os dois campos mostram e ocultam juntos.
+
+## Ciclo horário — 19/12/2026 17:52 (rodada admin/assistente)
+
+- Pesquisa: datasheet de segurança do TeamViewer AI (media.teamviewer.com): a IA fica sob controle de quem administra, com políticas que definem fronteiras de uso e ações auditáveis. Ideia aplicada: o assistente ganha tetos de uso definidos localmente pelo prestador.
+- Mudança: novo `recriacao/assistente/vd_assistente_limites.py` (original, da ESPEC-04) — limites de uso do painel: teto de pedidos por dia e por sessão no diretório de dados do usuário, fora do repo (0 = sem limite), contagem que vira sozinha quando o dia muda, recusa sem contar quando passa do teto e motivo em linguagem simples; o módulo nem lê a chave de API. Testado localmente: 15 verificações passaram. README atualizado. Nenhuma função, opção, chave ou FFI do produto alterada; nenhum backend.
+- Commits: limites `0966ca5`, README `6d6902e`. Nenhum build disparado (só segunda 21/12).
+- Conferir depois: a tela do painel editar os tetos, chamar o `registrar_pedido()` antes de cada pedido e mostrar o motivo da recusa.
