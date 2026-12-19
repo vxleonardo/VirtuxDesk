@@ -1230,3 +1230,9 @@ Só polimento: zero mudança de layout, estrutura ou comportamento. Tudo dentro 
 - Mudança: novo `recriacao/interface/lib/vd_home.dart` (original, da ESPEC-05 §3.1): Nova conexão em petróleo, Seu dispositivo, recentes com busca e lista/tabela, ajuda contextual, banner de instalação e modo somente entrada. Regras puras testadas localmente: 15 verificações passaram, delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada.
 - Commits: home 7cf74bd, export 8c52e81, README (ver log do ciclo).
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário 19/12/2026 18:12 — rodada (a) visual
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com; rain-city.tech): TeamViewer o mais polido pela interface limpa e consistente; RustDesk funcional, mas menos polido.
+- Mudança: `flutter/lib/common.dart` — `progressIndicatorTheme` nos dois temas com tokens vd (girador em petróleo e trilho em vdBorder no claro; girador em lima e trilho em petróleo claro no escuro), no lugar do tom antigo herdado. Sem layout, opção, chave ou FFI alterados.
+- Commits: código 9d5c015. Nenhum build disparado (só segunda 21/12).
+- Conferir no build de segunda: telas de carregamento com o girador em petróleo no claro e em lima no escuro.
