@@ -612,6 +612,18 @@ class MyTheme {
                   : Colors.transparent),
           borderRadius: BorderRadius.all(Radius.circular(12.0)),
         )),
+    // Virtux Desk: the Material 3 dropdown menu opens on the same
+    // rounded vd surface as the popup menus, never square.
+    dropdownMenuTheme: DropdownMenuThemeData(
+      menuStyle: MenuStyle(
+        backgroundColor: MaterialStatePropertyAll(vdSurface),
+        shape: MaterialStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12.0)),
+          ),
+        ),
+      ),
+    ),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.light,
@@ -820,6 +832,18 @@ class MyTheme {
           side: BorderSide(color: vdPetrolLight),
           borderRadius: BorderRadius.all(Radius.circular(12.0)),
         )),
+    // Virtux Desk: the Material 3 dropdown menu opens on the same
+    // rounded dark vd surface as the popup menus, never square.
+    dropdownMenuTheme: DropdownMenuThemeData(
+      menuStyle: MenuStyle(
+        backgroundColor: MaterialStatePropertyAll(vdDarkSurface),
+        shape: MaterialStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12.0)),
+          ),
+        ),
+      ),
+    ),
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.dark,
@@ -3995,17 +4019,26 @@ class ComboBox extends StatelessWidget {
     current = keys[index];
     return Container(
       decoration: BoxDecoration(
+        // Virtux Desk: the select follows the exact same field language
+        // as the text inputs, same fill, same border and same radius,
+        // so typing and selecting read as one single flow.
+        color: Theme.of(context).brightness == Brightness.dark
+            ? MyTheme.vdPetrolLight
+            : MyTheme.grayBg,
         border: Border.all(
           color: enabled
-              ? MyTheme.color(context).border2 ?? MyTheme.border
+              ? (Theme.of(context).brightness == Brightness.dark
+                  ? MyTheme.vdPetrolLight
+                  : MyTheme.vdBorder)
               : MyTheme.border,
         ),
         borderRadius:
-            BorderRadius.circular(8), //border raiuds of dropdown button
+            BorderRadius.circular(8), //border radius of dropdown button
       ),
       height: 42, // should be the height of a TextField
       child: Obx(() => DropdownButton<String>(
             isExpanded: true,
+            borderRadius: BorderRadius.circular(8),
             value: ref.value,
             elevation: 16,
             underline: Container(),
