@@ -1784,3 +1784,10 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Mudanca: novo `recriacao/assistente/vd_assistente_foco.py` (original, da ESPEC-04): objetivo declarado por sessao no diretorio de dados do usuario, fora do repo — 1 a 12 termos, pedido so entra dentro do foco, ampliar e explicito, sem foco nada entra, segredo recusado e o modulo nunca le a chave nem chama o provedor. 19 verificacoes locais passaram. README do assistente atualizado (item 52). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo de6fdb8, README d2ef6c5.
 - Build: nenhum disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 11:02 — rodada (d) recriacao: codecs reais do cliente
+
+- Pesquisa: documentacao do FFmpeg (ffmpeg.org/ffmpeg-all.html): decodificadores libvpx/libopus, saida rawvideo e pcm_s16le.
+- Mudanca: novo `recriacao/cliente/vd_cliente_codec_real.py` (original, ESPEC-03 §3/§6): FabricaVideoReal atras do DecodificadorCliente (conversao I420->BGRA pura, comando FFmpeg por codec) e FabricaAudioReal atras do TocadorAudioCliente (libopus, ocultar em silencio), executor injetavel com padrao falhando fechado sem ffmpeg. 16 verificacoes locais passaram, incluindo interop com decodificador e tocador reais; prova com FFmpeg de verdade fica pra maquina do prestador. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo c218d5ae0cd4dbdf0e3da294bde29507bfd16e9f, README d0f7654714a0951f96ac831cb85d07dd9522d4bb.
+- Build: nenhum disparado (so segunda 21/12).
