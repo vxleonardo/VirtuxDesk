@@ -13,7 +13,6 @@ não está ligada; pedir ativação nele devolve recusa explicada no log.
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 
 from vd_assistente_config import ConfigAssistente
 
