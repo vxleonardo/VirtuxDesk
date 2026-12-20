@@ -528,7 +528,10 @@ class MyTheme {
       ),
     ),
     scrollbarTheme: scrollbarTheme,
-    inputDecorationTheme: isDesktop
+    // Virtux Desk (ciclo): tema claro usa a mesma condicao do escuro,
+    // desktop e web desktop; antes a web clara ficava sem o fluxo
+    // vd dos campos e caia no padrao generico.
+    inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
             fillColor: grayBg,
             filled: true,
