@@ -47,7 +47,6 @@ Uso:
 """
 
 import shutil
-import subprocess
 
 CODEC_FFMPEG = {"VP8": "libvpx", "VP9": "libvpx-vp9",
                 "AV1": "libsvtav1", "H264": "libx264",
