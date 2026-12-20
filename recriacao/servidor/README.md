@@ -17,6 +17,7 @@ Arquivo: `vd_servidor_encontro.py` (um arquivo só, sem dependências).
 ```bash
 python3 vd_servidor_encontro.py                 # 0.0.0.0:21116
 python3 vd_servidor_encontro.py --porta 21116 --ttl-presenca 45 --ttl-relay 120
+python3 vd_servidor_encontro.py --persistencia dados/encontro-vinculos.json
 ```
 
 - `--ttl-presenca`: segundos sem batimento até a presença do aparelho
@@ -24,6 +25,8 @@ python3 vd_servidor_encontro.py --porta 21116 --ttl-presenca 45 --ttl-relay 120
   um terço desse valor na resposta do registro.
 - `--ttl-relay`: segundos de validade do código de pareamento de relay
   (padrão 120).
+- `--persistencia`: arquivo JSON dos vínculos (ver a seção de
+  persistência abaixo). Sem ele, o servidor roda só em memória.
 
 ## Protocolo (o nosso, interno da recriação)
 
@@ -94,9 +97,9 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
 
 - **UDP**: o registro de presença por datagrama (que revela o endereço
   público também atrás de NATs mais chatos) e o furo em UDP.
-- ~~**Persistência**~~: feita em `vd_servidor_persistencia.py` (abaixo);
-  falta só o servidor principal chamar salvar/carregar na subida e na
-  varredura.
+- ~~**Persistência**~~: feita em `vd_servidor_persistencia.py` e ligada
+  no servidor principal (abaixo): carrega na subida, salva a cada
+  registro e na varredura quando algo mudou.
 - **Assinatura do vínculo ID + chave** pela raiz do servidor (acima).
 - **Teste de NAT** assistido pelo servidor (medir o mapeamento em duas
   conexões e classificar cone/simétrico).
@@ -177,6 +180,23 @@ versão devolve vazio com aviso e não é apagado; campo com cara de
 segredo recusa a gravação inteira. `vinculos()` devolve o mapa pra
 reaplicar a trava. Validado localmente com 22 verificações antes de
 subir (ida e volta, online x só vínculo, segredo recusado,
-corrompido intacto, duplicado pulado). Falta: o servidor de
-encontro principal chamar salvar/carregar (hoje quem chama é o
-integrador).
+corrompido intacto, duplicado pulado).
+
+**Ligação no servidor principal (feita):** `ServidorEncontro` aceita
+`persistencia=` (objeto com salvar/carregar) ou
+`caminho_persistencia=` (cria o `PersistenciaEncontro` real), e a CLI
+expõe `--persistencia`. Na subida, carrega os vínculos: presença
+recente volta online pelo tempo que falta do prazo; vínculo vencido
+volta só como trava, fora de presença. Sem presença viva, o registro
+confere uuid/chave contra o vínculo persistido, então a trava
+sobrevive ao reinício e ao fim da presença. Registro novo salva na
+hora; a varredura salva de novo se algo mudou (intervalo padrão de
+5 s) e no encerramento o `main` salva uma última vez. Erro de
+gravação (disco cheio, permissão) fica em
+`ultimo_erro_persistencia` e não derruba o registro nem o servidor.
+Sem persistência configurada, o comportamento é o de antes, só em
+memória. Validado localmente com 25 verificações (sem persistência
+intacto, salva no registro com permissão 0600, reinício com trava de
+uuid e de chave, vencido offline mas travado, mescla preservando
+vínculo não retornado, erro de disco sem derrubar, varredura limpando
+presença e mantendo o vínculo, corrompido intacto com aviso).
