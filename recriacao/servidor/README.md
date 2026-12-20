@@ -215,6 +215,25 @@ ponta com o decodificador real do cliente. Falta: ligar libvpx/
 FFmpeg atrás da fábrica na máquina do prestador e plugar a captura
 real na entrada deste módulo.
 
+## Bomba de quadros do servidor de sessão
+
+Arquivo: `vd_servidor_pipeline.py` (um arquivo só, sem dependências),
+escrito do zero a partir da ESPEC-03 §3/§6. É a ligação da captura na
+entrada do codificador: puxa o quadro bruto da fonte injetável
+(`capturar()` da captura, objeto ou função; `Quadro` ou dict), normaliza
+o stride pros pixels BGRA contíguos, recusa campo com cara de segredo,
+pula o quadro sem mudança pelo detector injetável (o `DetectorMudancas`
+da captura; sem detector, quem pula o idêntico é o codificador), manda
+o resto pro `CodificadorServidor` e distribui o pacote pela publicação
+injetável (`ServidorSessao.publicar_quadro`). Pacote sem sessão pronta
+conta `sem_receptor`, sem ser erro; fonte que falha conta e o
+`bombear(n)` para no teto de falhas seguidas (padrão 3). Carimbo do
+relógio injetável, só pra frente. Validado localmente com 19
+verificações antes de subir, incluindo interoperação com a captura
+simulada, o detector, o codificador CRU e o servidor de sessão reais.
+Falta: ligar uma fonte de captura de verdade (GDI/DXGI) nesta bomba na
+máquina do prestador e o laço com prazo/ritmo de quadros por segundo.
+
 ## Servidor de relé de tráfego (o nosso hbbr)
 
 Arquivo: `vd_servidor_rele.py` (um arquivo só, sem dependências),
