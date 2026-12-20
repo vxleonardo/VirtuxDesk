@@ -120,6 +120,18 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   de `vd_cripto_sessao.py`. 21 verificacoes locais passaram,
   incluindo interop byte a byte com a emissao do servidor.
 
+- **`vd_webrtc_backend.py`** — o backend WebRTC real atras da
+  sinalizacao de `vd_webrtc.py`: par de biblioteca (aiortc e a
+  escolha natural em Python puro) atras de fabrica injetavel com o
+  contrato sincrono criar_oferta/criar_resposta/adicionar_candidato,
+  SDP e candidato validados pelo proprio vd_webrtc antes e depois,
+  segredo recusado antes do par, estatisticas e fechar idempotente.
+  A fabrica padrao falha fechado: sem aiortc instalado, ou com ele
+  presente mas sem a ponte asyncio dedicada, nada conecta por
+  acidente. 14 verificacoes locais passaram, incluindo oferta e
+  resposta completas pela TentativaWebRTC real; prova com aiortc
+  de verdade fica pra maquina do prestador.
+
 - **`vd_webrtc.py`** — a sinalizacao WebRTC: mais um corredor na
   corrida de transportes, so com politica e troca de mensagens pelo
   canal de sinalizacao que ja existe (backend WebRTC injetavel; o
@@ -155,8 +167,10 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 - ~~Teste de NAT do encontro~~: feito (ciclo de 20/12/2026
   08:22, `vd_encontro_nat.py`); falta so a sondagem UDP real
   atras da injecao.
-- Ligar uma biblioteca WebRTC real atras do backend de
-  `vd_webrtc.py` (a sinalizacao ja esta pronta e testada).
+- ~~Ligar uma biblioteca WebRTC real atras do backend~~: feito
+  (ciclo de 20/12/2026 13:42, `vd_webrtc_backend.py`); falta so a
+  ponte asyncio do aiortc atras da fabrica, na maquina do
+  prestador.
 - ~~Ligar o canal cifrado nos transportes TCP da sessao~~: feito
   (ciclo de 20/12/2026 06:42): o cliente aceita `aperto=` +
   `id_esperado=` e o servidor `fabrica_aperto=`; o aperto roda antes
