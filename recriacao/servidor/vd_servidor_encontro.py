@@ -30,7 +30,20 @@ O que este servidor faz:
   `nat_resposta` o endereço público observado NESTA conexão (nunca o
   declarado), com a classificação cone/simétrico quando já há
   observações de destinos distintos — a regra mora em
-  vd_servidor_nat.TesteNatServidor.
+  vd_servidor_nat.TesteNatServidor;
+- canal cifrado com o aparelho (ESPEC-02 §4.1 passo 3 e §5.1): com
+  um assinador do canal injetado (parâmetro canal_assinar= ou
+  fabrica_canal=), cada conexão TCP abre com a troca de chaves de
+  vd_encontro_canal — o servidor manda kx_parametros assinados, a
+  primeira linha do aparelho tem que ser a kx_troca e, daí em
+  diante, tudo viaja no envelope lacrado de
+  vd_encontro_canal_volta, inclusive os avisos que saem pelo escritor
+  do aparelho (o escritor guardado é o adaptador que lacra). Linha
+  em claro ou pacote lacrado inválido depois da troca encerra a
+  conexão: com chave configurada, nada cai pro claro em silêncio.
+  Sem assinador, o atendimento é o de antes, em claro, como a
+  especificação prevê. A volta UDP (vd_servidor_encontro_udp) usa o
+  mesmo núcleo e a mesma regra.
 
 Persistência: com um caminho de dados (argumento --persistencia ou o
 parâmetro de mesmo nome), os vínculos ID -> uuid/chave são carregados
@@ -58,7 +71,9 @@ Uso:
 
 import argparse
 import asyncio
+import importlib.util
 import json
+import pathlib
 import secrets
 import time
 import uuid
@@ -82,6 +97,41 @@ try:
     from vd_servidor_rede_local import AtalhoMesmaRede
 except ImportError:  # módulo vizinho indisponível: sem atalho de LAN
     AtalhoMesmaRede = None
+
+
+def _carregar(nome, *caminhos):
+    """Importa pelo nome; se falhar, carrega do caminho indicado.
+
+    Devolve None quando o módulo não existe em nenhum caminho: o
+    canal cifrado é opcional e a ausência dele desliga a cifragem,
+    nunca derruba o servidor.
+    """
+    try:
+        return __import__(nome)
+    except ImportError:
+        pass
+    for caminho in caminhos:
+        if caminho.is_file():
+            spec = importlib.util.spec_from_file_location(nome, caminho)
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+            return modulo
+    return None
+
+
+_AQUI = pathlib.Path(__file__).resolve().parent
+_mod_canal = _carregar(
+    "vd_encontro_canal", _AQUI / "vd_encontro_canal.py",
+    _AQUI / ".." / "transporte" / "vd_encontro_canal.py")
+CanalEncontroServidor = getattr(_mod_canal, "CanalEncontroServidor", None) \
+    if _mod_canal is not None else None
+_mod_volta = _carregar(
+    "vd_encontro_canal_volta", _AQUI / "vd_encontro_canal_volta.py",
+    _AQUI / ".." / "transporte" / "vd_encontro_canal_volta.py")
+lacrar_mensagem = getattr(_mod_volta, "lacrar_mensagem", None) \
+    if _mod_volta is not None else None
+abrir_mensagem = getattr(_mod_volta, "abrir_mensagem", None) \
+    if _mod_volta is not None else None
 
 # Alfabeto sem caracteres ambíguos (sem 0/O, 1/I/L) para o código de relay
 # ser ditado por telefone sem erro.
@@ -117,11 +167,58 @@ class CodigoRelay:
         self.expira_em = time.monotonic() + ttl
 
 
+class _EscritorCanal:
+    """Adaptador que lacra tudo que o núcleo escreve numa conexão.
+
+    O núcleo fala com o escritor por write(bytes) + drain(): aqui
+    cada linha JSON em claro vira o envelope lacrado do canal daquela
+    conexão antes de sair pelo escritor de verdade. Como o aparelho
+    guarda ESTE adaptador como escritor, os avisos de furo e de relay
+    que outro aparelho provoca também saem lacrados, sem o núcleo
+    precisar saber que o canal existe. Falha ao lacrar marca o
+    adaptador como fechado e nada sai em claro no lugar.
+    """
+
+    def __init__(self, escritor, canal):
+        self._escritor = escritor
+        self._canal = canal
+        self._fechado = False
+
+    def is_closing(self):
+        return self._fechado or self._escritor.is_closing()
+
+    def write(self, dados):
+        if self.is_closing():
+            return
+        try:
+            mensagem = json.loads(bytes(dados).decode("utf-8"))
+            envelope = lacrar_mensagem(self._canal, mensagem)
+            corpo = (json.dumps(envelope) + "\n").encode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            self._fechado = True
+            return
+        self._escritor.write(corpo)
+
+    async def drain(self):
+        await self._escritor.drain()
+
+    def close(self):
+        self._fechado = True
+        try:
+            self._escritor.close()
+        except Exception:
+            pass
+
+    def get_extra_info(self, nome, padrao=None):
+        return self._escritor.get_extra_info(nome, padrao)
+
+
 class ServidorEncontro:
     def __init__(self, ttl_presenca=45.0, ttl_relay=120.0,
                  persistencia=None, caminho_persistencia=None,
                  intervalo_salvar=5.0, assinatura=None, assinar=None,
-                 verificar=None, teste_nat=None, rede_local=None):
+                 verificar=None, teste_nat=None, rede_local=None,
+                 canal_assinar=None, fabrica_canal=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -160,8 +257,36 @@ class ServidorEncontro:
         if rede_local is None and AtalhoMesmaRede is not None:
             rede_local = AtalhoMesmaRede()
         self.rede_local = rede_local
+        # Canal cifrado com o aparelho (injetável): `canal_assinar` é
+        # o assinador da chave de identidade do servidor sobre a
+        # mensagem canônica da troca; `fabrica_canal` devolve um canal
+        # novo por conexão (dublê de teste ou montagem própria). Sem
+        # nenhum dos dois — ou sem os módulos do canal — o encontro
+        # segue em claro, como a especificação prevê pra servidor sem
+        # chave configurada.
+        self.canal_assinar = canal_assinar
+        self.fabrica_canal = fabrica_canal
         if self.persistencia is not None:
             self.carregar_persistencia()
+
+    # ---------- canal cifrado do encontro ----------
+
+    @property
+    def oferece_canal_cifrado(self):
+        """True quando a montagem configurou a troca de chaves."""
+        if lacrar_mensagem is None or abrir_mensagem is None:
+            return False
+        return self.fabrica_canal is not None or (
+            self.canal_assinar is not None
+            and CanalEncontroServidor is not None)
+
+    def criar_canal(self):
+        """Um canal de servidor novo pra uma conexão, ou None."""
+        if not self.oferece_canal_cifrado:
+            return None
+        if self.fabrica_canal is not None:
+            return self.fabrica_canal()
+        return CanalEncontroServidor(assinar=self.canal_assinar)
 
     # ---------- assinatura do vínculo ----------
 
@@ -534,6 +659,51 @@ class ServidorEncontro:
     async def atender(self, leitor, escritor):
         endereco = escritor.get_extra_info("peername")
         aparelho = None
+        canal = self.criar_canal()
+        if canal is not None:
+            # Troca de chaves antes de qualquer mensagem do encontro:
+            # o servidor oferece os parâmetros assinados e a primeira
+            # linha do aparelho tem que ser a kx_troca. Qualquer outra
+            # coisa encerra a conexão — com chave configurada, nada
+            # cai pro claro em silêncio.
+            try:
+                parametros = canal.parametros()
+            except ValueError:
+                parametros = None
+            if parametros is None or not await self.enviar(escritor,
+                                                           parametros):
+                canal.encerrar()
+                try:
+                    escritor.close()
+                except Exception:
+                    pass
+                return
+            troca = None
+            try:
+                linha_troca = await leitor.readline()
+                if linha_troca:
+                    troca = json.loads(linha_troca.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError, ConnectionError,
+                    asyncio.CancelledError):
+                troca = None
+            troca_ok = False
+            if isinstance(troca, dict) and troca.get("tipo") == "kx_troca":
+                try:
+                    canal.receber_troca(troca)
+                    troca_ok = True
+                except ValueError:
+                    troca_ok = False
+            if not troca_ok:
+                await self.enviar(escritor,
+                                  {"tipo": "erro",
+                                   "motivo": "canal_obrigatorio"})
+                canal.encerrar()
+                try:
+                    escritor.close()
+                except Exception:
+                    pass
+                return
+            escritor = _EscritorCanal(escritor, canal)
         try:
             while True:
                 linha = await leitor.readline()
@@ -546,6 +716,18 @@ class ServidorEncontro:
                                       {"tipo": "erro",
                                        "motivo": "json_invalido"})
                     continue
+                if canal is not None:
+                    # Depois da troca, só envelope lacrado: linha em
+                    # claro ou pacote que o canal recusa encerra a
+                    # conexão, sem tocar nas outras.
+                    try:
+                        mensagem = abrir_mensagem(canal, mensagem)
+                    except ValueError:
+                        await self.enviar(
+                            escritor,
+                            {"tipo": "erro",
+                             "motivo": "pacote_lacrado_invalido"})
+                        break
                 tipo = mensagem.get("tipo")
                 if tipo == "registrar":
                     resposta = self.registrar(
@@ -602,6 +784,8 @@ class ServidorEncontro:
         except (ConnectionError, asyncio.CancelledError):
             pass
         finally:
+            if canal is not None:
+                canal.encerrar()
             # O canal caiu: a presença continua valendo até o prazo vencer
             # (é o prazo que manda), mas o aparelho fica sem canal de avisos.
             if aparelho is not None and aparelho.escritor is escritor:
