@@ -1620,3 +1620,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: DeepWiki, ciclo de vida de conexão do RustDesk (deepwiki.com/rustdesk/rustdesk, Connection Management): no controlador, quem conduz a sessão é o io_loop em volta do fluxo enquadrado, separado do núcleo da sessão.
 - Novo `recriacao/cliente/vd_cliente_sessao_tcp.py` (original, da ESPEC-01 §3.1/ESPEC-02 §5.2): conecta com prazo, envia o iniciar() e conduz o login sozinho pelo fio de leitura, mensagens enquadradas por `vd_enquadramento` com corpo JSON e trava de envio, pedidos da sessão ativa delegados ao núcleo, mensagem inválida ou pacote acima do teto encerra fechado, espera vencida vira `prazo_esgotado` e queda do par vira `conexao_caiu`. Testado localmente: 22 verificações passaram com o servidor de sessão TCP real em localhost.
 - Commits: codigo 258063c, README (nesta rodada). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+
+## Ciclo 20/12/2026 05:32 — rodada (c) admin/assistente: sinais de saude do aparelho
+
+- Pesquisa: TeamViewer Monitoring (teamviewer.com, Monitoring & Asset Management): checagens de CPU, memoria disponivel e espaco em disco com limiar por checagem; alerta quando a media passa do limiar.
+- Novo `recriacao/assistente/vd_assistente_sinais.py` (original, da ESPEC-04): limiares locais do prestador, historico curto de amostras do aparelho atendido (CPU, memoria, disco livre, bateria, latencia; maximo 120 por sessao) em `assistente-sinais.json` fora do repo, alerta pela media da janela (padrao 5) e nao por pico isolado, encerrar a sessao limpa o historico dela, segredo recusado e o modulo nunca le a chave. Testado localmente: 19 verificacoes passaram.
+- Commits: codigo 4db1d83, README 7fd97a3. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
