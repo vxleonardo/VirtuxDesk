@@ -180,11 +180,11 @@ class VdHomeMobile extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: dark ? VdColors.petrolDeep : VdColors.contentBg,
+      backgroundColor: dark ? VdCores.petroleoProfundo : VdCores.fundoConteudo,
       appBar: AppBar(
         title: Text(vdRotuloAbaMobile(aba)),
-        backgroundColor: dark ? VdColors.darkSurface : VdColors.surface,
-        foregroundColor: dark ? VdColors.textOnDark : VdColors.textDark,
+        backgroundColor: dark ? VdCores.superficieEscura : VdCores.superficie,
+        foregroundColor: dark ? VdCores.textoSobreEscuro : VdCores.textoEscuro,
         elevation: 0,
       ),
       body: Column(
@@ -192,8 +192,8 @@ class VdHomeMobile extends StatelessWidget {
           if (temNovaVersao)
             Container(
               width: double.infinity,
-              color: VdColors.bannerBg,
-              padding: const EdgeInsets.all(VdSpacing.md),
+              color: VdCores.fundoBanner,
+              padding: const EdgeInsets.all(VdEspacamentos.m),
               child: const Text('Há uma nova versão disponível.'),
             ),
           Expanded(child: conteudo),
@@ -202,7 +202,7 @@ class VdHomeMobile extends StatelessWidget {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: aba.index,
         onTap: (i) => onAba(VdAbaMobile.values[i]),
-        selectedItemColor: VdColors.petrol,
+        selectedItemColor: VdCores.petroleo,
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.open_in_new),
@@ -237,7 +237,7 @@ class VdConexaoMobile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(VdSpacing.lg),
+      padding: const EdgeInsets.all(VdEspacamentos.g),
       child: VdCard(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -249,20 +249,20 @@ class VdConexaoMobile extends StatelessWidget {
               decoration: const InputDecoration(
                 labelText: 'ID remoto',
                 border: OutlineInputBorder(
-                  borderRadius: VdRadius.fieldAll,
+                  borderRadius: VdRaios.campoBordas,
                 ),
               ),
             ),
-            const SizedBox(height: VdSpacing.md),
+            const SizedBox(height: VdEspacamentos.m),
             Row(
               children: [
                 Expanded(
-                  child: VdPrimaryButton(
+                  child: VdBotaoPrimario(
                     label: 'Conectar',
                     onPressed: podeConectar ? onConectar : null,
                   ),
                 ),
-                const SizedBox(width: VdSpacing.sm),
+                const SizedBox(width: VdEspacamentos.p),
                 IconButton(
                   icon: const Icon(Icons.qr_code_scanner),
                   tooltip: 'Escanear QR code',
@@ -299,7 +299,7 @@ class VdDialogoAlertaGolpe extends StatelessWidget {
   Widget build(BuildContext context) {
     final pode = vdPodeConcordarAlerta(segundosRestantes);
     return AlertDialog(
-      shape: const RoundedRectangleBorder(borderRadius: VdRadius.dialogAll),
+      shape: const RoundedRectangleBorder(borderRadius: VdRaios.dialogoBordas),
       title: const Text('Cuidado com golpes'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -310,7 +310,7 @@ class VdDialogoAlertaGolpe extends StatelessWidget {
             'confia. Nunca informe senhas de banco nem códigos '
             'recebidos por mensagem durante um atendimento.',
           ),
-          const SizedBox(height: VdSpacing.md),
+          const SizedBox(height: VdEspacamentos.m),
           Row(
             children: [
               Checkbox(
@@ -324,7 +324,7 @@ class VdDialogoAlertaGolpe extends StatelessWidget {
       ),
       actions: [
         TextButton(onPressed: onRecusar, child: const Text('Recusar')),
-        VdPrimaryButton(
+        VdBotaoPrimario(
           label: pode ? 'Concordo' : 'Concordo ($segundosRestantes)',
           onPressed: pode ? onConcordar : null,
         ),
@@ -364,7 +364,7 @@ class VdCompartilharMobile extends StatelessWidget {
   Widget build(BuildContext context) {
     if (estado == VdEstadoServicoMobile.parado) {
       return Padding(
-        padding: const EdgeInsets.all(VdSpacing.lg),
+        padding: const EdgeInsets.all(VdEspacamentos.g),
         child: VdCard(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -374,13 +374,13 @@ class VdCompartilharMobile extends StatelessWidget {
                 'Serviço não está em execução',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: VdSpacing.sm),
+              const SizedBox(height: VdEspacamentos.p),
               const Text(
                 'Inicie o serviço pra que um prestador de confiança '
                 'possa acessar este aparelho.',
               ),
-              const SizedBox(height: VdSpacing.md),
-              VdPrimaryButton(
+              const SizedBox(height: VdEspacamentos.m),
+              VdBotaoPrimario(
                 label: 'Iniciar serviço',
                 onPressed: onIniciarServico,
               ),
@@ -390,7 +390,7 @@ class VdCompartilharMobile extends StatelessWidget {
       );
     }
     return ListView(
-      padding: const EdgeInsets.all(VdSpacing.lg),
+      padding: const EdgeInsets.all(VdEspacamentos.g),
       children: [
         VdCard(
           child: Column(
@@ -400,7 +400,7 @@ class VdCompartilharMobile extends StatelessWidget {
                 'Seu dispositivo',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: VdSpacing.sm),
+              const SizedBox(height: VdEspacamentos.p),
               Row(
                 children: [
                   Expanded(child: Text(meuId)),
@@ -430,19 +430,19 @@ class VdCompartilharMobile extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: VdSpacing.lg),
+        const SizedBox(height: VdEspacamentos.g),
         for (final permissao in VdPermissaoAndroid.values)
           ListTile(
             title: Text(vdRotuloPermissaoAndroid(permissao)),
             trailing: permissoesConcedidas.contains(permissao)
-                ? const Icon(Icons.check_circle, color: VdColors.idColor)
+                ? const Icon(Icons.check_circle, color: VdCores.corId)
                 : TextButton(
                     onPressed: () => onConcederPermissao(permissao),
                     child: const Text('Conceder'),
                   ),
           ),
-        const SizedBox(height: VdSpacing.lg),
-        VdSecondaryButton(label: 'Parar serviço', onPressed: onPararServico),
+        const SizedBox(height: VdEspacamentos.g),
+        VdBotaoSecundario(label: 'Parar serviço', onPressed: onPararServico),
       ],
     );
   }
@@ -477,7 +477,7 @@ class VdBarraSessaoMobile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: VdColors.petrolDeep,
+      color: VdCores.petroleoProfundo,
       child: SafeArea(
         top: false,
         child: Row(
@@ -485,25 +485,25 @@ class VdBarraSessaoMobile extends StatelessWidget {
           children: [
             IconButton(
               icon: const Icon(Icons.keyboard_outlined),
-              color: VdColors.textOnDark,
+              color: VdCores.textoSobreEscuro,
               tooltip: 'Teclado',
               onPressed: onTeclado,
             ),
             IconButton(
               icon: const Icon(Icons.chat_bubble_outline),
-              color: VdColors.textOnDark,
+              color: VdCores.textoSobreEscuro,
               tooltip: 'Chat',
               onPressed: onChat,
             ),
             IconButton(
               icon: const Icon(Icons.more_horiz),
-              color: VdColors.textOnDark,
+              color: VdCores.textoSobreEscuro,
               tooltip: 'Ações',
               onPressed: onAcoes,
             ),
             IconButton(
               icon: const Icon(Icons.monitor_outlined),
-              color: VdColors.textOnDark,
+              color: VdCores.textoSobreEscuro,
               tooltip: 'Exibição',
               onPressed: onExibicao,
             ),
@@ -511,25 +511,25 @@ class VdBarraSessaoMobile extends StatelessWidget {
               icon: Icon(
                 gravando ? Icons.stop_circle : Icons.fiber_manual_record,
               ),
-              color: gravando ? VdColors.error : VdColors.textOnDark,
+              color: gravando ? VdCores.erro : VdCores.textoSobreEscuro,
               tooltip: 'Gravar',
               onPressed: onGravar,
             ),
             IconButton(
               icon: const Icon(Icons.tune),
-              color: VdColors.textOnDark,
+              color: VdCores.textoSobreEscuro,
               tooltip: 'Configurações da sessão',
               onPressed: onConfigRapidas,
             ),
             IconButton(
               icon: const Icon(Icons.gesture),
-              color: VdColors.textOnDark,
+              color: VdCores.textoSobreEscuro,
               tooltip: 'Ajuda de gestos',
               onPressed: onAjudaGestos,
             ),
             IconButton(
               icon: const Icon(Icons.call_end),
-              color: VdColors.error,
+              color: VdCores.erro,
               tooltip: 'Desconectar',
               onPressed: onDesconectar,
             ),
@@ -555,20 +555,20 @@ class VdMouseFlutuante extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: VdColors.petrolLight,
-      shape: const RoundedRectangleBorder(borderRadius: VdRadius.cardAll),
+      color: VdCores.petroleoClaro,
+      shape: const RoundedRectangleBorder(borderRadius: VdRaios.cartaoBordas),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
             icon: const Icon(Icons.mouse_outlined),
-            color: VdColors.textOnDark,
+            color: VdCores.textoSobreEscuro,
             tooltip: 'Clique',
             onPressed: onCliqueEsquerdo,
           ),
           IconButton(
             icon: const Icon(Icons.ads_click),
-            color: VdColors.textOnDark,
+            color: VdCores.textoSobreEscuro,
             tooltip: 'Clique direito',
             onPressed: onCliqueDireito,
           ),
@@ -594,13 +594,13 @@ class VdAjudaGestos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(VdSpacing.lg),
+      padding: const EdgeInsets.all(VdEspacamentos.g),
       children: [
         const Text(
           'Gestos da sessão',
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
         ),
-        const SizedBox(height: VdSpacing.md),
+        const SizedBox(height: VdEspacamentos.m),
         for (final (icone, texto) in _gestos)
           ListTile(leading: Icon(icone), title: Text(texto)),
       ],
@@ -648,7 +648,7 @@ class VdArquivosMobile extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(VdSpacing.md),
+          padding: const EdgeInsets.all(VdEspacamentos.m),
           child: Row(
             children: [
               Expanded(
@@ -659,7 +659,7 @@ class VdArquivosMobile extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-              VdSecondaryButton(
+              VdBotaoSecundario(
                 label: painel == VdPainelArquivosMobile.local
                     ? 'Ver remoto'
                     : 'Ver local',
