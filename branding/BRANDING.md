@@ -1689,3 +1689,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 
 - Novo `recriacao/cliente/vd_cliente_cursor.py` (original, ESPEC-03 secoes 3/4/8): cursor fora do video — forma validada (BGRA ou nome do sistema, hotspot dentro) em cache LRU por id (padrao 32), posicao com sequencia propria, visibilidade separada e troca de monitor reenviando a posicao no referencial do novo. 21 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual (pausa do design); nenhum build disparado.
 - Commits: codigo 6765e8d251d50632b9d79a98b2386bd8dc74fe70, README cliente 90f68ae39edbae8000aaffb83d83f524899d02dd.
+
+## Ciclo 20/12/2026 07:32 — rodada (c) admin/assistente: contexto minimo do assistente
+
+- Pesquisa: FAQ de seguranca e privacidade da IA do TeamViewer (teamviewer.com): o Tia so usa contexto limitado do aparelho e capturas quando o usuario dispara, e nao coleta o que foi digitado, conteudo do usuario nem documentos pessoais. Ideia aplicada: contexto minimo, por categoria liberada e coleta sob pedido, com categorias que nunca entram.
+- Novo `recriacao/assistente/vd_assistente_contexto.py` (original, da ESPEC-04): politica no diretorio de dados do usuario, fora do repo — nenhuma categoria liberada por padrao (sistema, processos, servicos, registros, tela), coleta so de categoria liberada e so quando registrada na hora, proibidas fixas (teclas digitadas, documentos, area de transferencia), validade de 1 a 30 minutos por coleta (padrao 5), encerrar a sessao apaga as coletas dela e o modulo nunca le a chave. Testado localmente: 16 verificacoes passaram.
+- Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
