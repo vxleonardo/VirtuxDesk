@@ -38,6 +38,7 @@ rodada, fechando a frente.
 | `vd_captura.py` | Núcleo: `Quadro`, interface `FonteQuadro`, `FonteSimulada` (quadros sintéticos determinísticos) e `DetectorMudancas` (grade + hash por bloco + estatísticas). |
 | `vd_captura_windows.py` | Backend Windows via GDI (`BitBlt` + `GetDIBits`) só com `ctypes`: captura a tela virtual inteira em BGRA top-down, recria o bitmap se a resolução mudar e libera os recursos GDI na ordem certa. Guarda de plataforma: fora do Windows, instanciar levanta `ErroPlataforma` com mensagem clara. |
 | `vd_captura_ritmo.py` | Laco de captura com 'tente de novo' e ritmo adaptativo: sinal de quadro nao pronto (None ou excecao `quadro_nao_pronto`) com espera crescente ate o teto, FPS que desce com a tela parada e volta ao alvo com mudanca relevante, dormir e relogio injetaveis. |
+| `vd_captura_cursor.py` | Captura do cursor do host como canal separado do video: forma (pixels BGRA ou nome do sistema) com id estavel por conteudo, enviada uma vez e reusada por `cursor_usar`, posicao com sequencia propria e visibilidade, no formato exato do `CursorRemoto` do cliente; fonte injetavel falhando fechado. |
 | `vd_injecao.py` | Injeção de entrada, núcleo independente de plataforma: interface `Injetor`, `InjetorSimulado` e `ServicoEntrada` com permissão (somente ver/teclado), sincronia de modificadores e travas, vigia de teclas presas, soltar tudo no fim da sessão ou na queda, mouse relativo por conexão e conversão de coordenadas remoto→host com trava na borda. |
 | `vd_injecao_teclado.py` | Modos de teclado mapa/traduzido/legado com preferência guardada fora do repo (padrão + por aparelho), decisão por evento com queda pro mapa e `VigiaPeriodico` chamando o vigia do serviço. |
 | `vd_injecao_posix.py` | Backends macOS (CGEvent), Linux X11 (XTest), Wayland (uinput) e Android (acessibilidade) atras da mesma interface, camada baixa injetavel falhando fechado sem ela; Android recusa tecla fisica. |
@@ -110,7 +111,7 @@ rodada, fechando a frente.
   verificacoes locais passaram, incluindo interop com FonteSimulada
   e DetectorMudancas reais.
 - Conversão BGRA → YUV (I420/I444) e os codecs (VP8/VP9, AV1, H264/H265).
-- Cursor como canal separado (forma e posição), fora do vídeo.
+- ~~Cursor como canal separado (forma e posição), fora do vídeo~~: feito (ciclo de 20/12/2026 18:52, `vd_captura_cursor.py`): CapturaCursorHost com fonte injetavel, forma nova uma unica vez, reuso por cursor_usar, posicao com sequencia propria e cursor_visivel; 22 verificacoes locais passaram, incluindo interop com o CursorRemoto real do cliente. A leitura do cursor do sistema por plataforma fica pra prova na maquina real.
 - ~~Um capturador por monitor com índice próprio~~: feito (ciclo de
   20/12/2026 18:22, `vd_captura_monitores.py`): GerenciadorCapturaMonitores
   com enumeracao e fabrica de fonte injetaveis, fonte aberta sob demanda
