@@ -181,26 +181,26 @@ class VdBolhaChat extends StatelessWidget {
     final bool escuro =
         Theme.of(context).brightness == Brightness.dark;
     final Color fundo = direita
-        ? VdColors.petrol
-        : (escuro ? VdColors.darkSurface : VdColors.surface);
+        ? VdCores.petroleo
+        : (escuro ? VdCores.superficieEscura : VdCores.superficie);
     final Color corTexto =
-        direita ? VdColors.textOnDark : (escuro ? VdColors.textOnDark : VdColors.textDark);
+        direita ? VdCores.textoSobreEscuro : (escuro ? VdCores.textoSobreEscuro : VdCores.textoEscuro);
     final String hora = vdFormatarHoraMensagem(mensagem.hora);
     return Align(
       alignment: direita ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         constraints: const BoxConstraints(maxWidth: 420),
         margin: const EdgeInsets.symmetric(
-          horizontal: VdSpacing.md,
-          vertical: VdSpacing.xs,
+          horizontal: VdEspacamentos.m,
+          vertical: VdEspacamentos.pp,
         ),
-        padding: const EdgeInsets.all(VdSpacing.md),
+        padding: const EdgeInsets.all(VdEspacamentos.m),
         decoration: BoxDecoration(
           color: fundo,
-          borderRadius: VdRadius.cardAll,
+          borderRadius: VdRaios.cartaoBordas,
           border: direita
               ? null
-              : Border.all(color: VdColors.border),
+              : Border.all(color: VdCores.borda),
         ),
         child: Column(
           crossAxisAlignment:
@@ -208,13 +208,13 @@ class VdBolhaChat extends StatelessWidget {
           children: <Widget>[
             Text(mensagem.texto, style: TextStyle(color: corTexto)),
             if (hora.isNotEmpty) ...<Widget>[
-              const SizedBox(height: VdSpacing.xs),
+              const SizedBox(height: VdEspacamentos.pp),
               Text(
                 hora,
                 style: TextStyle(
                   color: corTexto.withValues(alpha: 0.7),
                   fontSize: 11,
-                  fontFeatures: VdType.tabularFigures,
+                  fontFeatures: VdTipografia.algarismosTabulares,
                 ),
               ),
             ],
@@ -250,15 +250,15 @@ class VdBotaoChat extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: const BoxDecoration(
-                color: VdColors.error,
+                color: VdCores.erro,
                 borderRadius: BorderRadius.all(Radius.circular(9)),
               ),
               child: Text(
                 naoLidas > 99 ? '99+' : '$naoLidas',
                 style: const TextStyle(
-                  color: VdColors.textOnDark,
+                  color: VdCores.textoSobreEscuro,
                   fontSize: 10,
-                  fontFeatures: VdType.tabularFigures,
+                  fontFeatures: VdTipografia.algarismosTabulares,
                 ),
               ),
             ),
@@ -312,7 +312,7 @@ class _VdPainelChatState extends State<VdPainelChat> {
                 ),
         ),
         Padding(
-          padding: const EdgeInsets.all(VdSpacing.md),
+          padding: const EdgeInsets.all(VdEspacamentos.m),
           child: Row(
             children: <Widget>[
               Expanded(
@@ -325,7 +325,7 @@ class _VdPainelChatState extends State<VdPainelChat> {
                   onSubmitted: (String _) => _enviar(),
                 ),
               ),
-              const SizedBox(width: VdSpacing.sm),
+              const SizedBox(width: VdEspacamentos.p),
               IconButton(
                 onPressed: vdPodeEnviarChat(_campo.text) ? _enviar : null,
                 tooltip: 'Enviar',
@@ -362,19 +362,19 @@ class VdBotaoGravar extends StatelessWidget {
       icon: Icon(
         Icons.fiber_manual_record,
         size: 14,
-        color: gravando ? VdColors.error : null,
+        color: gravando ? VdCores.erro : null,
       ),
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           const Text('REC'),
           if (gravando) ...<Widget>[
-            const SizedBox(width: VdSpacing.xs),
+            const SizedBox(width: VdEspacamentos.pp),
             Container(
               width: 8,
               height: 8,
               decoration: const BoxDecoration(
-                color: VdColors.error,
+                color: VdCores.erro,
                 shape: BoxShape.circle,
               ),
             ),
