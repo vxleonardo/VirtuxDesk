@@ -60,7 +60,19 @@ especificação; a implementação é nova.
   fechada). `prever_direto()` estima o furo entre dois tipos e
   `TesteNat` conduz a sondagem injetavel com cache curto (padrao
   300 s) e falhas contadas sem derrubar. 24 verificacoes locais
-  passaram. Falta a sondagem UDP real atras da injecao (neste
+  passaram. Sondagem UDP real atras da injecao FEITA (ciclo de
+  20/12/2026 14:22, `vd_encontro_nat_udp.py`).
+
+- **`vd_encontro_nat_udp.py`** — a sondagem UDP real do teste de
+  NAT (ciclo de 20/12/2026 14:22, RFC 5389/5780): pedido de
+  ligacao STUN de 20 bytes com transacao aleatoria, um unico
+  soquete UDP compartilhado pros dois servidores (sem isso a
+  comparacao cone/simetrico nao vale), leitura do XOR-MAPPED-
+  ADDRESS com queda pro MAPPED-ADDRESS, fabrica de soquete
+  injetavel e falha devolvendo None pro TesteNat contar. 15
+  verificacoes locais passaram, incluindo a classificacao de
+  ponta a ponta com o TesteNat real sobre soquete falso; a prova
+  com UDP de verdade fica pra maquina do prestador (neste
   ambiente o UDP sai com EPERM, como no transporte UDP).
 
 ## Como se liga no conjunto
@@ -181,8 +193,10 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 ## O que falta
 
 - ~~Teste de NAT do encontro~~: feito (ciclo de 20/12/2026
-  08:22, `vd_encontro_nat.py`); falta so a sondagem UDP real
-  atras da injecao.
+  08:22, `vd_encontro_nat.py`); sondagem UDP real atras da
+  injecao feita no ciclo de 20/12/2026 14:22
+  (`vd_encontro_nat_udp.py`); falta so a prova com UDP de
+  verdade na maquina do prestador.
 - ~~Ligar uma biblioteca WebRTC real atras do backend~~: feito
   (ciclo de 20/12/2026 13:42, `vd_webrtc_backend.py`); ponte
   asyncio do aiortc feita no ciclo de 20/12/2026 14:02
