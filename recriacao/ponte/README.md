@@ -65,11 +65,35 @@ cliente de sessão recriado).
   monitor, clipboard, encerramento falhando fechado depois e senha
   errada recusada. 19 verificações passaram.
 
+## Backend ligado: grupo main
+
+Arquivo: `vd_ponte_principal.py` (original, sem dependencias alem da
+fundacao recriada).
+
+- `BackendPrincipal` liga a configuracao do aparelho e a identidade
+  reais atras do inventario: 10 funcoes `main_*` (versao, estado,
+  meu ID, UUID, identidade publica, opcoes e opcao — sincronas;
+  definir opcao, definir opcoes em lote e trocar ID — assincronas).
+- So a parte publica da identidade sai: chave publica e impressao
+  digital curta. A semente/chave privada nunca passa pela ponte.
+- Opcoes em conjunto fechado (servidor, qualidade padrao, gravar
+  sessao): nome com cara de segredo ou desconhecido recusado, lote
+  atomico (valida tudo antes de aplicar e salvar uma vez) e escrita
+  que falha restaura o valor anterior.
+- Validado com os nucleos reais da fundacao em pasta temporaria:
+  leituras coerentes, opcao persistida, lote invalido sem aplicar
+  nada, troca de ID persistida e ID invalido recusado. 23
+  verificacoes passaram.
+
+
 ## O que falta
 
-- Ligar os grupos restantes (main, cm, util) atrás do inventário,
-  conferindo função a função. O grupo session já está ligado
-  (acima).
+- Ligar os grupos restantes (cm, util) atrás do inventário,
+  conferindo função a função. Os grupos session e main já estão
+  ligados (acima). Das funcoes main da especificacao, pares
+  recentes/favoritos/LAN, descoberta, proxy e servidor de API
+  seguem pendentes: dependem de nucleos que ainda nao existem
+  na recriacao.
 - Transporte de eventos em tempo real pra tela (hoje é fila local
   com cursor, igual ao padrão das outras pontes da recriação).
 - Geração dos vínculos Dart/Rust equivalentes quando a interface
