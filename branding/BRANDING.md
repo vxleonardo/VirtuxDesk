@@ -1402,3 +1402,5 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/common.dart` — `cardTheme` novo nos dois temas com tokens vd (`vdSurface` com sombra `vdPetrol` a 18% no claro; `vdDarkSurface` com sombra `vdPetrolDeep` a 55% no escuro), no lugar do tom padrão dos cartões. Sem layout, opção, chave ou FFI alterados.
 - Commit: 8ec7ec21cbb4ff137fb7e3034e5cc5c4b6ed4259
 - Build: nenhum disparado (só segunda 21/12).
+
+- 19/12/2026 22:57 (correcao do Leozera, fora do ciclo): campo de selecao (ComboBox) agora segue o mesmo fluxo dos inputs, mesmo preenchimento, borda e raio nos temas claro e escuro, menu aberto arredondado igual ao campo, e dropdownMenuTheme novo nos dois temas. Ciclo redirecionado: sem mais botoes de copiar/colar/limpar; foco em consistencia e problemas reais. Commit 083c2dc.
