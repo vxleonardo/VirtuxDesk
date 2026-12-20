@@ -232,7 +232,23 @@ relógio injetável, só pra frente. Validado localmente com 19
 verificações antes de subir, incluindo interoperação com a captura
 simulada, o detector, o codificador CRU e o servidor de sessão reais.
 Falta: ligar uma fonte de captura de verdade (GDI/DXGI) nesta bomba na
-máquina do prestador e o laço com prazo/ritmo de quadros por segundo.
+máquina do prestador.
+
+## Ritmo de quadros do servidor de sessão
+
+Arquivo: `vd_servidor_ritmo.py` (um arquivo só, sem dependências),
+escrito do zero a partir da ESPEC-03 §3/§6. É o laço com ritmo em
+volta da bomba de quadros: chama `passo()` da bomba (objeto com
+`passo()` ou função), dorme só o resto do intervalo do ritmo atual
+pela função de dormir injetável e adapta o ritmo pelo resultado —
+passo lento ou com falha baixa um degrau (padrão 5), sequência boa
+(padrão 3 passos publicados, `sem_mudanca` ou `sem_receptor`) sobe um
+degrau, sempre entre o mínimo (padrão 5) e o alvo (padrão 30, faixa
+1 a 60). Relógio injetável só pra frente, rótulo com cara de segredo
+recusado, só contadores no resumo — nenhum quadro ou pacote guardado.
+Validado localmente com 24 verificações antes de subir, incluindo
+interoperação com a `BombaQuadros` real. Falta: fonte GDI/DXGI na
+bomba e libvpx/FFmpeg atrás da fábrica do codificador.
 
 ## Servidor de relé de tráfego (o nosso hbbr)
 
