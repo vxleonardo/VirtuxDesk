@@ -1418,3 +1418,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: novo `recriacao/assistente/vd_assistente_privacidade.py` (original, da ESPEC-04) — portão de envio do assistente: acha CPF, cartão, chave de API e senha no texto, bloqueia (padrão) ou mascara pela política do painel, e exige o consentimento desta sessão, que acaba junto com ela; política no diretório de dados do usuário, fora do repo. 17 verificações locais passaram. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
 - Commit: e487b185a3d7ba0baf34ab8a11754cc82b1eeab9
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 23:22 — recriação interface passo 11 (mobile)
+
+- Novo `recriacao/interface/lib/vd_mobile.dart` (original, da ESPEC-05 §4): home mobile com abas inferiores e rótulo por aba, conexão com leitura de QR, alerta de golpe com contagem regressiva, compartilhar tela com permissões do Android, barra da sessão mobile, mouse flutuante, ajuda de gestos, configurações em 8 seções e arquivos com um painel por vez. Tokens vd também no mobile, como manda a especificação.
+- Nenhuma função, opção, chave ou FFI do produto alterada; nenhum build disparado (só segunda 21/12).
