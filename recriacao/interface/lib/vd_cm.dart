@@ -175,11 +175,11 @@ class VdPainelClienteCm extends StatelessWidget {
           Row(
             children: <Widget>[
               CircleAvatar(
-                backgroundColor: VdColors.petrol,
-                foregroundColor: VdColors.textOnDark,
+                backgroundColor: VdCores.petroleo,
+                foregroundColor: VdCores.textoSobreEscuro,
                 child: Text(vdInicialCliente(cliente.nome)),
               ),
-              const SizedBox(width: VdSpacing.md),
+              const SizedBox(width: VdEspacamentos.m),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,10 +187,10 @@ class VdPainelClienteCm extends StatelessWidget {
                     Text(
                       cliente.nome,
                       style: const TextStyle(
-                        fontFamily: VdType.fontFamily,
+                        fontFamily: VdTipografia.familiaFonte,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: VdColors.textDark,
+                        color: VdCores.textoEscuro,
                       ),
                     ),
                     Row(
@@ -199,10 +199,10 @@ class VdPainelClienteCm extends StatelessWidget {
                         Text(
                           'ID ${cliente.idRemoto}',
                           style: const TextStyle(
-                            fontFamily: VdType.fontFamily,
+                            fontFamily: VdTipografia.familiaFonte,
                             fontSize: 13,
-                            color: VdColors.textSecondary,
-                            fontFeatures: VdType.tabularFigures,
+                            color: VdCores.textoSecundario,
+                            fontFeatures: VdTipografia.algarismosTabulares,
                           ),
                         ),
                         IconButton(
@@ -220,19 +220,19 @@ class VdPainelClienteCm extends StatelessWidget {
                     ? vdFormatarDuracaoCm(cliente.duracao)
                     : 'Aguardando aceite',
                 style: const TextStyle(
-                  fontFamily: VdType.fontFamily,
+                  fontFamily: VdTipografia.familiaFonte,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: VdColors.textDark,
-                  fontFeatures: VdType.tabularFigures,
+                  color: VdCores.textoEscuro,
+                  fontFeatures: VdTipografia.algarismosTabulares,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: VdSpacing.md),
+          const SizedBox(height: VdEspacamentos.m),
           Wrap(
-            spacing: VdSpacing.lg,
-            runSpacing: VdSpacing.sm,
+            spacing: VdEspacamentos.g,
+            runSpacing: VdEspacamentos.p,
             children: <Widget>[
               for (final VdPermissaoDef p in visiveis)
                 SizedBox(
@@ -248,50 +248,50 @@ class VdPainelClienteCm extends StatelessWidget {
             ],
           ),
           if (cliente.chamada != VdEstadoChamadaCm.nenhuma) ...<Widget>[
-            const SizedBox(height: VdSpacing.md),
+            const SizedBox(height: VdEspacamentos.m),
             Row(
               children: <Widget>[
-                const Icon(Icons.call, size: 18, color: VdColors.accent),
-                const SizedBox(width: VdSpacing.sm),
+                const Icon(Icons.call, size: 18, color: VdCores.destaque),
+                const SizedBox(width: VdEspacamentos.p),
                 Expanded(
                   child: Text(
                     cliente.chamada == VdEstadoChamadaCm.chegando
                         ? 'Chamada de voz chegando'
                         : 'Chamada de voz em andamento',
                     style: const TextStyle(
-                      fontFamily: VdType.fontFamily,
+                      fontFamily: VdTipografia.familiaFonte,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: VdColors.textDark,
+                      color: VdCores.textoEscuro,
                     ),
                   ),
                 ),
                 if (cliente.chamada == VdEstadoChamadaCm.chegando) ...<Widget>[
-                  VdPrimaryButton(
+                  VdBotaoPrimario(
                     label: 'Aceitar chamada',
                     onPressed: onAceitarChamada,
                   ),
-                  const SizedBox(width: VdSpacing.sm),
-                  VdSecondaryButton(
+                  const SizedBox(width: VdEspacamentos.p),
+                  VdBotaoSecundario(
                     label: 'Recusar chamada',
                     onPressed: onRecusarChamada,
                   ),
                 ] else
-                  VdSecondaryButton(
+                  VdBotaoSecundario(
                     label: 'Encerrar chamada',
                     onPressed: onEncerrarChamada,
                   ),
               ],
             ),
           ],
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           if (!cliente.conectado)
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
-                VdSecondaryButton(label: 'Cancelar', onPressed: onCancelar),
-                const SizedBox(width: VdSpacing.sm),
-                VdPrimaryButton(
+                VdBotaoSecundario(label: 'Cancelar', onPressed: onCancelar),
+                const SizedBox(width: VdEspacamentos.p),
+                VdBotaoPrimario(
                   label: vdRotuloAceite(cliente),
                   onPressed: onAceitar,
                 ),
@@ -301,18 +301,18 @@ class VdPainelClienteCm extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: <Widget>[
-                VdSecondaryButton(
+                VdBotaoSecundario(
                   label: cliente.naoLidasChat > 0
                       ? 'Chat (${cliente.naoLidasChat})'
                       : 'Chat',
                   onPressed: onAbrirChat,
                 ),
                 if (cliente.podeElevar && !cliente.elevado) ...<Widget>[
-                  const SizedBox(width: VdSpacing.sm),
-                  VdSecondaryButton(label: 'Elevar', onPressed: onElevar),
+                  const SizedBox(width: VdEspacamentos.p),
+                  VdBotaoSecundario(label: 'Elevar', onPressed: onElevar),
                 ],
-                const SizedBox(width: VdSpacing.sm),
-                VdPrimaryButton(
+                const SizedBox(width: VdEspacamentos.p),
+                VdBotaoPrimario(
                   label: 'Desconectar',
                   onPressed: onDesconectar,
                 ),
@@ -357,11 +357,11 @@ class VdJanelaCm extends StatelessWidget {
                 Text(
                   'Seu ID: $meuId',
                   style: const TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: VdColors.textDark,
-                    fontFeatures: VdType.tabularFigures,
+                    color: VdCores.textoEscuro,
+                    fontFeatures: VdTipografia.algarismosTabulares,
                   ),
                 ),
                 IconButton(
@@ -371,23 +371,23 @@ class VdJanelaCm extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: VdSpacing.sm),
+            const SizedBox(height: VdEspacamentos.p),
             Text(
               estadoServico.rotulo,
               style: const TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 13,
-                color: VdColors.textSecondary,
+                color: VdCores.textoSecundario,
               ),
             ),
-            const SizedBox(height: VdSpacing.sm),
+            const SizedBox(height: VdEspacamentos.p),
             const Text(
               'Nenhum cliente conectado agora. Quem pedir acesso '
               'aparece aqui pra você aceitar.',
               style: TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 13,
-                color: VdColors.textSecondary,
+                color: VdCores.textoSecundario,
               ),
             ),
           ],
@@ -399,7 +399,7 @@ class VdJanelaCm extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         for (int i = 0; i < clientes.length; i++) ...<Widget>[
-          if (i > 0) const SizedBox(height: VdSpacing.lg),
+          if (i > 0) const SizedBox(height: VdEspacamentos.g),
           painelBuilder?.call(clientes[i]) ??
               VdPainelClienteCm(cliente: clientes[i]),
         ],
