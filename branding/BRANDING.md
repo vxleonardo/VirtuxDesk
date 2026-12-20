@@ -2035,3 +2035,8 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 
 - Novo `recriacao/captura/vd_captura_monitores.py` (original, ESPEC-03): um capturador por monitor com indice proprio, fonte sob demanda reutilizada, selecao com padrao no principal, topologia que fecha fonte de monitor sumido ou redimensionado, falha fechado sem fabrica e segredo recusado. 21 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI alterada; nenhuma alteracao visual (pausa do design); nenhum build disparado.
 - Commits: codigo d8cbed10d0e486b4f9ed25b858e9a265e4573288, README 38d9a4901597cf8ecd7f8dc8ef3b23d6b6b2602f.
+
+## Ciclo 20/12/2026 18:32 - rodada (c) admin/assistente: plano aprovado antes de executar
+- Pesquisa: guias de agentes com humano no circuito (aigentmode.com, "Human in the loop: add approval steps to AI agents", dez/2026): alem de aprovar cada acao, existe aprovar o PLANO inteiro - o agente escreve os passos, a pessoa revisa, edita ou recusa, e so entao ele roda; editar o plano depois de aprovado exige aprovacao nova.
+- Novo `recriacao/assistente/vd_assistente_plano.py` (original, da ESPEC-04) - plano de 1 a 20 passos (passo sensivel marcavel), rascunho -> aguardando -> aprovado, aprovacao amarrada ao texto exato por impressao sha256 (editar/remover desfaz a aprovacao e zera o progresso), conclusao so na ordem, falha no passo atual com motivo, recusa com motivo, totais; em `assistente-plano.json` fora do repo (0600), segredo recusado, nunca le a chave nem executa passo nenhum. 26 verificacoes locais passaram. README do assistente atualizado (item 74). Nenhuma funcao/opcao/chave/FFI alterada; nenhum backend; nenhuma alteracao visual (pausa do design).
+- Commits: ver LOG do ciclo. Nenhum build disparado (so segunda 21/12).
