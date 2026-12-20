@@ -92,3 +92,11 @@ Passo 8, chat e gravação: FEITO em `lib/vd_chat.dart`
 `VdBotaoGravar` REC com indicador e `VdOpcoesGravacao`). Depois,
 na ordem: janelas secundárias (9), instalador (10), mobile (11) e
 tema escuro completo com auditoria final tela a tela (12).
+
+Passo 9, janelas secundárias: FEITO em `lib/vd_secundarias.dart`
+(`VdJanelaArquivos` com dois painéis e fila com progresso, erro e
+cancelar, `VdJanelaCamera` com girar e qualidade, `VdJanelaTerminal`
+com várias abas por sessão, `VdJanelaTunel` com formulário validado
+e lista de ativos, `VdPaginaAtalhos` de consulta). Depois, na ordem:
+instalador (10), mobile (11) e tema escuro completo com auditoria
+final tela a tela (12).
