@@ -165,19 +165,19 @@ class VdSeloEstado extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final cor = !conforme
-        ? VdColors.error
+        ? VdCores.erro
         : dark
-            ? VdColors.lime
-            : VdColors.idColor;
+            ? VdCores.lima
+            : VdCores.corId;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(conforme ? Icons.check_circle_outline : Icons.error_outline,
             size: 16, color: cor),
-        const SizedBox(width: VdSpacing.xs),
+        const SizedBox(width: VdEspacamentos.pp),
         Text(vdRotuloEstadoTela(estado),
             style: TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: cor)),
@@ -205,9 +205,9 @@ class VdEstadoDeTela extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final corTexto = dark ? VdColors.textOnDark : VdColors.textDark;
+    final corTexto = dark ? VdCores.textoSobreEscuro : VdCores.textoEscuro;
     final corSecundaria =
-        dark ? VdColors.textOnDark.withOpacity(0.7) : VdColors.textSecondary;
+        dark ? VdCores.textoSobreEscuro.withOpacity(0.7) : VdCores.textoSecundario;
     Widget simbolo;
     switch (estado) {
       case VdEstadoTela.vazio:
@@ -215,7 +215,7 @@ class VdEstadoDeTela extends StatelessWidget {
         break;
       case VdEstadoTela.erro:
         simbolo =
-            const Icon(Icons.error_outline, size: 40, color: VdColors.error);
+            const Icon(Icons.error_outline, size: 40, color: VdCores.erro);
         break;
       case VdEstadoTela.espera:
         simbolo = SizedBox(
@@ -223,32 +223,32 @@ class VdEstadoDeTela extends StatelessWidget {
           height: 32,
           child: CircularProgressIndicator(
               strokeWidth: 3,
-              color: dark ? VdColors.lime : VdColors.petrol),
+              color: dark ? VdCores.lima : VdCores.petroleo),
         );
         break;
       case VdEstadoTela.normal:
         simbolo = Icon(Icons.check_circle_outline,
-            size: 40, color: dark ? VdColors.lime : VdColors.idColor);
+            size: 40, color: dark ? VdCores.lima : VdCores.corId);
         break;
     }
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(VdSpacing.xl),
+        padding: const EdgeInsets.all(VdEspacamentos.gg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             simbolo,
-            const SizedBox(height: VdSpacing.md),
+            const SizedBox(height: VdEspacamentos.m),
             Text(mensagem,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: corTexto)),
             if (estado == VdEstadoTela.erro && onTentarDeNovo != null) ...[
-              const SizedBox(height: VdSpacing.md),
-              VdSecondaryButton(
+              const SizedBox(height: VdEspacamentos.m),
+              VdBotaoSecundario(
                   label: 'Tentar novamente', onPressed: onTentarDeNovo),
             ],
           ],
@@ -281,32 +281,32 @@ class VdLinhaAuditoria extends StatelessWidget {
               Expanded(
                 child: Text(vdRotuloSuperficie(superficie),
                     style: TextStyle(
-                        fontFamily: VdType.fontFamily,
+                        fontFamily: VdTipografia.familiaFonte,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color:
-                            dark ? VdColors.textOnDark : VdColors.textDark)),
+                            dark ? VdCores.textoSobreEscuro : VdCores.textoEscuro)),
               ),
               Icon(Icons.dark_mode_outlined,
                   size: 16,
                   color: escuroOk
-                      ? (dark ? VdColors.lime : VdColors.idColor)
-                      : VdColors.warn),
-              const SizedBox(width: VdSpacing.xs),
+                      ? (dark ? VdCores.lima : VdCores.corId)
+                      : VdCores.aviso),
+              const SizedBox(width: VdEspacamentos.pp),
               Text(escuroOk ? 'Escuro conferido' : 'Escuro pendente',
                   style: TextStyle(
-                      fontFamily: VdType.fontFamily,
+                      fontFamily: VdTipografia.familiaFonte,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: escuroOk
-                          ? (dark ? VdColors.lime : VdColors.idColor)
-                          : VdColors.warn)),
+                          ? (dark ? VdCores.lima : VdCores.corId)
+                          : VdCores.aviso)),
             ],
           ),
-          const SizedBox(height: VdSpacing.sm),
+          const SizedBox(height: VdEspacamentos.p),
           Wrap(
-            spacing: VdSpacing.md,
-            runSpacing: VdSpacing.xs,
+            spacing: VdEspacamentos.m,
+            runSpacing: VdEspacamentos.pp,
             children: [
               for (final item in itensDaSuperficie)
                 VdSeloEstado(estado: item.estado, conforme: item.conforme),
@@ -335,45 +335,45 @@ class VdPaginaAuditoria extends StatelessWidget {
           mensagem: 'Nenhuma conferência registrada ainda');
     }
     final pendencias = vdPendenciasAuditoria(itens);
-    final corTexto = dark ? VdColors.textOnDark : VdColors.textDark;
+    final corTexto = dark ? VdCores.textoSobreEscuro : VdCores.textoEscuro;
     return ListView(
-      padding: const EdgeInsets.all(VdSpacing.lg),
+      padding: const EdgeInsets.all(VdEspacamentos.g),
       children: [
         Text(vdResumoAuditoria(itens),
             style: TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: corTexto)),
-        const SizedBox(height: VdSpacing.xs),
+        const SizedBox(height: VdEspacamentos.pp),
         Text(
             vdProntaParaEntrega(itens)
                 ? 'Auditoria completa, sem pendências'
                 : '${pendencias.length} pendências pra fechar a auditoria',
             style: TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: dark
-                    ? VdColors.textOnDark.withOpacity(0.7)
-                    : VdColors.textSecondary)),
-        const SizedBox(height: VdSpacing.lg),
+                    ? VdCores.textoSobreEscuro.withOpacity(0.7)
+                    : VdCores.textoSecundario)),
+        const SizedBox(height: VdEspacamentos.g),
         for (final superficie in vdSuperficiesObrigatorias()) ...[
           if (itens.any((i) => i.superficie == superficie)) ...[
             VdLinhaAuditoria(
                 itensDaSuperficie:
                     itens.where((i) => i.superficie == superficie).toList()),
-            const SizedBox(height: VdSpacing.md),
+            const SizedBox(height: VdEspacamentos.m),
           ],
         ],
         if (pendencias.isNotEmpty) ...[
-          const SizedBox(height: VdSpacing.sm),
+          const SizedBox(height: VdEspacamentos.p),
           for (final pendencia in pendencias)
             Padding(
-              padding: const EdgeInsets.only(bottom: VdSpacing.xs),
+              padding: const EdgeInsets.only(bottom: VdEspacamentos.pp),
               child: Text('• $pendencia',
                   style: TextStyle(
-                      fontFamily: VdType.fontFamily,
+                      fontFamily: VdTipografia.familiaFonte,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       color: corTexto)),
