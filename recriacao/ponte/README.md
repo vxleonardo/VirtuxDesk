@@ -164,11 +164,26 @@ do nucleo de descoberta recriado).
   e caminhos sincrono/assincrono trocados recusados. 23
   verificacoes passaram.
 
+## Pares recentes e favoritos na ponte
+
+Arquivo: `vd_ponte_pares.py` (original, sem dependencias alem do
+nucleo `vd_pares` do transporte).
+
+- BackendPares com 7 funcoes main_* atras da PonteFFI: estado,
+  recentes e favoritos (com busca) sincronas; registrar uso, definir
+  favorito, remover do catalogo e limpar recentes assincronas.
+- Sem catalogo ligado, falha fechado. Identificador validado
+  (digitos, 6 a 12) antes de tocar no nucleo; so dado publico.
+- Validado com CatalogoPares e PonteFFI reais: registrar uso pela
+  ponte aparece nos recentes, favorito aparece nos favoritos e
+  backend sem nucleo falha fechado. 21 verificacoes locais no total
+  (nucleo + ponte) passaram.
+
 ## O que falta
 
-- Das funcoes main da especificacao, pares recentes/favoritos,
-  proxy e servidor de API seguem pendentes: dependem de nucleos
-  que ainda nao existem na recriacao. A grade de permissoes do CM
+- Das funcoes main da especificacao, proxy e servidor de API
+  seguem pendentes: dependem de nucleos que ainda nao existem na
+  recriacao. Pares recentes/favoritos foram ligados (secao acima). A grade de permissoes do CM
   e a descoberta LAN ja foram ligadas (secoes acima).
 - Transporte de eventos em tempo real pra tela (hoje é fila local
   com cursor, igual ao padrão das outras pontes da recriação).
