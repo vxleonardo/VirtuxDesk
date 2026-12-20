@@ -189,22 +189,22 @@ class VdPainelArquivos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool escuro = Theme.of(context).brightness == Brightness.dark;
-    final Color fundo = escuro ? VdColors.darkSurface : VdColors.surface;
-    final Color texto = escuro ? VdColors.textOnDark : VdColors.textDark;
+    final Color fundo = escuro ? VdCores.superficieEscura : VdCores.superficie;
+    final Color texto = escuro ? VdCores.textoSobreEscuro : VdCores.textoEscuro;
     final bool local = lado == VdLadoArquivos.local;
     return Container(
       decoration: BoxDecoration(
         color: fundo,
-        borderRadius: VdRadius.cardAll,
+        borderRadius: VdRaios.cartaoBordas,
         border: Border.all(
-          color: escuro ? VdColors.petrolLight : VdColors.border,
+          color: escuro ? VdCores.petroleoClaro : VdCores.borda,
         ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.all(VdSpacing.sm),
+            padding: const EdgeInsets.all(VdEspacamentos.p),
             child: Row(
               children: <Widget>[
                 IconButton(
@@ -250,7 +250,7 @@ class VdPainelArquivos extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: VdSpacing.md),
+            padding: const EdgeInsets.symmetric(horizontal: VdEspacamentos.m),
             child: Text(
               trilha.isEmpty ? caminhoTexto : trilha.join(' / '),
               style: TextStyle(color: texto, fontSize: 12),
@@ -265,8 +265,8 @@ class VdPainelArquivos extends StatelessWidget {
                       'Pasta vazia',
                       style: TextStyle(
                         color: escuro
-                            ? VdColors.textOnDark
-                            : VdColors.textSecondary,
+                            ? VdCores.textoSobreEscuro
+                            : VdCores.textoSecundario,
                         fontSize: 13,
                       ),
                     ),
@@ -279,7 +279,7 @@ class VdPainelArquivos extends StatelessWidget {
                       return ListTile(
                         dense: true,
                         selected: marcado,
-                        selectedTileColor: VdColors.lime.withOpacity(0.14),
+                        selectedTileColor: VdCores.lima.withOpacity(0.14),
                         leading: Icon(
                           entrada.pasta
                               ? Icons.folder_outlined
@@ -299,7 +299,7 @@ class VdPainelArquivos extends StatelessWidget {
                           style: TextStyle(
                             color: texto,
                             fontSize: 12,
-                            fontFeatures: VdType.tabularFigures,
+                            fontFeatures: VdTipografia.algarismosTabulares,
                           ),
                         ),
                         onTap: aoAlternarSelecao == null
@@ -335,7 +335,7 @@ class VdJanelaArquivos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool escuro = Theme.of(context).brightness == Brightness.dark;
-    final Color texto = escuro ? VdColors.textOnDark : VdColors.textDark;
+    final Color texto = escuro ? VdCores.textoSobreEscuro : VdCores.textoEscuro;
     return Column(
       children: <Widget>[
         Expanded(
@@ -343,13 +343,13 @@ class VdJanelaArquivos extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Expanded(child: painelLocal),
-              const SizedBox(width: VdSpacing.md),
+              const SizedBox(width: VdEspacamentos.m),
               Expanded(child: painelRemoto),
             ],
           ),
         ),
         if (fila.isNotEmpty) ...<Widget>[
-          const SizedBox(height: VdSpacing.md),
+          const SizedBox(height: VdEspacamentos.m),
           Row(
             children: <Widget>[
               Text(
@@ -369,7 +369,7 @@ class VdJanelaArquivos extends StatelessWidget {
           ),
           for (final VdItemTransferencia item in fila)
             Padding(
-              padding: const EdgeInsets.only(bottom: VdSpacing.xs),
+              padding: const EdgeInsets.only(bottom: VdEspacamentos.pp),
               child: Row(
                 children: <Widget>[
                   Icon(
@@ -379,12 +379,12 @@ class VdJanelaArquivos extends StatelessWidget {
                     size: 16,
                     color: texto,
                   ),
-                  const SizedBox(width: VdSpacing.sm),
+                  const SizedBox(width: VdEspacamentos.p),
                   Expanded(
                     child: Text(
                       item.erro == null ? item.nome : '${item.nome} — ${item.erro}',
                       style: TextStyle(
-                        color: item.erro == null ? texto : VdColors.error,
+                        color: item.erro == null ? texto : VdCores.erro,
                         fontSize: 12,
                       ),
                       overflow: TextOverflow.ellipsis,
@@ -394,9 +394,9 @@ class VdJanelaArquivos extends StatelessWidget {
                     width: 140,
                     child: LinearProgressIndicator(
                       value: item.progresso,
-                      color: VdColors.lime,
+                      color: VdCores.lima,
                       backgroundColor:
-                          escuro ? VdColors.petrolLight : VdColors.border,
+                          escuro ? VdCores.petroleoClaro : VdCores.borda,
                     ),
                   ),
                   if (item.ativa)
@@ -453,7 +453,7 @@ class VdJanelaCamera extends StatelessWidget {
           ],
         ),
         Expanded(
-          child: Container(color: VdColors.petrolDeep, child: video),
+          child: Container(color: VdCores.petroleoProfundo, child: video),
         ),
       ],
     );
@@ -507,14 +507,14 @@ class VdJanelaTerminal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool escuro = Theme.of(context).brightness == Brightness.dark;
-    final Color texto = escuro ? VdColors.textOnDark : VdColors.textDark;
+    final Color texto = escuro ? VdCores.textoSobreEscuro : VdCores.textoEscuro;
     return Column(
       children: <Widget>[
         Row(
           children: <Widget>[
             for (int i = 0; i < abas.length; i++)
               Padding(
-                padding: const EdgeInsets.only(right: VdSpacing.xs),
+                padding: const EdgeInsets.only(right: VdEspacamentos.pp),
                 child: ChoiceChip(
                   label: Text(
                     abas[i].administrativo
@@ -523,7 +523,7 @@ class VdJanelaTerminal extends StatelessWidget {
                     style: TextStyle(color: texto, fontSize: 12),
                   ),
                   selected: i == ativa,
-                  selectedColor: VdColors.lime.withOpacity(0.25),
+                  selectedColor: VdCores.lima.withOpacity(0.25),
                   onSelected: aoTrocarAba == null
                       ? null
                       : (bool _) => aoTrocarAba!(i),
@@ -537,7 +537,7 @@ class VdJanelaTerminal extends StatelessWidget {
           ],
         ),
         Expanded(
-          child: Container(color: VdColors.petrolDeep, child: corpo),
+          child: Container(color: VdCores.petroleoProfundo, child: corpo),
         ),
       ],
     );
@@ -600,20 +600,20 @@ class VdJanelaTunel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool escuro = Theme.of(context).brightness == Brightness.dark;
-    final Color texto = escuro ? VdColors.textOnDark : VdColors.textDark;
+    final Color texto = escuro ? VdCores.textoSobreEscuro : VdCores.textoEscuro;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         formulario,
         if (erroFormulario != null)
           Padding(
-            padding: const EdgeInsets.only(top: VdSpacing.sm),
+            padding: const EdgeInsets.only(top: VdEspacamentos.p),
             child: Text(
               erroFormulario!,
-              style: const TextStyle(color: VdColors.error, fontSize: 12),
+              style: const TextStyle(color: VdCores.erro, fontSize: 12),
             ),
           ),
-        const SizedBox(height: VdSpacing.lg),
+        const SizedBox(height: VdEspacamentos.g),
         Text(
           'Túneis ativos',
           style: TextStyle(
@@ -624,11 +624,11 @@ class VdJanelaTunel extends StatelessWidget {
         ),
         if (tuneis.isEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: VdSpacing.sm),
+            padding: const EdgeInsets.only(top: VdEspacamentos.p),
             child: Text(
               'Nenhum túnel ativo',
               style: TextStyle(
-                color: escuro ? VdColors.textOnDark : VdColors.textSecondary,
+                color: escuro ? VdCores.textoSobreEscuro : VdCores.textoSecundario,
                 fontSize: 12,
               ),
             ),
@@ -641,7 +641,7 @@ class VdJanelaTunel extends StatelessWidget {
               style: TextStyle(
                 color: texto,
                 fontSize: 13,
-                fontFeatures: VdType.tabularFigures,
+                fontFeatures: VdTipografia.algarismosTabulares,
               ),
             ),
             trailing: IconButton(
@@ -679,7 +679,7 @@ class VdPaginaAtalhos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool escuro = Theme.of(context).brightness == Brightness.dark;
-    final Color texto = escuro ? VdColors.textOnDark : VdColors.textDark;
+    final Color texto = escuro ? VdCores.textoSobreEscuro : VdCores.textoEscuro;
     return ListView.builder(
       itemCount: atalhos.length,
       itemBuilder: (BuildContext context, int indice) {
@@ -693,7 +693,7 @@ class VdPaginaAtalhos extends StatelessWidget {
           subtitle: Text(
             atalho.contexto,
             style: TextStyle(
-              color: escuro ? VdColors.textOnDark : VdColors.textSecondary,
+              color: escuro ? VdCores.textoSobreEscuro : VdCores.textoSecundario,
               fontSize: 12,
             ),
           ),
@@ -703,7 +703,7 @@ class VdPaginaAtalhos extends StatelessWidget {
               color: texto,
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              fontFeatures: VdType.tabularFigures,
+              fontFeatures: VdTipografia.algarismosTabulares,
             ),
           ),
         );
