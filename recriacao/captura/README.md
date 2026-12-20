@@ -103,7 +103,7 @@ rodada, fechando a frente.
 
 ## Modos de teclado e vigia — o que está provado (teste local)
 
-- Arquivo novo `vd_injecao_teclado.py`: aliases map/translate/legacy
+- Arquivo novo `vd_injecao_teclado.py`: só nomes em pt-BR
   aceitos, modo desconhecido recusado, padrão mapa, modo por aparelho
   vence o padrão e persiste no diretório de dados do usuário (fora do
   repo); identificador com cara de segredo recusado e arquivo com
