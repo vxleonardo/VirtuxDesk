@@ -21,7 +21,7 @@ else:
     from .vd_injecao import ErroEntrada, Injetor
 
 class ErroPlataforma(RuntimeError):
-    pass
+    """Backend usado na plataforma errada."""
 
 _TECLAS = {
  "ctrl":1,"control":1,"alt":2,"shift":3,"meta":4,"enter":10,"return":10,
@@ -34,12 +34,15 @@ _TECLAS.update({f"f{i}": 40+i for i in range(1,13)})
 _BOTOES = ("esquerdo","meio","direito")
 
 def _codigo(nome):
+    """Codigo interno da tecla pelo nome; desconhecida levanta ErroEntrada."""
     c=(nome or "").strip().lower()
     if c in _TECLAS: return _TECLAS[c]
     if len(c)==1 and c.isalnum(): return 100+ord(c.upper())
     raise ErroEntrada(f"tecla sem codigo conhecido neste backend: {nome!r}")
 
 class _Base(Injetor):
+    """Base comum dos backends POSIX/Android: guarda de plataforma,
+    posicao presa na tela e envio pela camada baixa injetavel."""
     plataforma=""
     def __init__(self, camada=None, largura=1920, altura=1080, plataforma_atual=None):
         atual = plataforma_atual if plataforma_atual is not None else sys.platform
@@ -79,19 +82,23 @@ class _Base(Injetor):
         return bool(self._estado.get((nome or "").strip().lower(),False))
 
 class InjetorMacOS(_Base):
+    """macOS via CGEvent, atras da camada baixa injetavel."""
     plataforma="darwin"
 class InjetorX11(_Base):
+    """Linux X11 via XTest, atras da camada baixa injetavel."""
     plataforma="x11"
 class InjetorWayland(_Base):
+    """Linux Wayland via uinput, atras da camada baixa injetavel."""
     plataforma="wayland"
 class InjetorAndroid(_Base):
+    """Android via servico de acessibilidade: gestos e texto.
+    Tecla fisica nao existe nesse caminho e e recusada."""
     plataforma="android"
     def tecla(self,nome,apertada):
         raise ErroEntrada("android_acessibilidade_sem_tecla_fisica")
-    def texto(self,texto):
-        for ch in str(texto): self._enviar("texto",caractere=ch)
 
 def fabrica_para(plataforma, camada=None, **kw):
+    """Devolve o injetor da plataforma pedida; desconhecida e recusada."""
     mapa={"darwin":InjetorMacOS,"macos":InjetorMacOS,"x11":InjetorX11,
           "wayland":InjetorWayland,"android":InjetorAndroid}
     cls=mapa.get(str(plataforma).strip().lower())

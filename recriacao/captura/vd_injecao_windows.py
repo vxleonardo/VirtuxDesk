@@ -54,6 +54,9 @@ _FLAG_RODAR_V = 0x0800
 _FLAG_RODAR_H = 0x01000
 _PASSO_RODA = 120  # WHEEL_DELTA: um "passo" de roda por evento nosso
 
+# Travas cujo estado se lê pelo bit de alternância do GetKeyState.
+TRAVAS_VK = ("numlock", "capslock", "scrolllock")
+
 
 def _codigo_virtual(nome: str) -> int:
     chave = (nome or "").strip().lower()
@@ -164,6 +167,3 @@ class InjetorWindows(Injetor):
         if nome.strip().lower() in TRAVAS_VK:
             return bool(self._user32.GetKeyState(vk) & 0x0001)
         return bool(self._user32.GetAsyncKeyState(vk) & 0x8000)
-
-
-TRAVAS_VK = ("numlock", "capslock", "scrolllock")

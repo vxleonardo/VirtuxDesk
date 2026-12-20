@@ -70,8 +70,9 @@ CODIGOS_RECRIAR = frozenset({DXGI_ERROR_ACCESS_LOST, DXGI_ERROR_SESSION_DISCONNE
 _ROTACOES = (0, 90, 180, 270)
 
 class ErroPlataforma(RuntimeError):
-    pass
+    """Backend usado na plataforma errada."""
 class ErroCapturaDXGI(RuntimeError):
+    """Falha da captura DXGI: motivo estavel e, quando ha, o HRESULT."""
     def __init__(self, motivo, codigo=None):
         super().__init__(motivo)
         self.motivo = motivo
@@ -135,6 +136,13 @@ class _ApiDxgiCtypes:
         self._duplicacao = None
 
 class CapturaDXGIWindows(FonteQuadro):
+    """Fonte de quadros DXGI sobre a camada baixa injetavel.
+
+    Timeout de quadro devolve o ultimo quadro bom (tela parada);
+    codigo de acesso perdido recria a duplicacao uma vez e, se
+    falhar, falha fechado. Contadores publicos (quadros_novos,
+    timeouts, recriacoes, falhas) alimentam o resumo().
+    """
     def __init__(self, api=None, timeout_ms=100, tentativas_timeout=1):
         if not (isinstance(timeout_ms, int) and 0 <= timeout_ms <= 5000):
             raise ValueError("timeout_ms deve ser inteiro de 0 a 5000")
@@ -168,6 +176,7 @@ class CapturaDXGIWindows(FonteQuadro):
                 pass
             raise
     def dimensoes(self):
+        """(largura, altura) atuais da superficie duplicada."""
         return self._dimensoes
     def _recriar(self):
         try:
@@ -179,6 +188,9 @@ class CapturaDXGIWindows(FonteQuadro):
         self._ultimo_quadro = None
         self.recriacoes += 1
     def capturar(self):
+        """Proximo quadro em BGRA compacto; tela parada devolve o
+        ultimo quadro bom, e sem quadro anterior levanta
+        ErroCapturaDXGI('quadro_nao_pronto')."""
         if self._fechada:
             self.ultimo_erro = "captura_fechada"
             raise ErroCapturaDXGI("captura_fechada")
@@ -243,6 +255,7 @@ class CapturaDXGIWindows(FonteQuadro):
         self.ultimo_erro = "quadro_nao_pronto"
         raise ErroCapturaDXGI("quadro_nao_pronto", DXGI_ERROR_WAIT_TIMEOUT)
     def fechar(self):
+        """Fecha a duplicacao; idempotente."""
         if self._fechada:
             return
         self._fechada = True
@@ -255,6 +268,7 @@ class CapturaDXGIWindows(FonteQuadro):
     def __exit__(self, *exc):
         self.fechar()
     def resumo(self):
+        """Contadores e estado atual do backend, pra diagnostico."""
         return {"backend": "dxgi_windows", "dimensoes": self._dimensoes,
                 "quadros_novos": self.quadros_novos, "repetidos_por_timeout": self.repetidos_por_timeout,
                 "timeouts": self.timeouts, "recriacoes": self.recriacoes,
