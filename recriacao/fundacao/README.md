@@ -33,7 +33,7 @@ cliente, interface) depende de identidade e configuração.
 - `id_exibido`: ID numérico de 9 dígitos, o número que o usuário digita
   pra conectar. Nasce sorteado na primeira execução.
 - `uuid_aparelho`: UUID que o servidor usa pra reconhecer a máquina por
-  trás do ID (é o que amarra o registro da chave, o `RegisterPk`).
+  trás do ID (é o que amarra o registro da chave pública).
 - Opções básicas: `qualidade_padrao` (`rapida`, `equilibrada` ou
   `nitida`; padrão `equilibrada`) e `gravar_sessao` (padrão desligado).
 - Carrega/salva em `config.json` no mesmo diretório de dados, com
@@ -47,8 +47,8 @@ O diretório de dados segue a convenção dos demais módulos recriados:
 ## Como os módulos de cima usam
 
 - **Transporte e encontro**: lê `servidor` da config, registra a chave
-  pública da identidade (`RegisterPk` com ID + UUID + chave) e assina o
-  vínculo de sessão (`SignedId`) com `assinar()`.
+  pública da identidade (registro com ID + UUID + chave) e assina o
+  vínculo de sessão com `assinar()`.
 - **Servidor e cliente de sessão**: conferem a assinatura do parceiro
   com `verificar()` antes de confiar no vínculo ID + chave.
 - **Interface**: mostra `id_exibido`, edita servidor e opções pela
@@ -84,7 +84,7 @@ O diretório de dados segue a convenção dos demais módulos recriados:
 
 ## O que falta
 
-- Ligação real com o transporte: registro `RegisterPk`/`RegisterPeer`
+- Ligação real com o transporte: registro da chave e do aparelho
   de verdade é do módulo de transporte e encontro.
 - No produto final esta camada é reescrita na linguagem do núcleo; o
   comportamento e os formatos de arquivo daqui são o contrato.
