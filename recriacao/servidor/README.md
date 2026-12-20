@@ -211,9 +211,25 @@ codec comprimido (VP8/VP9/AV1/H264/H265), falha fechado com
 `backend_indisponivel`; o backend cru puro `CRU` usa o mesmo formato
 do decodificador, pra prova local. Validado localmente com 19
 verificações antes de subir, incluindo interoperação de ponta a
-ponta com o decodificador real do cliente. Falta: ligar libvpx/
-FFmpeg atrás da fábrica na máquina do prestador e plugar a captura
-real na entrada deste módulo.
+ponta com o decodificador real do cliente. A fábrica real
+(libvpx/FFmpeg) mora na seção seguinte; falta plugar a captura real
+na entrada deste módulo.
+
+## Backend real do codificador (libvpx/FFmpeg)
+
+Arquivo: `vd_servidor_codec_real.py` (um arquivo só, sem
+dependências), escrito do zero a partir da ESPEC-03 §3/§6. É a
+`FabricaCodecReal`, no contrato `fabrica(codec)` do
+`CodificadorServidor`: conversão BGRA -> I420 (BT.601 limitado,
+dimensão ímpar recusada) em Python puro, comando FFmpeg por codec
+(libvpx, libvpx-vp9, libsvtav1, libx264, libx265) em modo de tempo
+real (deadline realtime, lookahead desligado), quadro-chave forçado
+reiniciando o processo do codec (o equivalente prático do
+VPX_EFLAG_FORCE_KF pelo FFmpeg) e camada baixa injetável: o executor
+padrão procura o `ffmpeg` e nasce falhando fechado sem ele, sem
+fingir pacote. Validado localmente com 30 verificações, incluindo
+interoperação com o `CodificadorServidor` real; a prova com FFmpeg
+de verdade fica pra máquina do prestador.
 
 ## Bomba de quadros do servidor de sessão
 
