@@ -71,6 +71,21 @@ rodada, fechando a frente.
 - Backend Windows: guarda de plataforma fora do Windows e códigos
   virtuais conferidos (Enter, letras). Total: 40 verificações locais.
 
+## Captura DXGI — o que esta provado (teste local, api falsa)
+
+- Arquivo novo `vd_captura_dxgi_windows.py`: timeout (WAIT_TIMEOUT) nao
+  e erro — sem quadro anterior levanta `quadro_nao_pronto`, com quadro
+  anterior devolve o ultimo bom; pitch da GPU maior que a linha e
+  compactado pro BGRA; ACCESS_LOST e familia recriam a duplicacao uma
+  unica vez e o segundo falha fechado; erro generico nao recria;
+  rotacao diferente de 0 e recusada; quadro invalido recusado; fechar
+  idempotente. 17 verificacoes locais passaram. A fabrica da fonte da
+  bomba (`vd_servidor_fonte`) agora tenta DXGI antes do GDI (mais 4
+  verificacoes: queda pro GDI registrada e DXGI escolhido ao abrir).
+  A camada COM de verdade via ctypes nasce falhando fechado neste
+  ambiente (`dxgi_indisponivel_neste_ambiente`); a prova com tela e
+  GPU de verdade fica pra maquina Windows do prestador.
+
 ## O que falta
 
 - **Backend DXGI Desktop Duplication** no Windows (o caminho principal
