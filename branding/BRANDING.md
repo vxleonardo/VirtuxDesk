@@ -1440,3 +1440,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 
 - Novo `recriacao/assistente/vd_assistente_pendencias.py` (original, da ESPEC-04): lista local de próximos passos por sessão no diretório de dados do usuário, fora do repo: adicionar com prioridade baixa/normal/alta e recusa de texto com cara de segredo, listar por prioridade, concluir e reabrir, texto simples das abertas pro chamado e resumo com totais. Testado localmente: 15 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 20/12/2026 00:02 — rodada (d) recriação: extras, atualizador (updater)
+
+- Novo `recriacao/extras/vd_atualizador.py` (original, a partir do comportamento de atualização do TeamViewer: verificação semanal por padrão, controle por política e confirmação com versão atual e proposta): política local e estado no diretório de dados do usuário, fora do repo; fonte do manifesto injetável; manifesto só vale com versão maior, endereço https, sha256 válido e tamanho positivo; estados em linguagem simples (em dia, disponível, obrigatória, adiada, esperando a sessão acabar, desligado, erro); instalar nunca com sessão ativa, nem atualização obrigatória; conferência de sha256 e plano de instalação em 5 passos. O módulo só verifica e decide: não baixa, não instala e não executa nada. Testado localmente: 22 verificações passaram. README dos extras criado. Nenhuma função/opção/chave/FFI do produto alterada; nenhuma alteração visual no fork (pausa do design).
+- Build: nenhum disparado (só segunda 21/12).
