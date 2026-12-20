@@ -1542,3 +1542,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: ESPEC-RECRIACAO-02 (o papel do hbbr: repassar o trafego quando a conexao direta nao sai) e a pendencia "Relay de trafego" do README do servidor de encontro.
 - Novo `recriacao/servidor/vd_servidor_rele.py` (original): rele cego que so repassa pacotes opacos entre os dois lados da sessao pareada pelo encontro, sem abrir nem registrar conteudo, so contadores por direcao; sessao aguardando/ativa/encerrada, prazo de pareamento, teto por pacote (4 MiB) e teto de bytes opcional, nao participante recusado, queda de um lado encerra pros dois; `ServidorReleTcp` com apresentacao JSON e moldura de 4 bytes. Testado localmente: 21 verificacoes passaram, incluindo clientes TCP reais em localhost.
 - Commits: codigo 46f4f68, README e01e66a. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+
+## Ciclo 20/12/2026 03:12 — rodada (c) admin/assistente: consentimento da sessao
+
+- Pesquisa: suporte remoto baseado em consentimento (sellnexx.com, "Consent-Based Remote Support"): motivo obrigatorio registrado antes de conectar, nada aparece antes do aceite de quem esta no teclado, recusa sem desvio e indicador durante a sessao.
+- Novo `recriacao/assistente/vd_assistente_consentimento.py` (original, da ESPEC-04): portao local do cliente no diretorio de dados do usuario, fora do repo: motivo (3 a 500 caracteres) ou chamado registrado antes do pedido, aceite/recusa explicitos, pedido expira em 1 a 60 min, aceite com teto de 12 h, revogacao imediata, `pode_agir()` so de consulta, texto com cara de segredo recusado e o modulo nunca le a chave. Testado localmente: 30 verificacoes passaram.
+- Commits: codigo neste ciclo, README do assistente atualizado (item 29). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
