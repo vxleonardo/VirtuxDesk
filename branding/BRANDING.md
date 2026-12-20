@@ -1898,3 +1898,6 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Ponte limpa (inventario em pt-BR). Interface: 2 rastros reais achados e corrigidos: incomingOnly virou somenteEntrada (8fbd084, 6c09a93) e o rotulo 'Connection Manager' virou 'Gerenciador de conexoes' (6d6eec8).
 - Pendentes da decisao do Leozera: portas padrao 21116/21117/21118 (funcionais, interoperabilidade com o servidor atual); a string 'Baseado no RustDesk' no Sobre da interface recriada (a ESPEC-05 manda manter); mencoes documentais (nomes de mensagens do protocolo no README da fundacao, citacoes de estudo no assistente) e os aliases map/translate/legacy.
 - Regua da inspecao registrada em hidden_files/ciclo/QUALIDADE-REGRAS.md (secao Inspecao de rastro).
+
+## Limpeza pos-inspecao 20/12/2026 (decisao do Leozera)
+- Na recriacao: saiu o 'Baseado no RustDesk' do Sobre (virou selo Virtux Tech), sairam as mencoes documentais (protocolos no README da fundacao, Freefall e concorrentes nos docs do assistente/extras) e os aliases em ingles dos modos de teclado (map/translate/legacy recusados; so pt-BR). ESPEC-05 corrigida. O fork nao foi tocado: la a atribuicao e exigencia da licenca.
