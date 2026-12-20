@@ -14,3 +14,4 @@ export 'vd_configuracoes.dart';
 export 'vd_sessao.dart';
 export 'vd_cm.dart';
 export 'vd_chat.dart';
+export 'vd_secundarias.dart';
