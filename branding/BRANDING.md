@@ -1851,3 +1851,9 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Novo `recriacao/assistente/vd_assistente_disjuntor.py` (original, da ESPEC-04): disjuntor local no diretorio de dados do usuario, fora do repo \u2014 fechado passa, 3 falhas seguidas (faixa 2 a 10) abrem e recusam na hora, espera de 300 s (faixa 30 a 1800), meio-aberto com uma sondagem por vez, sondagem boa fecha, ruim reabre, rearmar manual so do prestador, segredo recusado e o modulo nunca le a chave nem chama o provedor. Fonte: padrao circuit breaker pra APIs de IA (aicassindra.com, ADK circuit breaker; aierrorhub.com, Circuit Breakers for AI APIs, 2026). 25 verificacoes locais passaram. README do assistente atualizado (item 58). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo b0ad7e6, README 8daf810.
 - Build: nenhum disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 13:02 — rodada (d) recriacao: modos de teclado da injecao
+
+- Novo `recriacao/captura/vd_injecao_teclado.py` (original, ESPEC-03 secao 4 + docs publicas dos modos de teclado do RustDesk upstream 1.5.4): preferencias mapa/traduzido/legado guardadas no diretorio de dados do usuario, fora do repo — padrao mapa, modo por aparelho vence o padrao, segredo recusado e arquivo com segredo ignorado; decisao por evento (traduzido vira texto so pra imprimivel sem Ctrl/Alt/Meta, com queda pro mapa; legado por caractere, especiais por codigo; soltar nunca vira texto), `aplicar()` no ServicoEntrada real e `VigiaPeriodico` chamando o vigia. 22 verificacoes locais passaram. Pendencia da captura que resta: backends de injecao macOS/Linux/Android. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo 4295f9d, README d1e4f26.
+- Build: nenhum disparado (so segunda 21/12).
