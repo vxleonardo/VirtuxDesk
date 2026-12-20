@@ -813,7 +813,7 @@ class VdConteudoSobre extends StatelessWidget {
         ),
         const SizedBox(height: VdEspacamentos.g),
         const Text(
-          'Baseado no RustDesk',
+          'Virtux Tech',
           style: TextStyle(
             fontFamily: VdTipografia.familiaFonte,
             fontSize: 12,
