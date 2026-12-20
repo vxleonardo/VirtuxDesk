@@ -27,8 +27,14 @@ reinício; a presença, não: vínculo vencido volta conhecido, mas fora
 de presença, até o aparelho bater de novo. Sem caminho, o servidor
 roda só em memória, como antes.
 
-O que ele NÃO faz (próximos passos, ver README): não fala UDP e ainda
-não assina o vínculo ID + chave com a chave raiz do servidor.
+Assinatura do vínculo: com um assinador da raiz injetado
+(parâmetro assinatura= ou assinar=), cada registro com resultado ok
+devolve também vinculo_assinado, emitido por vd_servidor_assinatura
+com o vínculo ID + uuid + chave pública e prazo. Sem assinador, a
+resposta é a de antes, sem o campo. Falha ao assinar não derruba o
+registro: fica em ultimo_erro_assinatura e o campo não sai.
+
+O que ele NÃO faz (próximos passos, ver README): não fala UDP.
 
 Uso:
     python3 vd_servidor_encontro.py [--host 0.0.0.0] [--porta 21116]
@@ -48,6 +54,11 @@ try:
     from vd_servidor_persistencia import PersistenciaEncontro
 except ImportError:  # módulo vizinho indisponível: roda só em memória
     PersistenciaEncontro = None
+
+try:
+    from vd_servidor_assinatura import AssinaturaVinculo
+except ImportError:  # módulo vizinho indisponível: registro sem assinatura
+    AssinaturaVinculo = None
 
 # Alfabeto sem caracteres ambíguos (sem 0/O, 1/I/L) para o código de relay
 # ser ditado por telefone sem erro.
@@ -86,7 +97,8 @@ class CodigoRelay:
 class ServidorEncontro:
     def __init__(self, ttl_presenca=45.0, ttl_relay=120.0,
                  persistencia=None, caminho_persistencia=None,
-                 intervalo_salvar=5.0):
+                 intervalo_salvar=5.0, assinatura=None, assinar=None,
+                 verificar=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -106,8 +118,41 @@ class ServidorEncontro:
         self._ultimo_salvamento = 0.0
         self.avisos_persistencia = []
         self.ultimo_erro_persistencia = None
+        # Assinatura do vínculo pela raiz (opcional e injetável):
+        # `assinatura` aceita um AssinaturaVinculo pronto (ou dublê com
+        # emitir()); `assinar`/`verificar` montam um a partir das funções.
+        if assinatura is None and assinar is not None \
+                and AssinaturaVinculo is not None:
+            assinatura = AssinaturaVinculo(assinar=assinar,
+                                           verificar=verificar)
+        self.assinatura = assinatura
+        self.ultimo_erro_assinatura = None
         if self.persistencia is not None:
             self.carregar_persistencia()
+
+    # ---------- assinatura do vínculo ----------
+
+    def _emitir_vinculo(self, aparelho):
+        """Emite o vínculo assinado do aparelho, ou None sem assinador.
+
+        Erro de emissão fica em ultimo_erro_assinatura e devolve None:
+        o registro não cai por causa da assinatura, mas nenhum vínculo
+        pela metade sai na resposta.
+        """
+        if self.assinatura is None:
+            return None
+        try:
+            vinculo = self.assinatura.emitir(aparelho.id,
+                                             aparelho.uuid_maquina,
+                                             aparelho.chave_publica)
+        except Exception as exc:
+            self.ultimo_erro_assinatura = str(exc)
+            return None
+        if not isinstance(vinculo, dict) or not vinculo.get("assinatura"):
+            self.ultimo_erro_assinatura = "vinculo_sem_assinatura"
+            return None
+        self.ultimo_erro_assinatura = None
+        return vinculo
 
     # ---------- persistência dos vínculos ----------
 
@@ -264,8 +309,12 @@ class ServidorEncontro:
         # o vínculo nasce/muda, e esperar a varredura perderia a trava
         # se o servidor caísse logo depois.
         self.salvar_persistencia()
-        return {"tipo": "registrado", "resultado": "ok",
-                "keep_alive": max(1, int(self.ttl_presenca // 3))}
+        resposta = {"tipo": "registrado", "resultado": "ok",
+                    "keep_alive": max(1, int(self.ttl_presenca // 3))}
+        vinculo = self._emitir_vinculo(aparelho)
+        if vinculo is not None:
+            resposta["vinculo_assinado"] = vinculo
+        return resposta
 
     def tocar_presenca(self, aparelho):
         aparelho.ultimo_visto = time.monotonic()
