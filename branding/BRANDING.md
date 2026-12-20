@@ -1367,3 +1367,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: novo `recriacao/assistente/vd_assistente_exportacao.py` (original, da ESPEC-04) — exportação de auditoria do assistente: recorte do histórico local por período e por tipo em CSV ou JSON pronto pra anexar ao chamado, chave recusada se aparecer no texto final; `salvar()` grava `assistente-auditoria.csv`/`assistente-auditoria.json` no diretório de dados do usuário, fora do repo. Testado localmente: 16 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
 - Commit: 9e0ce442150569414981ffa7a3b8d35bca0e255a
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 22:02 — rodada (d) recriação
+- Pesquisa: ESPEC-05 §3.12/§3.13 e TeamViewer (teamviewer.com): transferência em dois painéis com fila visível, e câmera/terminal/túnel como janelas próprias com abas. Ideia aplicada: fila que mostra erro no item, sem esconder, e túnel validado antes de nascer.
+- Mudança: primeiro item não marcado da fila — interface passo 9 (janelas secundárias). Novo `recriacao/interface/lib/vd_secundarias.dart` (original, da especificação): VdPainelArquivos/VdJanelaArquivos (dois painéis, ordenação com pastas primeiro, seleção múltipla, fila com progresso, velocidade, cancelar e limpar só concluídas), VdJanelaCamera (girar e qualidade), VdJanelaTerminal (várias abas por sessão, admin marcado), VdJanelaTunel (vdValidarTunel com portas de 1 a 65535 e destino obrigatório, lista de ativos) e VdPaginaAtalhos. Testado localmente: 16 verificações da lógica pura passaram, delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada.
+- Commit: 5872185e2e58f5d388a05b1d952f121430b36d1c
+- Build: nenhum disparado (só segunda 21/12).
