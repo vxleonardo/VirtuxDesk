@@ -140,8 +140,11 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 
 - Ligar uma biblioteca WebRTC real atras do backend de
   `vd_webrtc.py` (a sinalizacao ja esta pronta e testada).
-- Ligar o canal cifrado (`vd_canal_cifrado.py`) nos transportes TCP
-  da sessao (cliente e servidor), pra sessao nascer lacrada.
+- ~~Ligar o canal cifrado nos transportes TCP da sessao~~: feito
+  (ciclo de 20/12/2026 06:42): o cliente aceita `aperto=` +
+  `id_esperado=` e o servidor `fabrica_aperto=`; o aperto roda antes
+  do login e a sessao nasce lacrada, com o modo em claro intacto
+  sem os parametros. 16 verificacoes em localhost.
 
 O transporte TCP somou 6 verificações locais com soquetes reais em localhost (eco ida e volta, rajada de 20 pacotes, endereço inválido recusado, fechar e vigia chamando sinalizacao_caiu).
 
