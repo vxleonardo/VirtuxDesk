@@ -90,9 +90,11 @@ rodada, fechando a frente.
 
 ## O que falta
 
-- **Backend DXGI Desktop Duplication** no Windows (o caminho principal
-  da especificação; o GDI fica como queda quando o DXGI falha).
-- Backends macOS (Quartz) e Linux (X11; Wayland via portal/PipeWire).
+- ~~**Backend DXGI Desktop Duplication** no Windows~~: feito
+  (ciclo de 20/12/2026 10:22, `vd_captura_dxgi_windows.py`).
+- ~~Backends macOS (Quartz) e Linux (X11; Wayland via portal/PipeWire)~~:
+  feitos (ciclo de 20/12/2026 18:02, `vd_captura_posix.py`); falta so a
+  prova nativa na maquina de cada plataforma.
 - Tratamento de "tente de novo" (WouldBlock) no laço de captura, para
   não gastar CPU com a tela parada, e ritmo de captura pelo relógio
   de qualidade (FPS adaptativo da ESPEC-03).
@@ -119,3 +121,15 @@ rodada, fechando a frente.
 ## Backends POSIX/Android — o que está provado
 
 - Novo `vd_injecao_posix.py`: guardas de plataforma, coordenadas presas na tela, camada baixa injetavel falhando fechado, tecla/estado, fabrica por plataforma e Android recusando tecla fisica. 35 verificacoes locais passaram, incluindo interop com o ServicoEntrada real. Prova nativa fica pra maquina de cada plataforma.
+
+## Backends de captura POSIX — o que está provado (teste local)
+
+- Novo `vd_captura_posix.py`: macOS Quartz, Linux X11 e Linux Wayland
+  (portal ScreenCast + PipeWire) atras da mesma `FonteQuadro`, camada
+  baixa injetavel falhando fechado, guardas de plataforma e de sessao
+  (X11 em sessao Wayland recusado), pitch compactado, sem quadro novo
+  devolve o ultimo quadro bom (sem nenhum, `quadro_nao_pronto`),
+  Wayland sem o portal autorizado falha fechado, fechar idempotente e
+  fabrica por plataforma. 21 verificacoes locais passaram, incluindo
+  interop com o DetectorMudancas real. Prova nativa fica pra maquina
+  de cada plataforma.
