@@ -447,6 +447,24 @@ subir) e sonda sem resposta por mais de 2 s corta o FPS pela metade
 a cada ciclo. Com vários espectadores vale o pior caso, e FPS
 personalizado ou qualidade fixa de um espectador têm precedência
 sobre a adaptação automática dele. Validado localmente com 25
-verificações antes de subir. Falta: ligar `parametros()` no
-codificador e no ritmo de verdade (quem sonda já existe: o
-test_delay da sessão).
+verificações antes de subir. A ligação de `parametros()` no
+ritmo e no codificador mora na seção seguinte (quem sonda já
+existe: o test_delay da sessão).
+
+## Ligação do QoS (ritmo e codificador)
+
+Arquivo: `vd_servidor_qos_ligacao.py` (um arquivo só, sem
+dependências), escrito do zero a partir da ESPEC-03 §7 e da
+pendência acima. `LigacaoQos` fecha o circuito: `registrar_atraso()`
+alimenta a sonda com o atraso do test_delay, `aplicar()` avalia o
+controlador e empurra o FPS pro `RitmoQuadros` (alvo e atual,
+travados na faixa 1 a 60 que o ritmo aceita, com ajuste contado no
+resumo) e a taxa de bits pro codificador somente quando ele expõe
+`definir_taxa()` ou `definir_parametros()` — o codificador atual
+não expõe nenhum dos dois, então a taxa fica registrada como
+pendente de destino no resumo, nunca aplicada em silêncio. Destino
+que levanta exceção conta como falha sem derrubar a ligação, e nome
+de espectador com cara de segredo é recusado. Validado localmente
+com 10 verificações sobre controlador, ritmo e codificador reais
+(FPS inicial 15 aplicado, subida com atraso bom até o alvo, taxa
+aplicada em destino real e pendência honesta sem destino).
