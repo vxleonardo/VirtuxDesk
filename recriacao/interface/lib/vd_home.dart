@@ -19,15 +19,15 @@ import 'vd_tokens.dart';
 /// Quem chama fornece os dados e recebe os gestos por callbacks.
 
 /// Tipo de conexão que o botão de seta do cartão Nova conexão abre.
-enum VdTipoConexao { controle, arquivos, camera, terminal, tunel }
+enum VdModoConexao { controle, arquivos, camera, terminal, tunel }
 
-extension VdTipoConexaoLabel on VdTipoConexao {
+extension VdModoConexaoRotulo on VdModoConexao {
   String get label => switch (this) {
-        VdTipoConexao.controle => 'Controle remoto',
-        VdTipoConexao.arquivos => 'Transferir arquivos',
-        VdTipoConexao.camera => 'Visualizar câmera',
-        VdTipoConexao.terminal => 'Terminal',
-        VdTipoConexao.tunel => 'Tunelamento TCP',
+        VdModoConexao.controle => 'Controle remoto',
+        VdModoConexao.arquivos => 'Transferir arquivos',
+        VdModoConexao.camera => 'Visualizar câmera',
+        VdModoConexao.terminal => 'Terminal',
+        VdModoConexao.tunel => 'Tunelamento TCP',
       };
 }
 
@@ -94,7 +94,7 @@ List<VdAparelhoRecente> vdFiltrarRecentes(
 class VdNovaConexaoCard extends StatelessWidget {
   final TextEditingController controller;
   final List<String> sugestoes;
-  final ValueChanged<VdTipoConexao> onConectarTipo;
+  final ValueChanged<VdModoConexao> onConectarTipo;
   final bool solicitarAprovacaoVisivel;
 
   const VdNovaConexaoCard({
@@ -107,7 +107,7 @@ class VdNovaConexaoCard extends StatelessWidget {
 
   void _conectar() {
     if (vdIdRemotoValido(controller.text)) {
-      onConectarTipo(VdTipoConexao.controle);
+      onConectarTipo(VdModoConexao.controle);
     }
   }
 
@@ -115,7 +115,7 @@ class VdNovaConexaoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return VdCard(
       dark: true,
-      color: VdColors.petrol,
+      color: VdCores.petroleo,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -125,25 +125,25 @@ class VdNovaConexaoCard extends StatelessWidget {
                 child: Text(
                   'Nova conexão',
                   style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: VdColors.textOnDark,
+                    color: VdCores.textoSobreEscuro,
                   ),
                 ),
               ),
               Tooltip(
-                waitDuration: VdDurations.tooltipWait,
+                waitDuration: VdDuracoes.esperaDica,
                 message: 'Digite o ID do outro aparelho e toque em Conectar.',
                 child: const Icon(
                   Icons.help_outline,
                   size: 18,
-                  color: VdColors.textOnDark,
+                  color: VdCores.textoSobreEscuro,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: VdSpacing.md),
+          const SizedBox(height: VdEspacamentos.m),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (BuildContext context, TextEditingValue v, Widget? _) {
@@ -155,42 +155,42 @@ class VdNovaConexaoCard extends StatelessWidget {
                       controller: controller,
                       keyboardType: TextInputType.number,
                       style: const TextStyle(
-                        fontFamily: VdType.fontFamily,
+                        fontFamily: VdTipografia.familiaFonte,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: VdColors.textDark,
-                        fontFeatures: VdType.tabularFigures,
+                        color: VdCores.textoEscuro,
+                        fontFeatures: VdTipografia.algarismosTabulares,
                       ),
                       decoration: const InputDecoration(
                         hintText: 'ID do outro aparelho',
                         filled: true,
-                        fillColor: VdColors.surface,
+                        fillColor: VdCores.superficie,
                         border: OutlineInputBorder(
-                          borderRadius: VdRadius.fieldAll,
+                          borderRadius: VdRaios.campoBordas,
                           borderSide: BorderSide.none,
                         ),
                       ),
                       onSubmitted: (_) => _conectar(),
                     ),
                   ),
-                  const SizedBox(width: VdSpacing.sm),
-                  VdPrimaryButton(
+                  const SizedBox(width: VdEspacamentos.p),
+                  VdBotaoPrimario(
                     label: 'Conectar',
                     onPressed: valido ? _conectar : null,
                   ),
-                  const SizedBox(width: VdSpacing.xs),
-                  PopupMenuButton<VdTipoConexao>(
+                  const SizedBox(width: VdEspacamentos.pp),
+                  PopupMenuButton<VdModoConexao>(
                     tooltip: 'Outros tipos de conexão',
                     enabled: valido,
                     onSelected: onConectarTipo,
                     itemBuilder: (BuildContext context) =>
-                        <PopupMenuEntry<VdTipoConexao>>[
-                      for (final VdTipoConexao t in VdTipoConexao.values)
-                        PopupMenuItem<VdTipoConexao>(value: t, child: Text(t.label)),
+                        <PopupMenuEntry<VdModoConexao>>[
+                      for (final VdModoConexao t in VdModoConexao.values)
+                        PopupMenuItem<VdModoConexao>(value: t, child: Text(t.label)),
                     ],
                     child: const Icon(
                       Icons.arrow_drop_down,
-                      color: VdColors.textOnDark,
+                      color: VdCores.textoSobreEscuro,
                     ),
                   ),
                 ],
@@ -198,9 +198,9 @@ class VdNovaConexaoCard extends StatelessWidget {
             },
           ),
           if (sugestoes.isNotEmpty) ...<Widget>[
-            const SizedBox(height: VdSpacing.sm),
+            const SizedBox(height: VdEspacamentos.p),
             Wrap(
-              spacing: VdSpacing.sm,
+              spacing: VdEspacamentos.p,
               children: <Widget>[
                 for (final String s in sugestoes.take(5))
                   ActionChip(
@@ -212,13 +212,13 @@ class VdNovaConexaoCard extends StatelessWidget {
           ],
           if (solicitarAprovacaoVisivel)
             const Padding(
-              padding: EdgeInsets.only(top: VdSpacing.sm),
+              padding: EdgeInsets.only(top: VdEspacamentos.p),
               child: Text(
                 'Também dá pra solicitar aprovação pelo menu da seta.',
                 style: TextStyle(
-                  fontFamily: VdType.fontFamily,
+                  fontFamily: VdTipografia.familiaFonte,
                   fontSize: 12.5,
-                  color: VdColors.textOnDark,
+                  color: VdCores.textoSobreEscuro,
                 ),
               ),
             ),
@@ -236,7 +236,7 @@ class VdSeuDispositivoCard extends StatelessWidget {
   final String senhaTemporaria;
   final bool senhaVisivel;
   final bool mostrarSenhaTemporaria;
-  final VdServiceStatus status;
+  final VdStatusServico status;
   final VoidCallback onCopiarId;
   final VoidCallback onAlternarSenhaVisivel;
   final VoidCallback onAtualizarSenha;
@@ -253,13 +253,13 @@ class VdSeuDispositivoCard extends StatelessWidget {
     required this.onAtualizarSenha,
     required this.onEditarSenha,
     this.mostrarSenhaTemporaria = true,
-    this.status = VdServiceStatus.ready,
+    this.status = VdStatusServico.pronto,
     this.onIniciarServico,
   });
 
   @override
   Widget build(BuildContext context) {
-    final bool parado = status == VdServiceStatus.notReady;
+    final bool parado = status == VdStatusServico.naoPronto;
     return VdCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,24 +267,24 @@ class VdSeuDispositivoCard extends StatelessWidget {
           const Text(
             'Seu dispositivo',
             style: TextStyle(
-              fontFamily: VdType.fontFamily,
+              fontFamily: VdTipografia.familiaFonte,
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: VdColors.textDark,
+              color: VdCores.textoEscuro,
             ),
           ),
-          const SizedBox(height: VdSpacing.md),
+          const SizedBox(height: VdEspacamentos.m),
           Row(
             children: <Widget>[
               Expanded(
                 child: Text(
                   vdFormatarIdExibicao(idProprio),
                   style: const TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: VdColors.textDark,
-                    fontFeatures: VdType.tabularFigures,
+                    color: VdCores.textoEscuro,
+                    fontFeatures: VdTipografia.algarismosTabulares,
                   ),
                 ),
               ),
@@ -296,18 +296,18 @@ class VdSeuDispositivoCard extends StatelessWidget {
             ],
           ),
           if (mostrarSenhaTemporaria) ...<Widget>[
-            const SizedBox(height: VdSpacing.sm),
+            const SizedBox(height: VdEspacamentos.p),
             Row(
               children: <Widget>[
                 Expanded(
                   child: Text(
                     senhaVisivel ? senhaTemporaria : '••••••••',
                     style: const TextStyle(
-                      fontFamily: VdType.fontFamily,
+                      fontFamily: VdTipografia.familiaFonte,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: VdColors.textDark,
-                      fontFeatures: VdType.tabularFigures,
+                      color: VdCores.textoEscuro,
+                      fontFeatures: VdTipografia.algarismosTabulares,
                     ),
                   ),
                 ),
@@ -333,12 +333,12 @@ class VdSeuDispositivoCard extends StatelessWidget {
             ),
           ],
           if (parado) ...<Widget>[
-            const SizedBox(height: VdSpacing.md),
+            const SizedBox(height: VdEspacamentos.m),
             Container(
-              padding: const EdgeInsets.all(VdSpacing.md),
+              padding: const EdgeInsets.all(VdEspacamentos.m),
               decoration: const BoxDecoration(
-                color: VdColors.bannerBg,
-                borderRadius: VdRadius.fieldAll,
+                color: VdCores.fundoBanner,
+                borderRadius: VdRaios.campoBordas,
               ),
               child: Row(
                 children: <Widget>[
@@ -346,15 +346,15 @@ class VdSeuDispositivoCard extends StatelessWidget {
                     child: Text(
                       'O serviço está parado. Este aparelho não recebe conexões.',
                       style: TextStyle(
-                        fontFamily: VdType.fontFamily,
+                        fontFamily: VdTipografia.familiaFonte,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: VdColors.textDark,
+                        color: VdCores.textoEscuro,
                       ),
                     ),
                   ),
                   if (onIniciarServico != null)
-                    VdSecondaryButton(
+                    VdBotaoSecundario(
                       label: 'Iniciar',
                       onPressed: onIniciarServico,
                     ),
@@ -371,7 +371,7 @@ class VdSeuDispositivoCard extends StatelessWidget {
 /// Seção de recentes: busca, alternância lista/tabela, estado
 /// vazio e os aparelhos. Toque conecta; o menu de três pontos é
 /// do chamador (menu contextual do passo seguinte da home).
-class VdRecentesSection extends StatelessWidget {
+class VdSecaoRecentes extends StatelessWidget {
   final List<VdAparelhoRecente> recentes;
   final String busca;
   final ValueChanged<String> onBusca;
@@ -380,7 +380,7 @@ class VdRecentesSection extends StatelessWidget {
   final ValueChanged<VdAparelhoRecente> onConectar;
   final ValueChanged<VdAparelhoRecente>? onMenu;
 
-  const VdRecentesSection({
+  const VdSecaoRecentes({
     super.key,
     required this.recentes,
     required this.busca,
@@ -404,10 +404,10 @@ class VdRecentesSection extends StatelessWidget {
                 child: Text(
                   'Recentes',
                   style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: VdColors.textDark,
+                    color: VdCores.textoEscuro,
                   ),
                 ),
               ),
@@ -418,27 +418,27 @@ class VdRecentesSection extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: VdSpacing.sm),
+          const SizedBox(height: VdEspacamentos.p),
           TextField(
             onChanged: onBusca,
             decoration: const InputDecoration(
               hintText: 'Buscar aparelho',
               prefixIcon: Icon(Icons.search, size: 19),
-              border: OutlineInputBorder(borderRadius: VdRadius.fieldAll),
+              border: OutlineInputBorder(borderRadius: VdRaios.campoBordas),
             ),
           ),
-          const SizedBox(height: VdSpacing.sm),
+          const SizedBox(height: VdEspacamentos.p),
           if (visiveis.isEmpty)
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: VdSpacing.xl),
+              padding: EdgeInsets.symmetric(vertical: VdEspacamentos.gg),
               child: Center(
                 child: Text(
                   'Nenhum aparelho por aqui ainda.',
                   style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: VdColors.textSecondary,
+                    color: VdCores.textoSecundario,
                   ),
                 ),
               ),
@@ -447,11 +447,11 @@ class VdRecentesSection extends StatelessWidget {
             for (final VdAparelhoRecente a in visiveis)
               InkWell(
                 onTap: () => onConectar(a),
-                borderRadius: VdRadius.fieldAll,
+                borderRadius: VdRaios.campoBordas,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: VdSpacing.sm,
-                    vertical: VdSpacing.sm,
+                    horizontal: VdEspacamentos.p,
+                    vertical: VdEspacamentos.p,
                   ),
                   child: Row(
                     children: <Widget>[
@@ -460,31 +460,31 @@ class VdRecentesSection extends StatelessWidget {
                         height: 8,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: a.online ? VdColors.lime : VdColors.border,
+                          color: a.online ? VdCores.lima : VdCores.borda,
                         ),
                       ),
-                      const SizedBox(width: VdSpacing.sm),
+                      const SizedBox(width: VdEspacamentos.p),
                       Expanded(
                         child: Text(
                           tabela
                               ? '${a.nome}  ·  ${vdFormatarIdExibicao(a.id)}  ·  ${a.sistema}'
                               : a.nome,
                           style: const TextStyle(
-                            fontFamily: VdType.fontFamily,
+                            fontFamily: VdTipografia.familiaFonte,
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: VdColors.textDark,
-                            fontFeatures: VdType.tabularFigures,
+                            color: VdCores.textoEscuro,
+                            fontFeatures: VdTipografia.algarismosTabulares,
                           ),
                         ),
                       ),
                       Text(
                         a.online ? 'Online' : 'Offline',
                         style: const TextStyle(
-                          fontFamily: VdType.fontFamily,
+                          fontFamily: VdTipografia.familiaFonte,
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: VdColors.textSecondary,
+                          color: VdCores.textoSecundario,
                         ),
                       ),
                       if (onMenu != null)
@@ -511,10 +511,10 @@ class VdBannerInstalacao extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(VdSpacing.lg),
+      padding: const EdgeInsets.all(VdEspacamentos.g),
       decoration: const BoxDecoration(
-        color: VdColors.bannerBg,
-        borderRadius: VdRadius.cardAll,
+        color: VdCores.fundoBanner,
+        borderRadius: VdRaios.cartaoBordas,
       ),
       child: Row(
         children: <Widget>[
@@ -522,14 +522,14 @@ class VdBannerInstalacao extends StatelessWidget {
             child: Text(
               'Instale o Virtux Desk pra receber conexões com o computador bloqueado.',
               style: TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-                color: VdColors.textDark,
+                color: VdCores.textoEscuro,
               ),
             ),
           ),
-          VdPrimaryButton(label: 'Instalar', onPressed: onInstalar),
+          VdBotaoPrimario(label: 'Instalar', onPressed: onInstalar),
         ],
       ),
     );
@@ -555,20 +555,20 @@ class VdCartaoAjuda extends StatelessWidget {
     return VdCard(
       child: Row(
         children: <Widget>[
-          const Icon(Icons.warning_amber, size: 20, color: VdColors.warn),
-          const SizedBox(width: VdSpacing.md),
+          const Icon(Icons.warning_amber, size: 20, color: VdCores.aviso),
+          const SizedBox(width: VdEspacamentos.m),
           Expanded(
             child: Text(
               texto,
               style: const TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-                color: VdColors.textDark,
+                color: VdCores.textoEscuro,
               ),
             ),
           ),
-          VdSecondaryButton(label: rotuloAcao, onPressed: onAcao),
+          VdBotaoSecundario(label: rotuloAcao, onPressed: onAcao),
         ],
       ),
     );
@@ -602,27 +602,27 @@ class VdHome extends StatelessWidget {
   Widget build(BuildContext context) {
     if (incomingOnly) return seuDispositivo;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(VdSpacing.xl),
+      padding: const EdgeInsets.all(VdEspacamentos.gg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           for (final Widget a in ajudas) ...<Widget>[
             a,
-            const SizedBox(height: VdSpacing.lg),
+            const SizedBox(height: VdEspacamentos.g),
           ],
           novaConexao,
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           seuDispositivo,
           if (recentes != null) ...<Widget>[
-            const SizedBox(height: VdSpacing.lg),
+            const SizedBox(height: VdEspacamentos.g),
             recentes!,
           ],
           if (atalhos.isNotEmpty) ...<Widget>[
-            const SizedBox(height: VdSpacing.lg),
-            Wrap(spacing: VdSpacing.lg, runSpacing: VdSpacing.lg, children: atalhos),
+            const SizedBox(height: VdEspacamentos.g),
+            Wrap(spacing: VdEspacamentos.g, runSpacing: VdEspacamentos.g, children: atalhos),
           ],
           if (bannerInstalacao != null) ...<Widget>[
-            const SizedBox(height: VdSpacing.lg),
+            const SizedBox(height: VdEspacamentos.g),
             bannerInstalacao!,
           ],
         ],
