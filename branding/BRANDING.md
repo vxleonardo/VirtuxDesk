@@ -1753,3 +1753,7 @@ Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escal
 - Mudança: novo `recriacao/servidor/vd_servidor_fonte.py` (original, ESPEC-03 §3/§6): fábricas ordenadas injetáveis ligando o backend GDI real na BombaQuadros, recorte de monitor/região, validação de quadro e fechar idempotente; falha fechada se nenhum backend abrir. 17 verificações locais passaram, incluindo interop com bomba/detector/captura simulada reais; prova com tela de verdade fica pra máquina Windows do prestador. Falta: DXGI atrás da mesma fábrica e libvpx/FFmpeg no codificador.
 - Commits: código 00ebd50c923d05e8ed5519dc3878025069894bce, README c3c7a0fa08873b182c31fbf09abb875be39bb404.
 - Build: nenhum disparado (só segunda 21/12). Nenhuma alteração visual (pausa do design).
+
+## Ciclo horario 20/12/2026 10:12 - rodada (c) admin/assistente
+
+Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04): trava local de sessoes simultaneas do assistente (1 a 4, padrao 1) com dono, batimento de 30 a 600 s e expiracao que libera a vaga, no diretorio de dados do usuario, fora do repo, sem ler a chave. Pesquisa: AnyDesk/TeamViewer tratam sessao simultanea como recurso contado, com uma conexao ativa nos planos de entrada (rustdesk.com/blog; spotsaas, 2026). 21 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
