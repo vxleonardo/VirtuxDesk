@@ -100,7 +100,7 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
 - ~~**Persistência**~~: feita em `vd_servidor_persistencia.py` e ligada
   no servidor principal (abaixo): carrega na subida, salva a cada
   registro e na varredura quando algo mudou.
-- ~~**Assinatura do vínculo ID + chave**~~: feita em `vd_servidor_assinatura.py` (abaixo) — falta ligar a emissão no registro do servidor principal.
+- ~~**Assinatura do vínculo ID + chave**~~: feita em `vd_servidor_assinatura.py` e ligada no registro do servidor principal (abaixo).
 - **Teste de NAT** assistido pelo servidor (medir o mapeamento em duas
   conexões e classificar cone/simétrico).
 - **Canal cifrado** entre aparelho e servidor.
@@ -214,5 +214,15 @@ fundação; sem injetar, falha fechada. Prazo obrigatório (padrão
 campo ou com id diferente do esperado é recusado com motivo simples.
 `impressao_curta()` dá 12 caracteres pra conferir por telefone.
 Validado localmente com 15 verificações antes de subir.
-Falta: ligar a emissão no `registrar` do servidor principal e
-embutir a chave pública da raiz no cliente.
+
+**Ligação no servidor principal (feita):** `ServidorEncontro` aceita
+`assinatura=` (um `AssinaturaVinculo` pronto ou dublê com `emitir()`)
+ou `assinar=`/`verificar=` (monta um a partir das funções da raiz).
+No `registrar` com resultado ok, a resposta ganha `vinculo_assinado`
+com o vínculo emitido; registro recusado não emite nada. Sem
+assinador, a resposta é a de antes, sem o campo. Falha ao assinar
+não derruba o registro: fica em `ultimo_erro_assinatura` e o campo
+não sai. Validado localmente com 16 verificações (sem assinador
+intacto, emissão verificável, adulterado recusado, re-registro
+renova, recusado sem vínculo, assinador que falha sem derrubar).
+Falta: embutir a chave pública da raiz no cliente.
