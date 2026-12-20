@@ -204,11 +204,27 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   `sinalizacao_caiu()` e reconexão automática com espera crescente;
   codificação mensagem<->bytes injetável (vd_codificacao em produção).
 
+## Transporte UDP de difusao da descoberta
+
+Arquivo: `vd_descoberta_lan_udp.py` (original, ESPEC-02). Volta
+UDP em torno do nucleo `vd_descoberta_lan`: soquete com difusao
+ligada (fabrica injetavel, padrao real com SO_BROADCAST), fio de
+leitura entregando cada datagrama ao nucleo com a origem,
+destino None no enviar e difusao na porta combinada (padrao
+21119) e destino explicito pra resposta da sondagem, teto de
+4096 bytes recusado no envio e descartado na leitura, erro de
+leitura contado sem derrubar a fio e fechar idempotente.
+Validado localmente com 16 verificacoes sobre soquetes falsos,
+incluindo sondagem e anuncio de ponta a ponta entre dois
+nucleos reais; prova por difusao de verdade fica pra rede do
+prestador (UDP bloqueado neste ambiente).
+
 ## O que falta
 
 - ~~Descoberta na rede local~~: nucleo feito (ciclo de
-  20/12/2026 14:42, `vd_descoberta_lan.py`); falta ligar o
-  transporte UDP de difusao de verdade atras da injecao e a
+  20/12/2026 14:42, `vd_descoberta_lan.py`); transporte UDP de
+  difusao de verdade atras da injecao feito no ciclo de
+  20/12/2026 15:02 (`vd_descoberta_lan_udp.py`); falta so a
   prova na rede do prestador.
 
 - ~~Teste de NAT do encontro~~: feito (ciclo de 20/12/2026
