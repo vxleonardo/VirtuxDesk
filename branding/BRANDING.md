@@ -1498,3 +1498,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 
 - Novo `recriacao/assistente/vd_assistente_avaliacao.py` (original, da ESPEC-04): o prestador marca cada resposta do assistente com bom ou ruim num toque; voto ruim pede um motivo da lista (resposta errada, não entendeu, ação errada, demora, incompleta, outro), uma avaliação por referência com troca de voto descartando o motivo antigo, resumo por modelo com fração de boas e contagem de motivos pra decidir manter ou trocar o modelo; arquivo no diretório de dados do usuário, fora do repo, comentário com cara de segredo recusado e o módulo nunca lê a chave. Testado localmente: 19 verificações passaram.
 - Commits: código 8d800d1, README 191a514. Nenhuma função/opção/chave/FFI do produto alterada; nenhuma alteração visual no fork (pausa do design); nenhum build disparado.
+
+## Ciclo 20/12/2026 01:42 — rodada (d) recriação: codificação binária das mensagens
+
+- Novo `recriacao/transporte/vd_codificacao.py` (original, da ESPEC-02): registros etiqueta/valor com varint, zigzag, delimitados por comprimento, padrões omitidos, desconhecido pulado e inválido recusado; esquemas de presença, identidade, NAT e relay + envelope de escolha única. 36 verificações locais passaram.
+- Commits: código ffa05c3, README 96c7676. Sem build (só segunda 21/12), sem alteração visual (pausa do design).
