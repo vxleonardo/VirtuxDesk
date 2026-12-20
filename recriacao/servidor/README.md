@@ -527,14 +527,32 @@ alimenta a sonda com o atraso do test_delay, `aplicar()` avalia o
 controlador e empurra o FPS pro `RitmoQuadros` (alvo e atual,
 travados na faixa 1 a 60 que o ritmo aceita, com ajuste contado no
 resumo) e a taxa de bits pro codificador somente quando ele expõe
-`definir_taxa()` ou `definir_parametros()` — o codificador atual
-não expõe nenhum dos dois, então a taxa fica registrada como
-pendente de destino no resumo, nunca aplicada em silêncio. Destino
+`definir_taxa()` ou `definir_parametros()` — desde o ciclo de
+20/12/2026 20:42 o `CodificadorServidor` expõe os dois (seção
+seguinte), então a taxa é aplicada de verdade; um codificador sem
+esse destino segue registrado como pendente no resumo, nunca
+aplicado em silêncio. Destino
 que levanta exceção conta como falha sem derrubar a ligação, e nome
 de espectador com cara de segredo é recusado. Validado localmente
 com 10 verificações sobre controlador, ritmo e codificador reais
 (FPS inicial 15 aplicado, subida com atraso bom até o alvo, taxa
 aplicada em destino real e pendência honesta sem destino).
+
+## Taxa do QoS no codificador
+
+Arquivos: `vd_servidor_codificador.py` e `vd_servidor_codec_real.py`,
+escritos do zero a partir da ESPEC-03 §7. O `CodificadorServidor`
+ganhou o destino que a ligação do QoS procurava: `definir_taxa(taxa_bps)`
+(faixa 256 mil a 50 milhoes de bits/s) e `definir_parametros()` na
+forma dict guardam a taxa, contam o ajuste (valor repetido nao conta)
+e repassam pro backend aberto por `definir_taxa_bps()`; sem backend
+aberto, a taxa vale na abertura do proximo. Na `FabricaCodecReal`, o
+backend repassa pra fabrica, que guarda a taxa em kbps arredondando
+pra cima (nunca abaixo do alvo do QoS) e o comando do FFmpeg seguinte
+ja sai com o `-b:v` novo. Validado localmente com 22 verificacoes,
+incluindo a ligacao real aplicando a taxa (nada mais pendente) e o
+comando do FFmpeg mudando de 4000k pra 1501k. Falta so a prova com
+FFmpeg de verdade na maquina do prestador.
 
 ## Atalho de mesma rede (FetchLocalAddr/LocalAddr)
 
