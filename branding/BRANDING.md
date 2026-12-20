@@ -1936,3 +1936,8 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 ## Ciclo 20/12/2026 15:02 — rodada (d) recriacao: transporte UDP de difusao da descoberta LAN
 - Novo `recriacao/transporte/vd_descoberta_lan_udp.py` (original, ESPEC-02): volta UDP em torno do nucleo de descoberta, soquete com difusao (fabrica injetavel), fio de leitura com origem, teto 4096, fechar idempotente. 16 verificacoes locais passaram com soquetes falsos, incluindo interop com dois nucleos reais; prova por difusao de verdade fica pra rede do prestador.
 - Commits: codigo cb7c032, README 923842e. Sem build; sem alteracao visual (pausa do design).
+
+## Ciclo 20/12/2026 15:12 — rodada (c) admin/assistente: parametros de geracao do modelo
+- Pesquisa: guias de parametros de geracao de modelos de IA (notas de provedores sobre temperatura/top_p/max tokens, dez/2026): temperatura baixa deixa a resposta previsivel pra diagnostico, top_p limita os candidatos, teto de saida limita tamanho e custo, e a recomendacao e ajustar temperatura OU top_p por vez.
+- Mudanca: novo `recriacao/assistente/vd_assistente_geracao.py` (original, da ESPEC-04) — parametros de geracao no diretorio de dados do usuario, fora do repo: perfis preciso/equilibrado/criativo, ajuste fino validado (temperatura 0 a 2, top_p 0 a 1, saida 128 a 32768, semente opcional), manual vira personalizado, avisos sem bloquear, segredo recusado, nunca le a chave nem chama o provedor. 21 verificacoes locais passaram. README do assistente atualizado (item 64). Nenhuma funcao/opcao/chave/FFI alterada; nenhum backend; nenhuma alteracao visual (pausa do design).
+- Commits: codigo 8756379241f2abdc22ddb110597e3b68368f9c19, README a6ba81a6e03e5497b19292bb4fe3fbf4801a2df1. Nenhum build disparado (so segunda 21/12).
