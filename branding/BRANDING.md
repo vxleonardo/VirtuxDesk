@@ -1863,3 +1863,10 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - `recriacao/assistente/vd_assistente_ponte.py` ligado no disjuntor (original, da ESPEC-04): a ponte consulta o disjuntor antes de cada pedido — aberto recusa na hora sem tocar no controlador, meio-aberto marca a sondagem unica —, o estado da ponte traz a situacao do disjuntor e o resultado de uma chamada real ao provedor volta por `registrar_resultado_provedor()` (o controlador dry-run nao conta como sucesso nem falha do provedor). Fonte: TeamViewer Tensor, Conditional Access (teamviewer.com: negar por padrao, so passa o que a regra libera) e o padrao circuit breaker ja registrado no item 58. 13 verificacoes locais passaram, incluindo recusa sem log novo no controlador e sondagem boa fechando/ruim reabrindo. README do assistente atualizado (item 58). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo a0e33c2, README c97a06d.
 - Build: nenhum disparado (so segunda 21/12).
+
+
+## Ciclo 20/12/2026 13:22 — rodada (d) recriacao: backends de injecao macOS/Linux/Android
+
+- Novo `recriacao/captura/vd_injecao_posix.py` (original, ESPEC-03 secao 4): InjetorMacOS (CGEvent), InjetorX11 (XTest), InjetorWayland (uinput) e InjetorAndroid (acessibilidade) atras da interface Injetor, camada baixa injetavel com padrao falhando fechado, guardas de plataforma, coordenadas presas, Android recusando tecla fisica em vez de fingir. Fonte: docs publicas CGEvent/XTest/uinput e acessibilidade Android. 35 verificacoes locais passaram, incluindo interop com o ServicoEntrada real; prova nativa fica pra maquina de cada plataforma. Frente de injecao fechada nas plataformas previstas. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo cbef931, README 37553cf.
+- Build: nenhum disparado (so segunda 21/12).
