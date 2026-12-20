@@ -502,6 +502,7 @@ class DialogTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final int? maxLength;
+  final bool showPasteButton;
 
   static const kUsernameTitle = 'Username';
   static const kUsernameIcon = Icon(Icons.account_circle_outlined);
@@ -520,12 +521,46 @@ class DialogTextField extends StatelessWidget {
       this.keyboardType,
       this.inputFormatters,
       this.maxLength,
+      this.showPasteButton = false,
       required this.title,
       required this.controller})
       : super(key: key);
 
+  /// Pastes plain text from the clipboard into this field, so a
+  /// value received in a message (for example a username) can be
+  /// used without typing it character by character.
+  Future<void> _pasteText() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? '';
+    if (text.isEmpty) {
+      showToast(translate('Clipboard is empty'));
+      return;
+    }
+    controller.text = text;
+    controller.selection = TextSelection.collapsed(offset: text.length);
+    focusNode?.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final pasteButton = showPasteButton
+        ? IconButton(
+            icon: Icon(Icons.content_paste,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? MyTheme.vdTextOnDark
+                    : MyTheme.vdPetrol),
+            tooltip: translate('Paste'),
+            onPressed: _pasteText,
+          )
+        : null;
+    final effectiveSuffix = pasteButton == null
+        ? suffixIcon
+        : (suffixIcon == null
+            ? pasteButton
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [pasteButton, suffixIcon!],
+              ));
     return Row(
       children: [
         Expanded(
@@ -536,7 +571,7 @@ class DialogTextField extends StatelessWidget {
                   labelText: title,
                   hintText: hintText,
                   prefixIcon: prefixIcon,
-                  suffixIcon: suffixIcon,
+                  suffixIcon: effectiveSuffix,
                   helperText: helperText,
                   helperMaxLines: 8,
                 ),
@@ -1193,6 +1228,7 @@ _connectDialog(
             controller: osUsernameController,
             prefixIcon: DialogTextField.kUsernameIcon,
             errorText: null,
+            showPasteButton: true,
           ),
           if (errUsername.value.isNotEmpty)
             Align(
@@ -1405,6 +1441,7 @@ void showRequestElevationDialog(
                 hintText: translate('elevation_username_tip'),
                 prefixIcon: DialogTextField.kUsernameIcon,
                 errorText: errUser.isEmpty ? null : errUser.value,
+                showPasteButton: true,
               ),
               PasswordWidget(
                 controller: pwdController,
