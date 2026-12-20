@@ -210,3 +210,5 @@ traduzido/invisível, pixels divergentes, formato inválido,
 segredo recusado, superfície injetável, superfície que
 explode encerrando fechado e troca de modo/resize
 recalculando. 28 verificações passaram.
+
+Codec real do cliente validado localmente antes de subir: conversao I420->BGRA pura (preto/branco conferidos), dimensao impar e pixels divergentes recusados, comandos FFmpeg de video (libvpx) e audio (libopus/pcm_s16le), interop com o DecodificadorCliente e o TocadorAudioCliente reais via executor injetavel, padrao sem executor falhando fechado com zero entregues, codec desconhecido recusado e fechar idempotente nas duas fabricas. 16 verificacoes passaram. Prova com FFmpeg de verdade fica pra maquina do prestador.
