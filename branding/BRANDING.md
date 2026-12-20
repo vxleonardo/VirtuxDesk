@@ -1679,3 +1679,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 
 - Novo `recriacao/cliente/vd_cliente_decodificador.py` (original, ESPEC-03 §3/§6): atrás da entrega de quadros do cliente de sessão, valida pacote/dimensões/chroma, exige quadro-chave, buraco ou fora de ordem volta a exigir chave, troca de codec fecha o backend antigo, backend injetável por codec (comprimido sem fábrica falha fechado com `backend_indisponivel`) e backend cru puro CRU pra prova local; `como_callback()` liga no `ao_receber_quadro`. 23 verificações locais passaram. Nenhuma função/opção/chave/FFI do produto alterada; nenhuma alteração visual (pausa do design); nenhum build disparado.
 - Commits: código 6822e9dbc938b4cf3bc48985849eaec24bbef9fc, README cliente ab760afc55032ab98efefe5ab80802bba5f60a6d.
+
+## Ciclo 20/12/2026 07:12 — rodada (c) admin/assistente: politica de auditoria
+
+- Novo `recriacao/assistente/vd_assistente_auditoria.py` (original, ESPEC-04): politica local do registro de eventos no diretorio de dados do usuario, fora do repo — ligado/desligado, 8 categorias ligaveis uma a uma com desconhecida recusada (falha fechada) e retencao de 1 a 365 dias (padrao 90) com `filtrar()`/`limpar_vencidos()` tirando linha vencida ou desligada; o modulo nunca le a chave nem grava evento. 15 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+- Commits: codigo 66b395aa6197da9ac708ccb7dbcd473935955fab, README 7a4597aa22d40864b27186b83a657aeb02278908.
