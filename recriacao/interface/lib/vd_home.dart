@@ -579,7 +579,7 @@ class VdCartaoAjuda extends StatelessWidget {
 /// No modo somente entrada, devolve só o cartão do próprio
 /// dispositivo, pra moldura centrar.
 class VdHome extends StatelessWidget {
-  final bool incomingOnly;
+  final bool somenteEntrada;
   final Widget novaConexao;
   final Widget seuDispositivo;
   final Widget? recentes;
@@ -591,7 +591,7 @@ class VdHome extends StatelessWidget {
     super.key,
     required this.novaConexao,
     required this.seuDispositivo,
-    this.incomingOnly = false,
+    this.somenteEntrada = false,
     this.recentes,
     this.ajudas = const <Widget>[],
     this.atalhos = const <Widget>[],
@@ -600,7 +600,7 @@ class VdHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (incomingOnly) return seuDispositivo;
+    if (somenteEntrada) return seuDispositivo;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(VdEspacamentos.gg),
       child: Column(
