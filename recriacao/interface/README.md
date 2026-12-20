@@ -20,6 +20,7 @@ descritos na especificação.
 | `lib/vd_configuracoes.dart` | Passo 5: `VdPaginaConfiguracoes` e `VdAbasConfiguracao` (7 abas na ordem da ESPEC-05, sublinhado lima, Impressora só no Windows), `VdCartaoConfiguracao` com trava de cadeado, `VdGradePermissoes` (13 permissões, perfis forçados fora do personalizado), `VdCartaoTema`, `VdSliderPorcentagem`, `VdConteudoConta` (estado real sem backend de contas) e `VdConteudoSobre` (impressão digital mascarada e atribuição Baseado no RustDesk); regras puras `vdAbasVisiveis`, `vdAbaBloqueada`, `vdPermissoesEfetivas`, `vdCodecsDisponiveis`, `vdResolverEstadoImpressora` e `vdMascararImpressaoDigital` |
 | `lib/vd_cm.dart` | Passo 7: `VdPainelClienteCm` e `VdJanelaCm` (CM em solicitação, conectado e chamada de voz, grade de permissões editável e estado vazio com ID próprio e estado do serviço); regras puras `vdRotuloAceite`, `vdFormatarDuracaoCm`, `vdPodeEditarPermissoesCm`, `vdAcoesCm`, `vdAoAceitarChamada` e `vdInicialCliente` |
 | `lib/vd_chat.dart` | Passo 8: `VdPainelChat` e `VdBolhaChat` (chat por sessão, lados e cores diferentes, envio por Enter ou botão só com texto), `VdBotaoChat` com contador de não lidas, `VdBotaoGravar` (REC com indicador visível e permissão) e `VdOpcoesGravacao` (automáticas de saída/entrada e local pelo núcleo); regras puras `vdReceberMensagem`, `vdPodeEnviarChat`, `vdPodeGravar`, `vdDeveGravarAutomatico` e `vdEstadoGravacaoInicial` |
+| `lib/vd_mobile.dart` | Passo 11: `VdHomeMobile` (abas Conexão/Compartilhar com rótulo por aba e aviso de nova versão), `VdConexaoMobile` (ID remoto e escanear QR), `VdDialogoAlertaGolpe` (Concordo preso à contagem, Não mostrar de novo), `VdCompartilharMobile` (serviço parado, cartão do dispositivo, permissões do Android, Parar serviço), `VdBarraSessaoMobile`, `VdMouseFlutuante`, `VdAjudaGestos`, `VdConfiguracoesMobile` (8 seções) e `VdArquivosMobile` (um painel por vez); regras puras `vdRotuloAbaMobile`, `vdIdDoQr`, `vdPodeConcordarAlerta`, `vdDeveMostrarAlertaGolpe`, `vdPodeCompartilharTela`, `vdMostraCredenciaisMobile` e `vdAlternarPainelArquivos` |
 | `lib/vd_interface.dart` | Arquivo único de exportação do pacote |
 | `pubspec.yaml` | Pacote `vd_interface`, sem dependências além do Flutter |
 
@@ -77,6 +78,12 @@ e painel do assistente na sessão). Depois, na ordem: CM nos
 três estados (7), chat e gravação (8), janelas secundárias (9),
 instalador (10), mobile (11) e tema escuro completo com auditoria
 final tela a tela (12).
+
+Passo 11, mobile: FEITO em `lib/vd_mobile.dart`
+(`VdHomeMobile`, `VdConexaoMobile` com leitura de QR, `VdDialogoAlertaGolpe`,
+`VdCompartilharMobile`, `VdBarraSessaoMobile`, `VdMouseFlutuante`,
+`VdAjudaGestos`, `VdConfiguracoesMobile` e `VdArquivosMobile`). Depois, na
+ordem: tema escuro completo com auditoria final tela a tela (12).
 
 Passo 7, CM nos três estados: FEITO em `lib/vd_cm.dart`
 (`VdPainelClienteCm` com cabeçalho, cópia do ID e grade de permissões
