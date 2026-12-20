@@ -1746,3 +1746,10 @@ Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escal
 ## Ciclo 20/12/2026 09:52 - rodada (c) admin/assistente: novas tentativas ao provedor
 - Novo `recriacao/assistente/vd_assistente_tentativas.py` (original, ESPEC-04): politica local de repetir pedido ao provedor inspirada nos guias atuais de APIs de IA (qoraapi.com; aliahmed.si, 2026) - so falha passageira repete (429/5xx/529/timeout/sem rede), 401/403/404 nunca, espera crescente com jitter completo, teto, orcamento total e Retry-After respeitado; politica fora do repo, sem ler a chave e sem chamar o provedor. 22 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
 - Commits: codigo 190e243519f581cf02ca7dee230df548e10ec9f8.
+
+## Ciclo 20/12/2026 10:02 — rodada (d) recriação: fonte de captura real na bomba
+
+- Pesquisa: captura atual no Windows (trame.froment.software/docs/capture; OBS DeepWiki): DXGI Desktop Duplication é o caminho rápido e o GDI BitBlt é a queda universal quando a duplicação não está disponível.
+- Mudança: novo `recriacao/servidor/vd_servidor_fonte.py` (original, ESPEC-03 §3/§6): fábricas ordenadas injetáveis ligando o backend GDI real na BombaQuadros, recorte de monitor/região, validação de quadro e fechar idempotente; falha fechada se nenhum backend abrir. 17 verificações locais passaram, incluindo interop com bomba/detector/captura simulada reais; prova com tela de verdade fica pra máquina Windows do prestador. Falta: DXGI atrás da mesma fábrica e libvpx/FFmpeg no codificador.
+- Commits: código 00ebd50c923d05e8ed5519dc3878025069894bce, README c3c7a0fa08873b182c31fbf09abb875be39bb404.
+- Build: nenhum disparado (só segunda 21/12). Nenhuma alteração visual (pausa do design).
