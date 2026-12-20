@@ -1585,3 +1585,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: ESPEC-RECRIACAO-02 secao 6 (modelo de confianca do encontro): vinculo ID+chave assinado pela raiz vira prova, nao declaracao.
 - `vd_servidor_encontro.py`: ServidorEncontro aceita assinatura= ou assinar=/verificar=; registrar ok devolve vinculo_assinado, recusado nao emite, falha ao assinar fica em ultimo_erro_assinatura sem derrubar o registro e sem assinador a resposta e a de antes. Testado localmente: 16 verificacoes passaram.
 - Commits: codigo 6f2c74d, README 68d65da. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+
+## Ciclo 20/12/2026 04:32 — rodada (c) admin/assistente: retorno agendado
+
+- Pesquisa: Deskpro Follow Ups (deskpro.com) e TeamViewer servicecamp (teamviewer.com): acompanhamento do chamado com lembrete definido pelo atendente, pra o caso voltar na hora combinada em vez de depender da memoria.
+- Novo `recriacao/assistente/vd_assistente_retorno.py` (original, da ESPEC-04): retorno agendado local no diretorio de dados do usuario, fora do repo: prazo de 1 a 720 horas, vencido aparece sozinho, adiar ate 10 vezes, concluir e cancelar, listas por pendentes/vencidos/proximos/feitos, estado em `assistente-retorno.json`, texto com cara de segredo recusado e o modulo nunca le a chave nem manda mensagem. Testado localmente: 24 verificacoes passaram.
+- Commits: codigo 293e926, README d51989d. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
