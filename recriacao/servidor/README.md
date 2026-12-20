@@ -48,6 +48,7 @@ vivo é o batimento, como no desenho estudado).
 | `consultar` | `ids` (lista) | Pergunta quem da lista está online. |
 | `pedir_furo` | `alvo`, `nat`, `tipo_conexao` | Pede conexão com um aparelho. O servidor avisa o alvo na hora. |
 | `furo_enviado` | `para`, `nat` | O alvo confirma que disparou o furo. O servidor libera os dois lados ao mesmo tempo. |
+| `testar_nat` | `sonda`, `destino` | Pede o teste de NAT assistido: o servidor devolve o endereço público observado nesta conexão e, com observações de destinos distintos, a classificação cone/simétrico. |
 | `relay_criar` | — | Pede um código de pareamento de relay. |
 | `relay_entrar` | `codigo` | O segundo lado apresenta o código e pareia. |
 | `sair` | — | Encerra a conexão. A presença continua até o prazo vencer. |
@@ -63,6 +64,7 @@ vivo é o batimento, como no desenho estudado).
 | `furo_a_caminho` | Ao solicitante: o alvo foi avisado. |
 | `furo_resposta` | Ao solicitante: `resultado` `ok` com endereço público e `chave_publica` do alvo, ou o motivo (`alvo_offline`, `alvo_sem_canal`). |
 | `furo_confirmado` | Ao alvo, no mesmo instante da `furo_resposta`: endereço do solicitante e o mesmo carimbo `agora`, pra os dois tentarem juntos. |
+| `nat_resposta` | Resposta do `testar_nat`: `resultado` `ok` com `sonda`, `publico` observado, `observacoes` e `classificacao` (ou None com `motivo` `observacoes_insuficientes`); `recusado` com o motivo, ou `indisponivel` sem o módulo de NAT. |
 | `relay_codigo` | Ao criador: `codigo` (6 caracteres, sem ambíguos), `sessao` e o prazo. |
 | `relay_pareado` | Aos dois lados ao parear: mesma `sessao`, o `par` e a `chave_publica_par`. |
 | `relay_resposta` | Recusa do pareamento: `codigo_invalido`, `codigo_expirado`, `codigo_do_proprio_aparelho` ou `par_offline`. |
@@ -102,8 +104,18 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
   no servidor principal (abaixo): carrega na subida, salva a cada
   registro e na varredura quando algo mudou.
 - ~~**Assinatura do vínculo ID + chave**~~: feita em `vd_servidor_assinatura.py` e ligada no registro do servidor principal (abaixo).
-- **Teste de NAT** assistido pelo servidor (medir o mapeamento em duas
-  conexões e classificar cone/simétrico).
+- ~~**Teste de NAT** assistido pelo servidor (medir o mapeamento em
+  duas conexões e classificar cone/simétrico)~~: feito (ciclo de
+  20/12/2026 19:52, `vd_servidor_nat.py` + tipo `testar_nat` no
+  `vd_servidor_encontro.py`): o público devolvido é o endereço
+  observado pelo servidor na conexão do pedido, nunca o declarado;
+  observações por aparelho e sonda com prazo de 120 s; com duas
+  observações de destinos de IPs distintos sai a classificação no
+  vocabulário do teste do cliente (cone/simétrico, com detalhe);
+  sem isso, `classificacao` é None e nada é inventado. 20
+  verificações locais passaram, incluindo interoperação por TCP real
+  com o ServidorEncontro. Falta só a prova com NAT de verdade na
+  máquina do prestador.
 - **Canal cifrado** entre aparelho e servidor.
 - **Atalho de mesma rede** (endereço local quando os dois estão na
   mesma LAN).
