@@ -190,7 +190,7 @@ Opções padrão, que valem pras próximas sessões:
 - Logo grande.
 - Linhas: versão, data da build, impressão digital (fingerprint) mascarada com botão de copiar, e ID do dispositivo.
 - Links Website e Privacidade apontando pras páginas da Virtux.
-- Rodapé com a atribuição "Baseado no RustDesk" e o copyright, que a lei de licença exige manter.
+- Rodapé com o selo da Virtux Tech. (Na recriação o código é novo, sem atribuição a terceiros; a atribuição ao projeto original vale só pro fork, onde a licença exige.)
 
 ### 3.6 Login de conta e diálogos ligados
 
@@ -481,5 +481,5 @@ A ordem segue dependência: primeiro a base que todas as telas usam, depois as t
 - "Anotações" e "Trocar de lado" existem no menu de ações, com as condições descritas. "Terminal como administrador" existe só no menu contextual do dispositivo.
 - A aba Impressora e os itens de impressora só existem no Windows. Itens de menu condicionados por sistema e permissão devem nascer condicionados na recriação, não escondidos depois.
 - O asset `flutter/assets/logo_dark.png` (logo horizontal com wordmark clara pro tema escuro) segue pendente de upload; enquanto isso, o tema escuro usa uma placa clara atrás da logo.
-- A atribuição "Baseado no RustDesk" e o copyright ficam na tela Sobre por exigência da licença. A recriação com código novo é o caminho pra um produto próprio; os textos de licença dos componentes de terceiros usados devem ser mantidos conforme cada licença.
+- A atribuição "Baseado no RustDesk" vale só pro fork (exigência da licença dele). Na interface recriada, com código novo, o rodapé do Sobre é o selo da Virtux Tech (decisão do Leozera em 20/12/2026).
 - Servidor embutido no build atual é o IP da rede local de teste. Fora dela, a interface é a mesma, mas a conexão depende de endereço público, VPN ou da VPS planejada.
