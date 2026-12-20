@@ -49,6 +49,20 @@ especificação; a implementação é nova.
   transições são nomeados (`Estado`, `Transicao`) e cada mudança fica
   registrada em `cliente.historico`.
 
+- **`vd_encontro_nat.py`** — o teste de NAT do encontro (ciclo de
+  20/12/2026 08:22): classificacao do mapeamento no espirito da
+  RFC 5780 — sondar dois servidores de IPs distintos a partir do
+  mesmo soquete local e comparar o endereco publico devolvido.
+  Mesmo ip:porta pra todo destino e cone ("assimetrico" no
+  vocabulario do `vd_encontro`); porta que muda por destino e
+  "simetrico", com detalhe por endereco ou endereco_e_porta; de
+  menos, invalido ou contraditorio e "desconhecido" (falha
+  fechada). `prever_direto()` estima o furo entre dois tipos e
+  `TesteNat` conduz a sondagem injetavel com cache curto (padrao
+  300 s) e falhas contadas sem derrubar. 24 verificacoes locais
+  passaram. Falta a sondagem UDP real atras da injecao (neste
+  ambiente o UDP sai com EPERM, como no transporte UDP).
+
 ## Como se liga no conjunto
 
 - **Fundação** (`recriacao/fundacao/`): o cliente recebe ID, UUID do
@@ -138,6 +152,9 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 
 ## O que falta
 
+- ~~Teste de NAT do encontro~~: feito (ciclo de 20/12/2026
+  08:22, `vd_encontro_nat.py`); falta so a sondagem UDP real
+  atras da injecao.
 - Ligar uma biblioteca WebRTC real atras do backend de
   `vd_webrtc.py` (a sinalizacao ja esta pronta e testada).
 - ~~Ligar o canal cifrado nos transportes TCP da sessao~~: feito
