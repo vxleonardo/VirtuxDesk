@@ -1684,3 +1684,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 
 - Novo `recriacao/assistente/vd_assistente_auditoria.py` (original, ESPEC-04): politica local do registro de eventos no diretorio de dados do usuario, fora do repo — ligado/desligado, 8 categorias ligaveis uma a uma com desconhecida recusada (falha fechada) e retencao de 1 a 365 dias (padrao 90) com `filtrar()`/`limpar_vencidos()` tirando linha vencida ou desligada; o modulo nunca le a chave nem grava evento. 15 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
 - Commits: codigo 66b395aa6197da9ac708ccb7dbcd473935955fab, README 7a4597aa22d40864b27186b83a657aeb02278908.
+
+## Ciclo 20/12/2026 07:22 — rodada (d) recriacao: cursor remoto do cliente
+
+- Novo `recriacao/cliente/vd_cliente_cursor.py` (original, ESPEC-03 secoes 3/4/8): cursor fora do video — forma validada (BGRA ou nome do sistema, hotspot dentro) em cache LRU por id (padrao 32), posicao com sequencia propria, visibilidade separada e troca de monitor reenviando a posicao no referencial do novo. 21 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual (pausa do design); nenhum build disparado.
+- Commits: codigo 6765e8d251d50632b9d79a98b2386bd8dc74fe70, README cliente 90f68ae39edbae8000aaffb83d83f524899d02dd.
