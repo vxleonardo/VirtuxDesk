@@ -295,9 +295,29 @@ participante da sessão não anexa nem encaminha: falha fechada.
 moldura de 4 bytes (tamanho em big-endian). Validado localmente com
 21 verificações antes de subir, incluindo dois clientes TCP de
 verdade em localhost trocando um pacote intacto pelo relé.
-Falta: ligar o pareamento do servidor de encontro direto neste
-módulo (hoje quem chama `registrar_sessao` é o integrador) e o
-transporte UDP do relé.
+~~Falta: ligar o pareamento do servidor de encontro direto neste
+módulo~~: feito (ciclo de 20/12/2026 15:42, seção seguinte). Falta
+só o transporte UDP do relé.
+
+## Ligação do pareamento do encontro ao relé
+
+Arquivo: `vd_servidor_rele_encontro.py` (um arquivo só, sem
+dependências), escrito do zero a partir desta pendência e da
+ESPEC-02. `LigacaoReleEncontro(encontro, rele, endereco_rele=...)`
+fecha o passo que era do integrador: `criar_codigo()` delega o
+código de uso único ao encontro e soma o endereço público do relé
+quando ele foi informado; `entrar()` delega a apresentação do
+código e, só no pareamento de verdade, chama
+`registrar_sessao(sessao, criador, segundo)` no relé. Código
+inválido, vencido, do próprio aparelho ou com o par fora do ar não
+registra nada; mensagem com campo de segredo é recusada antes de
+consumir o código; se o registro no relé falhar depois do
+pareamento, a resposta sai com `rele_registrado=False` e
+`erro_rele`, e o motivo fica em `ultimo_erro`. `visao()`,
+`total_sessoes()` e `varrer()` delegam ao relé. Validado
+localmente com 21 verificações sobre o ServidorEncontro e o
+ServidorRele reais (pareamento de ponta a ponta, repasse de pacote
+pelo relé depois da ligação e conflito de sessão visível).
 
 ## Persistência dos vínculos do encontro
 
