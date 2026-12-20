@@ -291,3 +291,18 @@ completa entre os dois papeis, SDP sem fingerprint recusado, candidato
 invalido recusado, deduplicacao e ordem host/srflx/relay, fim de
 candidatos, um reinicio ICE e o segundo falhando com queda pro relay,
 prazo estourado e fechar limpando SDP e candidatos).
+
+
+## Servidor de API local
+
+Arquivo: `vd_servidor_api.py` (original, sem dependencias).
+
+- Nucleo de politica do servidor de API HTTP local: desligado por
+  padrao, ligacao padrao so na propria maquina (127.0.0.1), porta
+  padrao 21114, endereco fora da maquina so com token definido.
+- Token so na memoria do processo: arquivo JSON 0600 fora do repo
+  so com campos publicos, arquivo com segredo ignorado, respostas
+  so com tem_token. autorizar() em tempo constante.
+- Quem serve HTTP e executor injetavel; sem executor, iniciar
+  falha fechado (sem_executor). Validado localmente: 21
+  verificacoes no total (nucleo + ponte) passaram.
