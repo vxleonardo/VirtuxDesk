@@ -93,6 +93,15 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   sem derrubar a leitura, teto do datagrama recusado no envio e
   presenca periodica opcional que mantem o furo/NAT vivo.
 
+- **`vd_webrtc.py`** — a sinalizacao WebRTC: mais um corredor na
+  corrida de transportes, so com politica e troca de mensagens pelo
+  canal de sinalizacao que ja existe (backend WebRTC injetavel; o
+  padrao so registra, dry-run). Oferta/resposta SDP validados (v=0 e
+  fingerprint DTLS obrigatorios), candidatos ICE validados,
+  deduplicados e ordenados host > srflx > prflx > relay, fim de
+  candidatos explicito, prazo de negociacao com queda pro relay e
+  no maximo um reinicio ICE por tentativa.
+
 - **`vd_transporte_tcp.py`** — o transporte TCP real: soquete com prazo,
   leitura em fio separado entregando pacotes completos ao destino,
   `enviar()` seguro entre fios, vigia de keep-alive que chama
@@ -101,8 +110,8 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 
 ## O que falta
 
-- **WebRTC**: oferta/resposta SDP e candidatos ICE pela sinalização,
-  como mais um corredor na corrida de transportes.
+- Ligar uma biblioteca WebRTC real atras do backend de
+  `vd_webrtc.py` (a sinalizacao ja esta pronta e testada).
 
 O transporte TCP somou 6 verificações locais com soquetes reais em localhost (eco ida e volta, rajada de 20 pacotes, endereço inválido recusado, fechar e vigia chamando sinalizacao_caiu).
 
@@ -113,3 +122,9 @@ periodica e fechar falhando fechado), rodadas com soquetes falsos em
 memoria: neste ambiente o envio UDP real retorna EPERM (politica da
 caixa), entao a prova com soquete UDP de verdade fica pra maquina do
 prestador; o TCP irmao foi provado com soquetes reais em localhost.
+
+A sinalizacao WebRTC somou 15 verificacoes locais (oferta/resposta
+completa entre os dois papeis, SDP sem fingerprint recusado, candidato
+invalido recusado, deduplicacao e ordem host/srflx/relay, fim de
+candidatos, um reinicio ICE e o segundo falhando com queda pro relay,
+prazo estourado e fechar limpando SDP e candidatos).
