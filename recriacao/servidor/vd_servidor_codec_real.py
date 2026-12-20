@@ -33,6 +33,10 @@ O que este modulo faz:
   `CodecIndisponivel` — neste ambiente ele nasce falhando fechado,
   igual a camada COM do DXGI; a prova com FFmpeg de verdade fica pra
   maquina do prestador. Nenhum pacote e fingido;
+- recebe a taxa alvo do QoS em tempo de execução: o codificador
+  chama `definir_taxa_bps()` no backend aberto, que atualiza a taxa
+  da fábrica (256 a 50000 kbps, arredondando pra cima) e vale já no
+  próximo quadro e nos backends seguintes;
 - valida taxa (256 a 50000 kbps), fps (1 a 120), cpu-usada (0 a 8) e
   intervalo de chave (1 a 10000); pacote vazio ou acima do teto do
   executor e recusado; fechar() e idempotente e fecha cada backend
@@ -169,8 +173,13 @@ class _Backend:
         self._dim = (largura, altura)
         return dados
 
+    def definir_taxa_bps(self, taxa_bps):
+        """Nova taxa alvo em bits/s; vale no próximo quadro."""
+        return self._f.definir_taxa_bps(taxa_bps)
+
     def resumo(self):
         return {"codec": self.codec, "reinicios": self._processos,
+                "taxa_kbps": self._f.taxa_kbps,
                 "dimensao": self._dim, "fechado": self.fechado}
 
     def fechar(self):
@@ -198,6 +207,16 @@ class FabricaCodecReal:
         self.executavel = executavel
         self._executor = executor or _executor_padrao
         self.backends = 0
+
+    def definir_taxa_bps(self, taxa_bps):
+        """Atualiza a taxa da fábrica a partir de bits/s do QoS."""
+        if taxa_bps is None:
+            raise ValueError("taxa fora da faixa")
+        kbps = -(-int(taxa_bps) // 1000)  # teto: nunca abaixo do alvo
+        if not (256 <= kbps <= 50000):
+            raise ValueError("taxa fora da faixa")
+        self.taxa_kbps = kbps
+        return self.taxa_kbps
 
     def __call__(self, codec):
         if codec not in CODEC_FFMPEG:
