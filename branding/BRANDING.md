@@ -1,3 +1,4 @@
+- 20/12/2026 14:12 (ciclo horario, rodada c admin/assistente): ritmo preventivo de pedidos do assistente na recriacao - `recriacao/assistente/vd_assistente_ritmo.py` novo e original (ESPEC-04): janela deslizante de 60 s com teto de pedidos por janela configuravel, espera sugerida quando cheia e recusado contado a parte, pra nao tomar 429 do provedor; 23 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual (pausa do design); nenhum build.
 - 20/12/2026 09:42 (ciclo horario, rodada d recriacao): ritmo de quadros do servidor de sessao na recriacao — `recriacao/servidor/vd_servidor_ritmo.py` novo e original (ESPEC-03): laco em volta da BombaQuadros que dorme so o resto do intervalo e adapta o FPS entre minimo e alvo pelo resultado de cada passo; 24 verificacoes locais passaram, incluindo interop com a bomba real. Commits 4f02a3d (codigo) e 988468f (README). Nenhum build disparado.
 
 # Virtux Desk — Branding
