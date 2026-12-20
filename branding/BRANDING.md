@@ -1742,3 +1742,7 @@ Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escal
 ## Ciclo 20/12/2026 09:12 — rodada (c) admin/assistente: avisos ao prestador
 
 - Novo `recriacao/assistente/vd_assistente_avisos.py` (original, ESPEC-04): politica local de avisos do assistente ao prestador, inspirada nos avisos de mudanca de estado de sessao do TeamViewer/AnyDesk (teamviewer.com; support.anydesk.com) — 6 eventos ligaveis um a um, som opcional e agrupamento de repetidos (0 a 300 s, padrao 30); `deve_avisar()` so consulta, `registrar_aviso()` conta por janela; politica fora do repo, sem ler a chave e sem mostrar aviso de verdade. 20 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+
+## Ciclo 20/12/2026 09:52 - rodada (c) admin/assistente: novas tentativas ao provedor
+- Novo `recriacao/assistente/vd_assistente_tentativas.py` (original, ESPEC-04): politica local de repetir pedido ao provedor inspirada nos guias atuais de APIs de IA (qoraapi.com; aliahmed.si, 2026) - so falha passageira repete (429/5xx/529/timeout/sem rede), 401/403/404 nunca, espera crescente com jitter completo, teto, orcamento total e Retry-After respeitado; politica fora do repo, sem ler a chave e sem chamar o provedor. 22 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+- Commits: codigo 190e243519f581cf02ca7dee230df548e10ec9f8.
