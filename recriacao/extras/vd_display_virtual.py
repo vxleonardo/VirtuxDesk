@@ -1,8 +1,8 @@
 """Display virtual do Virtux Desk recriado (extra).
 
 Modulo original do projeto de recriacao. Nos programas de referencia
-(RustDesk com driver de exibicao indireto no Windows, AnyDesk e
-TeamViewer com tela extra), o display virtual serve pra tres casos:
+do mercado (driver de exibicao indireto no Windows, tela extra),
+o display virtual serve pra tres casos:
 
 - aparelho sem monitor fisico (headless): sem uma tela, mesmo virtual,
   a sessao abre numa tela preta; o sistema cria um monitor de
