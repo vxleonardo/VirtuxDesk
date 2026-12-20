@@ -45,7 +45,7 @@ String vdRotuloSuperficie(VdSuperficieAuditoria superficie) {
     case VdSuperficieAuditoria.sessao:
       return 'Janela de sessão';
     case VdSuperficieAuditoria.cm:
-      return 'Connection Manager';
+      return 'Gerenciador de conexões';
     case VdSuperficieAuditoria.chatGravacao:
       return 'Chat e gravação';
     case VdSuperficieAuditoria.secundarias:
