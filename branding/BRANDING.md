@@ -1430,3 +1430,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: novo `recriacao/assistente/vd_assistente_notas.py` (original, da ESPEC-04) — notas de sessão do assistente no diretório de dados do usuário, fora do repo: adicionar com teto de 500 caracteres e recusa de texto com cara de segredo, listar por sessão, texto simples da sessão pro chamado, limpar só aquela sessão e resumo com totais. Testado localmente: 15 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
 - Nota: rodadas (a) visual e (b) consistência suspensas por ordem do Leozera às 23:32 (design vai mudar por inteiro com referências novas); o ciclo segue só com (c) e (d).
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 23:42 — recriação interface passo 12 (auditoria final)
+
+- Novo `recriacao/interface/lib/vd_auditoria.dart` (original, da ESPEC-05 §7 passo 12): página de auditoria final tela a tela com as 11 superfícies obrigatórias, os quatro estados de cada tela (normal, vazio, erro e espera), tema escuro conferido por superfície, pendências em linguagem simples e o componente `VdEstadoDeTela` com as caras de vazio, erro (com Tentar novamente) e espera. Frente de interface da recriação fechada: 12 de 12 passos.
+- Nenhuma função, opção, chave ou FFI do produto alterada; nenhum build disparado (só segunda 21/12).
