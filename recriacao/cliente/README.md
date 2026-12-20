@@ -93,10 +93,11 @@ tcp.encerrar()
 
 - Decodificador de vídeo de verdade atrás da entrega de quadros e
   renderização/cursor/áudio na interface.
-- Cifragem de ponta a ponta: o canal cifrado ja existe no transporte
-  (`recriacao/transporte/vd_canal_cifrado.py`, aperto de mao +
-  mensagens lacradas, 23 verificacoes); falta ligar o transporte TCP
-  do cliente nele.
+- ~~Cifragem de ponta a ponta~~: feita (ciclo de 20/12/2026 06:42):
+  `ClienteSessaoTcp` aceita `aperto=` + `id_esperado=` e faz o aperto
+  do `vd_canal_cifrado` antes do `iniciar()`; o servidor aceita
+  `fabrica_aperto=`. Sem os parâmetros, o transporte segue em claro
+  como antes.
 
 ## Teste
 
@@ -133,3 +134,12 @@ monitor em transporte falso, teto de tentativas, encerrar sem
 reconectar e, de verdade contra o `vd_servidor_sessao_tcp` em
 localhost, login, queda detectada, reconexão e vídeo retomado.
 20 verificações passaram.
+
+Canal cifrado validado localmente antes de subir, contra o
+`vd_servidor_sessao_tcp` com `fabrica_aperto=` em localhost: login
+completo até ativa pelo canal, impressão digital igual dos dois
+lados, quadro e `test_delay` lacrados, vínculo falso recusado no
+aperto, id diferente do pedido recusado, servidor sem vínculo
+falhando fechado com `aperto_falhou` registrado, modo em claro
+intacto sem os parâmetros e validações dos construtores.
+16 verificações passaram.
