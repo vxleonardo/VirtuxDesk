@@ -132,6 +132,22 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   resposta completas pela TentativaWebRTC real; prova com aiortc
   de verdade fica pra maquina do prestador.
 
+- **`vd_webrtc_aiortc.py`** — a ponte asyncio do aiortc atras da
+  fabrica do backend: um fio dedicado roda o laco de eventos da
+  conexao e cada chamada sincrona do contrato (criar_oferta/
+  criar_resposta/adicionar_candidato/fechar) entrega a corrotina
+  pro laco com prazo (padrao 30 s, estourou cancela e falha
+  fechado). A fabrica padrao importa o aiortc e monta o
+  RTCPeerConnection no laco; sem a biblioteca, falha fechado com
+  motivo claro. Candidato de texto convertido pelo parser publico
+  do aiortc (conversor injetavel), segredo recusado antes da
+  chamada assincrona e fechar idempotente que para o laco e junta
+  o fio. 16 verificacoes locais passaram, incluindo oferta e
+  resposta completas com um par assincrono de mentira rodando
+  corrotinas de verdade atras do BackendWebRTCReal e da
+  TentativaWebRTC reais; prova com aiortc de verdade fica pra
+  maquina do prestador.
+
 - **`vd_webrtc.py`** — a sinalizacao WebRTC: mais um corredor na
   corrida de transportes, so com politica e troca de mensagens pelo
   canal de sinalizacao que ja existe (backend WebRTC injetavel; o
@@ -168,9 +184,10 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   08:22, `vd_encontro_nat.py`); falta so a sondagem UDP real
   atras da injecao.
 - ~~Ligar uma biblioteca WebRTC real atras do backend~~: feito
-  (ciclo de 20/12/2026 13:42, `vd_webrtc_backend.py`); falta so a
-  ponte asyncio do aiortc atras da fabrica, na maquina do
-  prestador.
+  (ciclo de 20/12/2026 13:42, `vd_webrtc_backend.py`); ponte
+  asyncio do aiortc feita no ciclo de 20/12/2026 14:02
+  (`vd_webrtc_aiortc.py`); falta so a prova com aiortc de verdade
+  na maquina do prestador.
 - ~~Ligar o canal cifrado nos transportes TCP da sessao~~: feito
   (ciclo de 20/12/2026 06:42): o cliente aceita `aperto=` +
   `id_esperado=` e o servidor `fabrica_aperto=`; o aperto roda antes
