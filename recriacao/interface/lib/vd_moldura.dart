@@ -17,26 +17,26 @@ import 'vd_tokens.dart';
 /// ele é a moldura da recriação, ainda não ligada às telas reais.
 
 /// Aba de peers da página de dispositivos.
-enum VdPeerTab { recentes, favoritos, descobertos, catalogo, grupos }
+enum VdAbaPar { recentes, favoritos, descobertos, catalogo, grupos }
 
-extension VdPeerTabLabel on VdPeerTab {
+extension VdAbaParRotulo on VdAbaPar {
   String get label => switch (this) {
-        VdPeerTab.recentes => 'Recentes',
-        VdPeerTab.favoritos => 'Favoritos',
-        VdPeerTab.descobertos => 'Descobertos',
-        VdPeerTab.catalogo => 'Catálogo de endereços',
-        VdPeerTab.grupos => 'Grupos',
+        VdAbaPar.recentes => 'Recentes',
+        VdAbaPar.favoritos => 'Favoritos',
+        VdAbaPar.descobertos => 'Descobertos',
+        VdAbaPar.catalogo => 'Catálogo de endereços',
+        VdAbaPar.grupos => 'Grupos',
       };
 }
 
 /// Aba que a página de peers abre quando o prestador troca de seção
 /// na sidebar. Início não tem aba própria e cai em Recentes;
 /// Configurações também não, e devolve null pra tela decidir.
-VdPeerTab? vdPeerTabParaSecaoSidebar(int selectedIndex) {
+VdAbaPar? vdAbaParParaSecaoSidebar(int selectedIndex) {
   return switch (selectedIndex) {
-    0 => VdPeerTab.recentes,
-    1 => VdPeerTab.recentes,
-    2 => VdPeerTab.favoritos,
+    0 => VdAbaPar.recentes,
+    1 => VdAbaPar.recentes,
+    2 => VdAbaPar.favoritos,
     _ => null,
   };
 }
@@ -61,31 +61,31 @@ int vdIndiceAposFecharAba({
 
 /// Texto curto do status do serviço, o mesmo nos dois lugares em
 /// que a moldura o mostra (rodapé da sidebar e cabeçalho).
-String vdTextoStatusServico(VdServiceStatus status) {
+String vdTextoStatusServico(VdStatusServico status) {
   return switch (status) {
-    VdServiceStatus.notReady => 'Serviço parado',
-    VdServiceStatus.connecting => 'Conectando',
-    VdServiceStatus.ready => 'Pronto para conexões',
+    VdStatusServico.naoPronto => 'Serviço parado',
+    VdStatusServico.conectando => 'Conectando',
+    VdStatusServico.pronto => 'Pronto para conexões',
   };
 }
 
-Color vdCorStatusServico(VdServiceStatus status) {
+Color vdCorStatusServico(VdStatusServico status) {
   return switch (status) {
-    VdServiceStatus.notReady => VdColors.error,
-    VdServiceStatus.connecting => VdColors.warn,
-    VdServiceStatus.ready => VdColors.lime,
+    VdStatusServico.naoPronto => VdCores.erro,
+    VdStatusServico.conectando => VdCores.aviso,
+    VdStatusServico.pronto => VdCores.lima,
   };
 }
 
 /// Uma aba de janela de sessão: várias sessões do mesmo tipo
 /// dividem a mesma janela, cada uma na sua aba.
-class VdWindowTab {
+class VdAbaJanela {
   final String id;
   final String label;
   final IconData? icon;
   final bool closable;
 
-  const VdWindowTab({
+  const VdAbaJanela({
     required this.id,
     required this.label,
     this.icon,
@@ -98,14 +98,14 @@ class VdWindowTab {
 /// A aba ativa ganha texto forte e o sublinhado verde da marca; as
 /// outras ficam em texto secundário. O X só aparece em aba que pode
 /// fechar. Troca de aba usa a duração de aba do sistema (180 ms).
-class VdWindowTabsBar extends StatelessWidget {
-  final List<VdWindowTab> tabs;
+class VdBarraAbasJanela extends StatelessWidget {
+  final List<VdAbaJanela> tabs;
   final String? activeId;
   final ValueChanged<String> onSelect;
   final ValueChanged<String>? onClose;
   final bool dark;
 
-  const VdWindowTabsBar({
+  const VdBarraAbasJanela({
     super.key,
     required this.tabs,
     required this.activeId,
@@ -116,20 +116,20 @@ class VdWindowTabsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color idle = dark ? VdColors.textOnDark : VdColors.textSecondary;
+    final Color idle = dark ? VdCores.textoSobreEscuro : VdCores.textoSecundario;
     return Container(
       height: 40,
       decoration: BoxDecoration(
-        color: dark ? VdColors.darkSurface : VdColors.surface,
+        color: dark ? VdCores.superficieEscura : VdCores.superficie,
         border: Border(
           bottom: BorderSide(
-            color: dark ? VdColors.petrolLight : VdColors.border,
+            color: dark ? VdCores.petroleoClaro : VdCores.borda,
           ),
         ),
       ),
       child: Row(
         children: <Widget>[
-          for (final VdWindowTab tab in tabs)
+          for (final VdAbaJanela tab in tabs)
             InkWell(
               onTap: () => onSelect(tab.id),
               child: Container(
@@ -138,7 +138,7 @@ class VdWindowTabsBar extends StatelessWidget {
                   border: Border(
                     bottom: BorderSide(
                       color: tab.id == activeId
-                          ? VdColors.lime
+                          ? VdCores.lima
                           : Colors.transparent,
                       width: 2,
                     ),
@@ -152,21 +152,21 @@ class VdWindowTabsBar extends StatelessWidget {
                         tab.icon,
                         size: 16,
                         color: tab.id == activeId
-                            ? (dark ? VdColors.textOnDark : VdColors.textDark)
+                            ? (dark ? VdCores.textoSobreEscuro : VdCores.textoEscuro)
                             : idle,
                       ),
                       const SizedBox(width: 6),
                     ],
                     AnimatedDefaultTextStyle(
-                      duration: VdDurations.tabChange,
+                      duration: VdDuracoes.trocaAba,
                       style: TextStyle(
-                        fontFamily: VdType.fontFamily,
+                        fontFamily: VdTipografia.familiaFonte,
                         fontSize: 13,
                         fontWeight: tab.id == activeId
                             ? FontWeight.w700
                             : FontWeight.w500,
                         color: tab.id == activeId
-                            ? (dark ? VdColors.textOnDark : VdColors.textDark)
+                            ? (dark ? VdCores.textoSobreEscuro : VdCores.textoEscuro)
                             : idle,
                       ),
                       child: Text(tab.label),
@@ -175,7 +175,7 @@ class VdWindowTabsBar extends StatelessWidget {
                       const SizedBox(width: 6),
                       InkWell(
                         onTap: () => onClose!(tab.id),
-                        borderRadius: VdRadius.fieldAll,
+                        borderRadius: VdRaios.campoBordas,
                         child: Icon(Icons.close, size: 14, color: idle),
                       ),
                     ],
@@ -192,14 +192,14 @@ class VdWindowTabsBar extends StatelessWidget {
 /// Cabeçalho do conteúdo: breadcrumb em cima, título da seção e a
 /// linha de status do serviço que atualiza sozinha (quem chama
 /// reconstrói a moldura quando o status muda).
-class VdContentHeader extends StatelessWidget {
+class VdCabecalhoConteudo extends StatelessWidget {
   final List<String> breadcrumb;
   final String title;
-  final VdServiceStatus status;
+  final VdStatusServico status;
   final ValueChanged<int>? onBreadcrumbTap;
   final Widget? trailing;
 
-  const VdContentHeader({
+  const VdCabecalhoConteudo({
     super.key,
     required this.breadcrumb,
     required this.title,
@@ -212,17 +212,17 @@ class VdContentHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        VdSpacing.xl,
-        VdSpacing.lg,
-        VdSpacing.xl,
-        VdSpacing.md,
+        VdEspacamentos.gg,
+        VdEspacamentos.g,
+        VdEspacamentos.gg,
+        VdEspacamentos.m,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (breadcrumb.isNotEmpty)
             VdBreadcrumb(items: breadcrumb, onTap: onBreadcrumbTap),
-          const SizedBox(height: VdSpacing.xs),
+          const SizedBox(height: VdEspacamentos.pp),
           Row(
             children: <Widget>[
               Expanded(
@@ -234,7 +234,7 @@ class VdContentHeader extends StatelessWidget {
               if (trailing != null) trailing!,
             ],
           ),
-          const SizedBox(height: VdSpacing.xs),
+          const SizedBox(height: VdEspacamentos.pp),
           Row(
             children: <Widget>[
               Container(
@@ -245,14 +245,14 @@ class VdContentHeader extends StatelessWidget {
                   color: vdCorStatusServico(status),
                 ),
               ),
-              const SizedBox(width: VdSpacing.sm),
+              const SizedBox(width: VdEspacamentos.p),
               Text(
                 vdTextoStatusServico(status),
                 style: TextStyle(
-                  fontFamily: VdType.fontFamily,
+                  fontFamily: VdTipografia.familiaFonte,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
-                  color: VdColors.textSecondary,
+                  color: VdCores.textoSecundario,
                 ),
               ),
             ],
@@ -267,18 +267,18 @@ class VdContentHeader extends StatelessWidget {
 /// Catálogo de endereços e Grupos, com sublinhado verde na ativa e
 /// a contagem de cada aba quando ela é informada. O conteúdo da aba
 /// é do chamador; aqui mora só a moldura das abas.
-class VdPeerTabs extends StatelessWidget {
-  final VdPeerTab selected;
-  final ValueChanged<VdPeerTab> onSelect;
-  final Map<VdPeerTab, int> counts;
+class VdAbasPar extends StatelessWidget {
+  final VdAbaPar selected;
+  final ValueChanged<VdAbaPar> onSelect;
+  final Map<VdAbaPar, int> counts;
   final Widget child;
 
-  const VdPeerTabs({
+  const VdAbasPar({
     super.key,
     required this.selected,
     required this.onSelect,
     required this.child,
-    this.counts = const <VdPeerTab, int>{},
+    this.counts = const <VdAbaPar, int>{},
   });
 
   @override
@@ -288,11 +288,11 @@ class VdPeerTabs extends StatelessWidget {
       children: <Widget>[
         Container(
           decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: VdColors.border)),
+            border: Border(bottom: BorderSide(color: VdCores.borda)),
           ),
           child: Row(
             children: <Widget>[
-              for (final VdPeerTab tab in VdPeerTab.values)
+              for (final VdAbaPar tab in VdAbaPar.values)
                 InkWell(
                   onTap: () => onSelect(tab),
                   child: Container(
@@ -304,7 +304,7 @@ class VdPeerTabs extends StatelessWidget {
                       border: Border(
                         bottom: BorderSide(
                           color: tab == selected
-                              ? VdColors.lime
+                              ? VdCores.lima
                               : Colors.transparent,
                           width: 2,
                         ),
@@ -316,14 +316,14 @@ class VdPeerTabs extends StatelessWidget {
                         Text(
                           tab.label,
                           style: TextStyle(
-                            fontFamily: VdType.fontFamily,
+                            fontFamily: VdTipografia.familiaFonte,
                             fontSize: 13.5,
                             fontWeight: tab == selected
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                             color: tab == selected
-                                ? VdColors.textDark
-                                : VdColors.textSecondary,
+                                ? VdCores.textoEscuro
+                                : VdCores.textoSecundario,
                           ),
                         ),
                         if (counts[tab] != null) ...<Widget>[
@@ -331,11 +331,11 @@ class VdPeerTabs extends StatelessWidget {
                           Text(
                             '${counts[tab]}',
                             style: const TextStyle(
-                              fontFamily: VdType.fontFamily,
+                              fontFamily: VdTipografia.familiaFonte,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: VdColors.textSecondary,
-                              fontFeatures: VdType.tabularFigures,
+                              color: VdCores.textoSecundario,
+                              fontFeatures: VdTipografia.algarismosTabulares,
                             ),
                           ),
                         ],
@@ -361,7 +361,7 @@ class VdPeerTabs extends StatelessWidget {
 class VdAppFrame extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelect;
-  final VdServiceStatus status;
+  final VdStatusServico status;
   final Widget logo;
   final List<String> breadcrumb;
   final String title;
@@ -387,11 +387,11 @@ class VdAppFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget content = ColoredBox(
-      color: VdColors.contentBg,
+      color: VdCores.fundoConteudo,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          VdContentHeader(
+          VdCabecalhoConteudo(
             breadcrumb: breadcrumb,
             title: title,
             status: status,
@@ -404,7 +404,7 @@ class VdAppFrame extends StatelessWidget {
     );
     if (incomingOnly) {
       return ColoredBox(
-        color: VdColors.contentBg,
+        color: VdCores.fundoConteudo,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
