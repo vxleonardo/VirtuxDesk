@@ -1887,3 +1887,8 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 ## Rodada manual 20/12/2026 13:40 - interface recriada renomeada (decisao do Leozera)
 - Enums duplicados resolvidos: VdTipoConexao da home virou VdModoConexao; os da sessao ganharam sufixo Sessao (Visualizacao, Rolagem, QualidadeImagem). Nomes em ingles viraram pt-BR: VdCores, VdRaios, VdEspacamentos, VdDuracoes, VdTipografia, VdTema, VdBotaoPrimario/Secundario, VdSecaoRecentes, VdAbaJanela/VdBarraAbasJanela, VdCabecalhoConteudo, VdAbaPar/VdAbasPar, VdStatusServico (naoPronto/conectando/pronto), incluindo os membros dos tokens.
 - 14 arquivos Dart + README atualizados; verificacao: zero nome antigo, zero duplicado de topo, delimitadores balanceados. Nenhum build; nenhuma mudanca de comportamento.
+
+## Ciclo 20/12/2026 13:42 — rodada (d) recriacao: backend WebRTC real
+
+- Novo `recriacao/transporte/vd_webrtc_backend.py` (original, ESPEC-02 + docs do aiortc): BackendWebRTCReal atras da TentativaWebRTC, fabrica de par injetavel, SDP/candidato validados, segredo recusado, fechar idempotente; fabrica padrao falha fechado (sem aiortc ou sem a ponte asyncio dedicada). 14 verificacoes locais passaram, incluindo interop com a sinalizacao real; prova com aiortc fica pra maquina do prestador.
+- Commits: codigo f7e7eb7b9bb8bea3f576d814d153af62c89c2038, README 0aecd3f3daa792d86276bd2995a572675719a4d8. Nenhum build; nenhuma alteracao visual (pausa do design).
