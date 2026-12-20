@@ -100,3 +100,11 @@ com várias abas por sessão, `VdJanelaTunel` com formulário validado
 e lista de ativos, `VdPaginaAtalhos` de consulta). Depois, na ordem:
 instalador (10), mobile (11) e tema escuro completo com auditoria
 final tela a tela (12).
+
+Passo 10, instalador do Windows: FEITO em `lib/vd_instalador.dart`
+(`VdJanelaInstalador` com caminho e Alterar caminho, três opções
+marcáveis, acordo com link pra licença, Cancelar, Aceitar e Instalar
+em lima e Executar sem instalar; estados instalando com progresso e
+concluído, e modo portátil com as funções reduzidas listadas; nome
+interno VirtuxDesk sem espaço). Depois, na ordem: mobile (11) e tema
+escuro completo com auditoria final tela a tela (12).
