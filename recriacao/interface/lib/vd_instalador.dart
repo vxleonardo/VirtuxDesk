@@ -143,43 +143,43 @@ class VdJanelaInstalador extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool escuro = Theme.of(context).brightness == Brightness.dark;
-    final Color fundo = escuro ? VdColors.darkSurface : VdColors.surface;
-    final Color texto = escuro ? VdColors.textOnDark : VdColors.textDark;
+    final Color fundo = escuro ? VdCores.superficieEscura : VdCores.superficie;
+    final Color texto = escuro ? VdCores.textoSobreEscuro : VdCores.textoEscuro;
     final Color secundario =
-        escuro ? VdColors.textOnDark.withOpacity(0.65) : VdColors.textSecondary;
+        escuro ? VdCores.textoSobreEscuro.withOpacity(0.65) : VdCores.textoSecundario;
     return Container(
       decoration: BoxDecoration(
         color: fundo,
-        borderRadius: VdRadius.dialogAll,
-        border: Border.all(color: VdColors.border),
+        borderRadius: VdRaios.dialogoBordas,
+        border: Border.all(color: VdCores.borda),
       ),
-      padding: const EdgeInsets.all(VdSpacing.xl),
+      padding: const EdgeInsets.all(VdEspacamentos.gg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text('Instalação',
               style: TextStyle(
-                  fontFamily: VdType.fontFamily,
+                  fontFamily: VdTipografia.familiaFonte,
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: texto)),
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           Text('Caminho de instalação',
               style: TextStyle(
-                  fontFamily: VdType.fontFamily, fontSize: 13, color: secundario)),
-          const SizedBox(height: VdSpacing.sm),
+                  fontFamily: VdTipografia.familiaFonte, fontSize: 13, color: secundario)),
+          const SizedBox(height: VdEspacamentos.p),
           Row(
             children: <Widget>[
               Expanded(
                 child: Text(caminho,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontFamily: VdType.fontFamily,
+                        fontFamily: VdTipografia.familiaFonte,
                         fontSize: 14,
                         color: texto)),
               ),
-              const SizedBox(width: VdSpacing.md),
+              const SizedBox(width: VdEspacamentos.m),
               OutlinedButton(
                 onPressed: _editando
                     ? () => aoAlterarCaminho?.call(caminho)
@@ -188,7 +188,7 @@ class VdJanelaInstalador extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -219,53 +219,53 @@ class VdJanelaInstalador extends StatelessWidget {
                 : null,
             title: const Text('Instalar a impressora do Virtux Desk'),
           ),
-          const SizedBox(height: VdSpacing.md),
+          const SizedBox(height: VdEspacamentos.m),
           InkWell(
             onTap: aoAbrirLicenca,
             child: Text(
               'Ao instalar, você aceita o contrato de licença do usuário final.',
               style: TextStyle(
-                  fontFamily: VdType.fontFamily,
+                  fontFamily: VdTipografia.familiaFonte,
                   fontSize: 12,
-                  color: VdColors.accent,
+                  color: VdCores.destaque,
                   decoration: TextDecoration.underline),
             ),
           ),
           if (estado == VdEstadoInstalador.instalando) ...<Widget>[
-            const SizedBox(height: VdSpacing.lg),
+            const SizedBox(height: VdEspacamentos.g),
             LinearProgressIndicator(value: vdProgressoInstalacao(progresso)),
-            const SizedBox(height: VdSpacing.sm),
+            const SizedBox(height: VdEspacamentos.p),
             Text('Instalando...',
                 style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 13,
                     color: secundario)),
           ],
           if (estado == VdEstadoInstalador.concluido) ...<Widget>[
-            const SizedBox(height: VdSpacing.lg),
+            const SizedBox(height: VdEspacamentos.g),
             Text('Instalação concluída.',
                 style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: texto)),
           ],
           if (estado == VdEstadoInstalador.portatil) ...<Widget>[
-            const SizedBox(height: VdSpacing.lg),
+            const SizedBox(height: VdEspacamentos.g),
             Text('Modo portátil: funções reduzidas.',
                 style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: texto)),
             for (final String item in vdFuncoesReduzidasPortatil())
               Text(item,
                   style: TextStyle(
-                      fontFamily: VdType.fontFamily,
+                      fontFamily: VdTipografia.familiaFonte,
                       fontSize: 12,
                       color: secundario)),
           ],
-          const SizedBox(height: VdSpacing.xl),
+          const SizedBox(height: VdEspacamentos.gg),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: <Widget>[
@@ -273,16 +273,16 @@ class VdJanelaInstalador extends StatelessWidget {
                 onPressed: aoExecutarSemInstalar,
                 child: const Text('Executar sem instalar'),
               ),
-              const SizedBox(width: VdSpacing.sm),
+              const SizedBox(width: VdEspacamentos.p),
               OutlinedButton(
                 onPressed: aoCancelar,
                 child: const Text('Cancelar'),
               ),
-              const SizedBox(width: VdSpacing.sm),
+              const SizedBox(width: VdEspacamentos.p),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: VdColors.lime,
-                  foregroundColor: VdColors.petrolDeep,
+                  backgroundColor: VdCores.lima,
+                  foregroundColor: VdCores.petroleoProfundo,
                 ),
                 onPressed: vdPodeInstalar(caminho, estado) ? aoInstalar : null,
                 child: const Text('Aceitar e Instalar'),
