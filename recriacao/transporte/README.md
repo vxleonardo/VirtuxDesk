@@ -93,6 +93,19 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   sem derrubar a leitura, teto do datagrama recusado no envio e
   presenca periodica opcional que mantem o furo/NAT vivo.
 
+- **`vd_raiz_cliente.py`** — a chave publica da raiz embutida no
+  cliente: confere o vinculo ID + uuid + chave que o servidor de
+  encontro assina (ESPEC-02 §6) antes de confiar nele. So a chave
+  publica mora no cliente (a privada da raiz nunca sai do servidor);
+  a constante embutida nasce vazia nesta recriacao e e preenchida na
+  montagem do programa — vazia, toda conferencia falha fechada.
+  Mensagem canonica identica a da emissao, verificador Ed25519
+  injetavel amarrado a chave embutida, adulterado/vencido/ID
+  divergente recusados, impressao curta da raiz pra conferir por voz
+  e `conferir_bytes()` no contrato do verificador do aperto de mao
+  de `vd_cripto_sessao.py`. 21 verificacoes locais passaram,
+  incluindo interop byte a byte com a emissao do servidor.
+
 - **`vd_webrtc.py`** — a sinalizacao WebRTC: mais um corredor na
   corrida de transportes, so com politica e troca de mensagens pelo
   canal de sinalizacao que ja existe (backend WebRTC injetavel; o
