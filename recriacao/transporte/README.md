@@ -315,3 +315,26 @@ Arquivo: `vd_servidor_api.py` (original, sem dependencias).
   injetaveis. 18 verificacoes locais passaram, incluindo HTTP
   de verdade em localhost; falta so a prova na maquina do
   prestador junto do app.
+
+
+## Transferência de arquivos por trabalhos
+
+Arquivo: `vd_arquivos.py` (original, ESPEC-03 §6).
+
+- Trabalhos simétricos de envio (leitura) e recebimento (escrita),
+  com identificador, tamanho, progresso e velocidade; o arquivo anda
+  em blocos (padrão 64 KiB) e a confirmação do destino traz o próximo
+  deslocamento esperado — aceitar, pular trecho já igual e retomar
+  de um deslocamento são a mesma confirmação.
+- Resumo sha256 antes do primeiro bloco: arquivo igual no destino
+  conclui como pulado sem trafegar; parcial já gravado retoma do
+  deslocamento alinhado ao bloco; no fim, o resumo do gravado é
+  conferido e divergência falha o trabalho.
+- Bloco fora de ordem nunca é gravado: a resposta pede retomada do
+  deslocamento esperado. Cancelamento por trabalho vale pros dois
+  lados, permissão desligada recusa criar trabalho e leitor/escritor
+  ausentes falham fechado.
+- Validado localmente: 23 verificações passaram, incluindo ida e
+  volta completa entre dois gerenciadores, pular arquivo igual,
+  retomada e resumo divergente. Falta só a prova com disco de
+  verdade na máquina do prestador.
