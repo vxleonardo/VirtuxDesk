@@ -77,11 +77,23 @@ tcp.assinar("video")               # depois que o estado vira "ativa"
 tcp.encerrar()
 ```
 
+- 2FA no login (ciclo de 20/12/2026 06:02): quando o servidor
+  anuncia `login_2fa`, o cliente entra em `aguardando_2fa` e responde
+  com o código de `ConfigCliente(codigo_2fa=...)` (texto ou callable
+  que devolve um código novo a cada tentativa). Código errado com
+  tentativas restantes pede um código novo; sem código configurado,
+  a sessão fecha com `codigo_2fa_nao_informado` (falha fechada). O
+  código nunca entra no histórico nem na visão local. Do lado do
+  servidor, `ConfigSessao(exigir_2fa=True, verificar_2fa=...)` aceita
+  o `verificar()` de `recriacao/extras/vd_dois_fatores.py` (dict com
+  `ok`) ou um callable que devolve bool; 3 erros encerram e, com
+  aprovação local ligada, o 2FA vem antes dela.
+
 ## O que falta
 
 - Decodificador de vídeo de verdade atrás da entrega de quadros e
   renderização/cursor/áudio na interface.
-- Cifragem de ponta a ponta (frente do transporte) e 2FA no login.
+- Cifragem de ponta a ponta (frente do transporte).
 
 ## Teste
 
@@ -102,6 +114,14 @@ somente-ver barrando a entrada, encerramento limpando a sessão no
 servidor, queda do par virando `conexao_caiu`, desafio partido em
 dois pedaços, JSON inválido e pacote acima do teto encerrando
 fechado e prazo esgotado sem resposta. 22 verificações passaram.
+
+2FA validado localmente antes de subir, contra o servidor de
+sessão recriado e o `vd_dois_fatores` real: sem 2FA o login é o de
+antes, com 2FA o código certo ativa os dois lados, código errado
+pede outro e o segundo ativa, 3 erros encerram, cliente sem código
+fecha fechado, servidor sem verificador não ativa ninguém, 2FA
+antes da aprovação local e verificador que explode nunca ativa.
+11 verificações passaram.
 
 Destino/reconexão validados localmente antes de subir: resolução
 de furo, mesma rede, relay (com e sem endereço do rele), recusa de
