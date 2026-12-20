@@ -85,6 +85,14 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 
 45 verificações, todas passando. A codificacao binaria somou 36 verificações locais (ida e volta de todos os tipos e de todas as mensagens do envelope, padroes omitidos, campo desconhecido pulado, pacotes truncados/invalidos recusados). A cripto de sessao somou 15 verificações locais (vetores RFC 7748/5869, aperto completo entre os dois lados, lacre ida e volta, adulteracao recusada, vinculo ruim e ID trocado falhando fechado, chave fora da visao e descarte ao encerrar).
 
+- **`vd_transporte_udp.py`** — o transporte UDP real: um datagrama
+  carrega uma mensagem inteira (sem enquadramento de fluxo), leitura
+  em fio separado entregando a mensagem com a origem, envio pro
+  destino padrao (servidor de encontro) ou explicito (o par, no furo
+  de NAT, com `enviar_furo`), datagrama invalido descartado e contado
+  sem derrubar a leitura, teto do datagrama recusado no envio e
+  presenca periodica opcional que mantem o furo/NAT vivo.
+
 - **`vd_transporte_tcp.py`** — o transporte TCP real: soquete com prazo,
   leitura em fio separado entregando pacotes completos ao destino,
   `enviar()` seguro entre fios, vigia de keep-alive que chama
@@ -93,11 +101,15 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 
 ## O que falta
 
-- **Transporte real**: falta o canal UDP (presença/furo); o TCP de
-  sinalização, a vigia de keep-alive e a reconexão já estão em
-  `vd_transporte_tcp.py`.
-- **UDP de verdade**: furo UDP e o caminho de dados por datagrama.
 - **WebRTC**: oferta/resposta SDP e candidatos ICE pela sinalização,
   como mais um corredor na corrida de transportes.
 
 O transporte TCP somou 6 verificações locais com soquetes reais em localhost (eco ida e volta, rajada de 20 pacotes, endereço inválido recusado, fechar e vigia chamando sinalizacao_caiu).
+
+O transporte UDP somou 13 verificacoes locais da logica (eco ida e
+volta, rajada de 20 datagramas, furo pra destino explicito, datagrama
+invalido descartado sem parar a leitura, teto recusado, presenca
+periodica e fechar falhando fechado), rodadas com soquetes falsos em
+memoria: neste ambiente o envio UDP real retorna EPERM (politica da
+caixa), entao a prova com soquete UDP de verdade fica pra maquina do
+prestador; o TCP irmao foi provado com soquetes reais em localhost.
