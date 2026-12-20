@@ -795,6 +795,27 @@ class _DialogVerificationCodeField extends State<DialogVerificationCodeField> {
     super.dispose();
   }
 
+  /// Pastes a verification code from the clipboard into the field, so
+  /// a code received by message or authenticator can be used without
+  /// typing digit by digit. Spaces are dropped and, on the numeric
+  /// variant, anything that is not a digit is dropped as well; the
+  /// existing length validation still decides if the code is ready.
+  Future<void> _pasteCode() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    var text = (data?.text ?? '').replaceAll(RegExp(r'\s+'), '');
+    if (widget.keyboardType == TextInputType.number) {
+      text = text.replaceAll(RegExp(r'[^0-9]'), '');
+    }
+    if (text.isEmpty) {
+      showToast(translate('Clipboard is empty'));
+      return;
+    }
+    widget.controller.text = text;
+    widget.controller.selection =
+        TextSelection.collapsed(offset: text.length);
+    _focusNode.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     return DialogTextField(
@@ -805,6 +826,14 @@ class _DialogVerificationCodeField extends State<DialogVerificationCodeField> {
       helperText: widget.helperText,
       keyboardType: widget.keyboardType,
       inputFormatters: widget.inputFormatters,
+      suffixIcon: IconButton(
+        icon: Icon(Icons.content_paste,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? MyTheme.vdTextOnDark
+                : MyTheme.vdPetrol),
+        tooltip: translate('Paste'),
+        onPressed: _pasteCode,
+      ),
     );
   }
 }
