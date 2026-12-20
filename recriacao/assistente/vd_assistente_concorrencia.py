@@ -1,9 +1,8 @@
 # Virtux Desk - recriacao do assistente: trava de sessoes simultaneas (original)
-# AnyDesk e TeamViewer tratam sessao simultanea como recurso contado:
-# os planos de entrada incluem uma unica conexao ativa por vez e as
-# demais so entram com canal extra (rustdesk.com/blog, comparativo de
-# MSPs; spotsaas, planos 2026). Pro assistente do prestador a regra e
-# ainda mais simples: ele ve uma tela e age numa sessao por vez, entao
+# Softwares de acesso remoto do mercado tratam sessao simultanea
+# como recurso contado: os planos de entrada incluem uma unica
+# conexao ativa por vez e as demais so entram com canal extra. Pro
+# assistente do prestador a regra e ainda mais simples: ele ve uma tela e age numa sessao por vez, entao
 # duas sessoes com assistente ao mesmo tempo na mesma maquina viram
 # confusao de foco e de confirmacao. Aqui isso vira trava local: no
 # maximo N sessoes com assistente (padrao 1), cada uma com dono,
