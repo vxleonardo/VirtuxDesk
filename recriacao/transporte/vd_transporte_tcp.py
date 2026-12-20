@@ -8,8 +8,10 @@ O que este modulo faz:
 - conecta com prazo, le em fio separado e entrega cada pacote completo
   ao destino (cliente.receber, depois de decodificar a mensagem);
 - enviar() e seguro entre fios e falha fechado sem conexao;
-- vigia de atividade: se nada chega dentro do intervalo de keep-alive,
-  chama o retorno de queda (o cliente expoe sinalizacao_caiu());
+- vigia de atividade: se nada chega dentro de 1,5x o intervalo de
+  keep-alive (§3.3), chama o retorno de queda (o cliente expoe
+  sinalizacao_caiu()); o keep-alive pode ser ajustado em runtime com
+  ajustar_keep_alive() (valor aprendido do RegisterPkResponse);
 - reconexao automatica opcional com espera crescente (1s ate 30s),
   avisando quando volta; fechar() para tudo e nao reconecta.
 
@@ -102,9 +104,19 @@ class TransporteTcp:
                 if self.destino is not None:
                     self.destino.receber(msg)
 
+    def ajustar_keep_alive(self, segundos):
+        """Ajuste aprendido do RegisterPkResponse (ESPEC-02 §3.2/§3.3)."""
+        segundos = float(segundos)
+        if segundos <= 0:
+            raise ErroTransporte("keep-alive deve ser positivo")
+        self.keep_alive_s = segundos
+        self._ultima_atividade = self._relogio()
+
     def _vigiar(self):
+        # Vigia de 1,5x o keep-alive (§3.3): so derruba depois de uma
+        # vez e meia o intervalo sem mensagem nenhuma.
         while not self._parar.wait(0.5):
-            if self._relogio() - self._ultima_atividade > self.keep_alive_s:
+            if self._relogio() - self._ultima_atividade > 1.5 * self.keep_alive_s:
                 self._caiu(); return
 
     def _caiu(self):

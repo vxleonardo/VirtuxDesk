@@ -44,7 +44,7 @@ def _dec_padrao(dados):
 class TransporteUdp:
     def __init__(self, endereco_local="0.0.0.0", porta_local=0, destino=None, *,
                  destino_padrao=None, codificar_msg=None, decodificar_msg=None,
-                 presenca=None, intervalo_presenca_s=25.0, teto=TETO_DATAGRAMA):
+                 presenca=None, intervalo_presenca_s=15.0, teto=TETO_DATAGRAMA):
         porta_local = int(porta_local)
         if not (0 <= porta_local <= 65535):
             raise ErroTransporteUdp("porta local invalida")

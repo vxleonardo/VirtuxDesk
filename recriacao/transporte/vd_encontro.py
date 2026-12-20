@@ -28,9 +28,15 @@ anterior: os nomes de mensagens e os fluxos são fatos de interface.
 from __future__ import annotations
 
 import enum
-import itertools
 import uuid as _uuid
 from typing import Callable, NamedTuple, Optional
+
+try:
+    import vd_addrmangle as _addrmangle
+    import vd_codificacao as _codificacao
+except ImportError:  # pragma: no cover - uso fora da pasta
+    _addrmangle = None
+    _codificacao = None
 
 __all__ = [
     "ClienteEncontro",
@@ -140,6 +146,8 @@ class ClienteEncontro:
         chave_publica: bytes,
         gerar_uuid: Callable[[], str] = lambda: str(_uuid.uuid4()),
         ao_transitar: Optional[Callable[[Transicao], None]] = None,
+        serial_configuracao: int = 0,
+        modo_binario: bool = False,
     ) -> None:
         self._transporte = transporte
         self.meu_id = meu_id
@@ -147,6 +155,12 @@ class ClienteEncontro:
         self.chave_publica = chave_publica
         self._gerar_uuid = gerar_uuid
         self._ao_transitar = ao_transitar
+        # Serial de CONFIGURACAO (§3.3): configuravel, padrao 0. Nao e
+        # contador por mensagem: so muda quando um ConfigUpdate do
+        # servidor, com serial maior, e adotado (uma unica vez por valor).
+        self.serial_configuracao = int(serial_configuracao)
+        self.modo_binario = bool(modo_binario)
+        self._portas_nat_observadas: list[int] = []
 
         self.estado = Estado.PARADO
         self.historico: list[Transicao] = []
@@ -163,7 +177,6 @@ class ClienteEncontro:
         self.uuid_sessao: Optional[str] = None
         self.motivo_falha: Optional[str] = None
 
-        self._serial = itertools.count(1)
         self._tentativas_registro = 0
 
     # ------------------------------------------------------------------
@@ -199,9 +212,53 @@ class ClienteEncontro:
         self._tentativas_registro = 0
         self._enviar_registro_chave("início do registro")
 
+    def _enviar(self, mensagem: dict) -> None:
+        """Envia pelo transporte; no modo binario, pelo envelope §5.4."""
+        if not self.modo_binario:
+            self._transporte.enviar(mensagem)
+            return
+        nome, valores = _interno_para_envelope(mensagem)
+        bruto = _codificacao.codificar_envelope(nome, valores)
+        # Transportes que expoem enviar_bytes recebem os bytes crus;
+        # os demais recebem os bytes como a "mensagem".
+        enviar_bytes = getattr(self._transporte, "enviar_bytes", None)
+        if callable(enviar_bytes):
+            enviar_bytes(bruto)
+        else:
+            self._transporte.enviar(bruto)
+
+    def _repassar_keep_alive(self) -> None:
+        """keep_alive do RegisterPkResponse -> ajuste do transporte."""
+        if self.keep_alive is None:
+            return
+        ajustar = getattr(self._transporte, "ajustar_keep_alive", None)
+        if callable(ajustar):
+            ajustar(self.keep_alive)
+        elif hasattr(self._transporte, "keep_alive_s"):
+            self._transporte.keep_alive_s = float(self.keep_alive)
+
+    def _aplicar_config_update(self, bruto) -> bool:
+        """Adota um ConfigUpdate uma unica vez (serial maior vence)."""
+        if bruto is None:
+            return False
+        if isinstance(bruto, dict):
+            config = {
+                "serial": bruto.get("serial"),
+                "servidores": list(bruto.get(
+                    "servidores", bruto.get("rendezvous_servers", []))),
+            }
+        else:
+            return False
+        serial = config.get("serial")
+        if serial is None or int(serial) <= self.serial_configuracao:
+            return False
+        self.serial_configuracao = int(serial)
+        self.config_update = config
+        return True
+
     def _enviar_registro_chave(self, motivo: str) -> None:
         self._mudar(Estado.REGISTRANDO_CHAVE, motivo)
-        self._transporte.enviar(
+        self._enviar(
             {
                 "tipo": "RegisterPk",
                 "id": self.meu_id,
@@ -212,11 +269,11 @@ class ClienteEncontro:
 
     def _enviar_registro_presenca(self, motivo: str) -> None:
         self._mudar(Estado.REGISTRANDO_PRESENCA, motivo)
-        self._transporte.enviar(
+        self._enviar(
             {
                 "tipo": "RegisterPeer",
                 "id": self.meu_id,
-                "serial": next(self._serial),
+                "serial": self.serial_configuracao,
             }
         )
 
@@ -224,6 +281,7 @@ class ClienteEncontro:
         resultado = mensagem.get("resultado")
         if mensagem.get("keep_alive") is not None:
             self.keep_alive = int(mensagem["keep_alive"])
+            self._repassar_keep_alive()
         if resultado == "ok":
             self._enviar_registro_presenca("chave registrada")
             return
@@ -247,6 +305,8 @@ class ClienteEncontro:
         self._falhar(motivos.get(resultado, f"registro recusado: {resultado}"))
 
     def _ao_register_peer_response(self, mensagem: dict) -> None:
+        self._aplicar_config_update(
+            mensagem.get("config_update", mensagem.get("configure_update")))
         if mensagem.get("request_pk"):
             # O servidor pediu a chave de novo: refaz o registro de chave.
             self._enviar_registro_chave("servidor pediu a chave (request_pk)")
@@ -274,7 +334,7 @@ class ClienteEncontro:
         """Pede ao servidor a medição do tipo de NAT deste aparelho."""
         self._exigir(Estado.ONLINE, acao="testar_nat")
         self._mudar(Estado.TESTANDO_NAT, "pedido de teste de NAT")
-        self._transporte.enviar({"tipo": "TestNatRequest", "id": self.meu_id})
+        self._enviar({"tipo": "TestNatRequest", "id": self.meu_id})
 
     @staticmethod
     def classificar_nat(portas_observadas: list[int]) -> NatType:
@@ -292,10 +352,18 @@ class ClienteEncontro:
         return NatType.SIMETRICO
 
     def _ao_test_nat_response(self, mensagem: dict) -> None:
-        portas = list(mensagem.get("portas_observadas") or [])
-        self.tipo_nat = self.classificar_nat(portas)
-        if mensagem.get("config_update") is not None:
-            self.config_update = mensagem["config_update"]
+        # Contrato real (§3.4/§5.4): cada resposta traz UMA porta
+        # observada ("porta"/"port"); a classificacao junta as
+        # observacoes de duas respostas/conexoes.
+        porta = mensagem.get("porta", mensagem.get("port"))
+        if porta is not None:
+            self._portas_nat_observadas.append(int(porta))
+        elif mensagem.get("portas_observadas"):
+            self._portas_nat_observadas.extend(
+                int(p) for p in mensagem["portas_observadas"])
+        self.tipo_nat = self.classificar_nat(self._portas_nat_observadas)
+        self._aplicar_config_update(
+            mensagem.get("config_update", mensagem.get("configure_update")))
         self._mudar(
             Estado.ONLINE, f"teste de NAT concluído: {self.tipo_nat.value}"
         )
@@ -324,7 +392,7 @@ class ClienteEncontro:
             self._pedir_relay("relay forçado pelo usuário")
             return
         self._mudar(Estado.AGUARDANDO_FURO, f"pedido de furo para {alvo}")
-        self._transporte.enviar(
+        self._enviar(
             {
                 "tipo": "PunchHoleRequest",
                 "id": alvo,
@@ -376,7 +444,7 @@ class ClienteEncontro:
     def _pedir_relay(self, motivo: str) -> None:
         self.uuid_sessao = self._gerar_uuid()
         self._mudar(Estado.PEDINDO_RELAY, motivo)
-        self._transporte.enviar(
+        self._enviar(
             {
                 "tipo": "RequestRelay",
                 "id": self.alvo,
@@ -399,9 +467,23 @@ class ClienteEncontro:
     # Entrada de mensagens e encerramento
     # ------------------------------------------------------------------
 
-    def receber(self, mensagem: dict) -> None:
-        """Entrega uma mensagem vinda do servidor de encontro."""
+    def receber(self, mensagem) -> None:
+        """Entrega uma mensagem vinda do servidor de encontro.
+
+        No modo binario, ``mensagem`` pode ser bytes do envelope
+        (vd_codificacao) e e traduzida pros dicts internos aqui.
+        """
+        if isinstance(mensagem, (bytes, bytearray)):
+            if not self.modo_binario:
+                raise ErroEncontro("bytes recebidos fora do modo binario")
+            nome, valores = _codificacao.decodificar_envelope(bytes(mensagem))
+            mensagem = _envelope_para_interno(nome, valores)
         tipo = mensagem.get("tipo")
+        if tipo == "ConfigUpdate":
+            # ConfigUpdate solto: atualiza o serial uma unica vez,
+            # em qualquer estado, sem transicao.
+            self._aplicar_config_update(mensagem)
+            return
         if self.estado is Estado.REGISTRANDO_CHAVE and tipo == "RegisterPkResponse":
             self._ao_register_pk_response(mensagem)
         elif (
@@ -424,3 +506,103 @@ class ClienteEncontro:
         """Encerra o cliente de encontro (não manda nada pela rede)."""
         if self.estado is not Estado.ENCERRADO:
             self._mudar(Estado.ENCERRADO, "encerrado pelo usuário")
+
+
+# ----------------------------------------------------------------------
+# Adaptador binario (§5.4): dict interno <-> dict do envelope
+# ----------------------------------------------------------------------
+
+_NAT_PARA_INT = {"desconhecido": 0, "assimetrico": 1, "simetrico": 2}
+_NAT_DE_INT = {v: k for k, v in _NAT_PARA_INT.items()}
+_CONN_PARA_INT = {"sessao": 0, "arquivo": 1, "tunel": 2, "rdp": 3,
+                  "camera": 4, "terminal": 5}
+_RESULT_DE_INT = {0: "ok", 1: "uuid_nao_confere", 2: "id_existe",
+                  3: "muito_frequente", 4: "id_invalido",
+                  5: "nao_suportado", 6: "erro_servidor",
+                  7: "nao_implantado"}
+_FALHA_DE_INT = {0: None, 1: "id_inexistente", 2: "offline", 3: "licenca"}
+
+
+def _endereco_texto(socket_addr) -> Optional[str]:
+    if not socket_addr:
+        return None
+    host, porta = _addrmangle.decodificar(bytes(socket_addr))
+    return f"{host}:{porta}"
+
+
+def _interno_para_envelope(mensagem: dict):
+    """Traduz o dict interno pro (nome, valores) do envelope §5.4."""
+    tipo = mensagem["tipo"]
+    if tipo == "RegisterPk":
+        return tipo, {"id": mensagem["id"], "uuid": mensagem["uuid"],
+                      "pk": mensagem["pk"]}
+    if tipo == "RegisterPeer":
+        return tipo, {"id": mensagem["id"],
+                      "serial": int(mensagem.get("serial", 0))}
+    if tipo == "TestNatRequest":
+        return tipo, {}
+    if tipo == "PunchHoleRequest":
+        valores = {"id": mensagem["id"],
+                   "nat_type": _NAT_PARA_INT.get(
+                       mensagem.get("nat_type", "desconhecido"), 0),
+                   "conn_type": _CONN_PARA_INT.get(
+                       mensagem.get("conn_type", "sessao"), 0)}
+        for chave in ("token", "licence_key", "switch_code", "version"):
+            if mensagem.get(chave):
+                valores[chave] = mensagem[chave]
+        return tipo, valores
+    if tipo == "RequestRelay":
+        valores = {"id": mensagem["id"], "uuid": mensagem["uuid"],
+                   "relay_server": mensagem.get("relay") or "",
+                   "conn_type": _CONN_PARA_INT.get(
+                       mensagem.get("conn_type", "sessao"), 0)}
+        if mensagem.get("secure"):
+            valores["secure"] = True
+        if mensagem.get("licence_key"):
+            valores["licence_key"] = mensagem["licence_key"]
+        if mensagem.get("endereco"):
+            valores["socket_addr"] = _addrmangle.codificar(
+                mensagem["endereco"])
+        return tipo, valores
+    raise ErroEncontro(f"sem traducao binaria para {tipo!r}")
+
+
+def _envelope_para_interno(nome: str, valores: dict) -> dict:
+    """Traduz (nome, valores) do envelope §5.4 pro dict interno."""
+    if nome == "RegisterPkResponse":
+        return {"tipo": nome,
+                "resultado": _RESULT_DE_INT.get(
+                    valores.get("result", 0), "erro_servidor"),
+                "keep_alive": valores.get("keep_alive") or None}
+    if nome == "RegisterPeerResponse":
+        saida = {"tipo": nome,
+                 "request_pk": bool(valores.get("request_pk"))}
+        if valores.get("configure_update") is not None:
+            saida["config_update"] = valores["configure_update"]
+        return saida
+    if nome == "TestNatResponse":
+        saida = {"tipo": nome, "porta": valores.get("port")}
+        if valores.get("configure_update") is not None:
+            saida["config_update"] = valores["configure_update"]
+        return saida
+    if nome == "ConfigUpdate":
+        return {"tipo": nome, "serial": valores.get("serial", 0),
+                "servidores": list(valores.get("rendezvous_servers", []))}
+    if nome == "PunchHoleResponse":
+        return {"tipo": nome,
+                "falha": _FALHA_DE_INT.get(valores.get("failure", 0)),
+                "endereco_publico": _endereco_texto(
+                    valores.get("socket_addr")),
+                "id_pk": valores.get("pk") or None,
+                "relay_sugerido": valores.get("relay_server") or None,
+                "mesma_rede": bool(valores.get("same_network")),
+                "nat_type": _NAT_DE_INT.get(valores.get("nat_type", 0))}
+    if nome == "RelayResponse":
+        return {"tipo": nome,
+                "recusa": valores.get("refuse_reason") or None,
+                "id_pk": valores.get("pk") or None,
+                "uuid": valores.get("uuid") or None,
+                "id": valores.get("id") or None,
+                "endereco_publico": _endereco_texto(
+                    valores.get("socket_addr"))}
+    raise ErroEncontro(f"sem traducao binaria para {nome!r}")

@@ -21,6 +21,10 @@ O que este modulo faz:
 - quando o par some (fim do fluxo, erro de rede), a sessao e
   encerrada no nucleo com o motivo conexao_caiu, pra nao sobrar
   sessao fantasma na lista do gerenciador de conexoes;
+- a cada estouro do prazo do soquete, o laco chama
+  sessao.verificar_prazos(): e dai que sai a sonda test_delay
+  periodica do host e o encerramento por silencio de 30 s (A1),
+  nos caminhos em claro e cifrado;
 - servidor cheio (max_sessoes do nucleo) recusa a conexao nova com
   um erro simples antes de fechar, sem tocar nas sessoes abertas;
 - fechar() encerra todas as sessoes pelo nucleo, fecha as conexoes
@@ -270,7 +274,8 @@ class ServidorSessaoTcp:
             if aperto is not None:
                 quadros = _QuadrosTcp(
                     cli, self.teto_pacote,
-                    lambda: self._parar.is_set())
+                    lambda: self._parar.is_set()
+                    or sessao.verificar_prazos())
                 canal = CanalCifrado(aperto, quadros.enviar,
                                      quadros.receber)
                 try:
@@ -340,6 +345,11 @@ class ServidorSessaoTcp:
                 try:
                     pedaco = cli.recv(65536)
                 except socket.timeout:
+                    # Sonda periódica do host e silêncio de 30 s
+                    # (A1) são vigiados aqui, a cada meio segundo.
+                    if sessao.verificar_prazos():
+                        parar_envio.wait(0.1)
+                        break
                     if sessao.estado == "encerrada":
                         break
                     continue

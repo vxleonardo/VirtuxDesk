@@ -50,8 +50,13 @@ O que este modulo NAO faz:
   e o encontro sao das frentes de transporte e encontro;
 - nao decodifica video nem desenha nada: o quadro conferido pelo
   nucleo segue pro retorno ao_receber_quadro da config do nucleo;
-- nao reconecta sozinho: uma queda encerra a sessao no nucleo, e
-  reconectar com retomada e pendencia registrada no README.
+- reconexao automatica (A8): sem gerenciador anexado, uma queda
+  encerra a sessao no nucleo como antes; com anexar_reconexao(ger),
+  a queda nao local invoca ger.notificar_queda() na hora, e o
+  gerenciador decide pela politica dele (manual_do_par e
+  encerramento local nunca retentam; falha de login para o ciclo);
+- os lacos de leitura chamam cliente.verificar_prazos(): silencio
+  de 30 s na sessao ativa encerra com silencio_timeout.
 
 Uso:
     cliente = ClienteSessao(ConfigCliente(senha="..."))
@@ -184,6 +189,8 @@ class ClienteSessaoTcp:
         self._aperto = aperto
         self._id_esperado = id_esperado
         self.erros = []          # motivos de transporte, em ordem
+        self._reconexao = None   # GerenciadorReconexao anexado (A8)
+        self._fechamento_local = False
         self._soquete = None
         self._canal = None
         self._quadros = None
@@ -191,6 +198,26 @@ class ClienteSessaoTcp:
         self._parar = threading.Event()
         self._trava_envio = threading.Lock()
         self._fechado = False
+
+    def anexar_reconexao(self, gerenciador):
+        """Anexa o GerenciadorReconexao: numa queda retentável, o
+        próprio transporte o invoca (A8.4), sem polling externo."""
+        self._reconexao = gerenciador
+        return gerenciador
+
+    def _queda_automatica(self):
+        """Invoca o gerenciador anexado após uma queda não local."""
+        ger = self._reconexao
+        if ger is None or self._fechamento_local:
+            return
+        try:
+            notificar = getattr(ger, "notificar_queda", None)
+            if callable(notificar):
+                notificar(self)
+            else:
+                ger.reconectar_se_preciso()
+        except Exception:
+            pass
 
     @property
     def cifrado(self):
@@ -254,6 +281,7 @@ class ClienteSessaoTcp:
         """Manda o encerramento do nucleo e depois fecha o soquete."""
         if self._fechado:
             return
+        self._fechamento_local = True
         try:
             self._enviar_msgs(self.cliente.encerrar())
         except OSError:
@@ -263,6 +291,7 @@ class ClienteSessaoTcp:
     def fechar(self):
         if self._fechado:
             return
+        self._fechamento_local = True
         self._fechado = True
         self._parar.set()
         if self.cliente.estado != "encerrada":
@@ -345,11 +374,16 @@ class ClienteSessaoTcp:
     def enviar_arquivo(self, acao):
         return self._delegar("enviar_arquivo", acao)
 
+    def tentar_login_de_novo(self, senha=None):
+        return self._delegar("tentar_login_de_novo", senha)
+
     # ---------- leitura ----------
 
     def _consultar_canal(self):
         if self._parar.is_set():
             return "parado"
+        if self.cliente.verificar_prazos():
+            return "silencio_timeout"
         if self.cliente.expirada():
             return "prazo_esgotado"
         if self.cliente.estado == "encerrada":
@@ -385,8 +419,10 @@ class ClienteSessaoTcp:
                     self._registrar_erro("canal_invalido")
                     return
                 if dados is None:
-                    if self._quadros.motivo_parada == "prazo_esgotado":
-                        self._registrar_erro("prazo_esgotado")
+                    if self._quadros.motivo_parada in (
+                            "prazo_esgotado", "silencio_timeout"):
+                        self._registrar_erro(
+                            self._quadros.motivo_parada)
                     return
                 if not self._processar_pacote(dados):
                     return
@@ -400,6 +436,7 @@ class ClienteSessaoTcp:
                     self._canal.fechar()
                     self._canal = None
                 self._fechar_soquete()
+            self._queda_automatica()
 
     def _ler(self):
         if self._canal is not None:
@@ -412,6 +449,9 @@ class ClienteSessaoTcp:
                 try:
                     pedaco = s.recv(65536)
                 except socket.timeout:
+                    if self.cliente.verificar_prazos():
+                        self._registrar_erro("silencio_timeout")
+                        break
                     if self.cliente.expirada():
                         self._registrar_erro("prazo_esgotado")
                         break
@@ -458,3 +498,4 @@ class ClienteSessaoTcp:
                 if self.cliente.estado != "encerrada":
                     self._marcar_fim("conexao_caiu")
                 self._fechar_soquete()
+            self._queda_automatica()

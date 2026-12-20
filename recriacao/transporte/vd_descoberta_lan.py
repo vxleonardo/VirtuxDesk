@@ -9,6 +9,16 @@ da sessao); quem procura manda uma sondagem e monta a lista dos
 que responderam. E essa lista que alimenta a aba de descobertos
 da interface e, mais tarde, as funcoes de descoberta da ponte.
 
+Formato de fio (ESPEC-02 §3.5): as mensagens seguem o shape da
+mensagem PeerDiscovery: `cmd` distingue "ping" (sondagem) de "pong"
+(anuncio/resposta), com os campos `mac`, `id`, `hostname`, `username`
+e `platform`. O `pong` preenche a identidade de quem responde; o
+`ping` pode ir com eles vazios, salvo o `cmd`. O transporte continua
+o atual (JSON sobre o transporte injetavel/UDP deste modulo): o fio
+protobuf cru, sem enquadramento, um datagrama por mensagem, e o
+proximo passo anotado, nao implementado aqui. Campos extras antigos
+(porta/versao/marca) seguem no dict por compatibilidade do nucleo.
+
 Regras deste modulo:
 
 - Descoberta e uma escolha: com `ligada=False` o aparelho nao
@@ -94,19 +104,27 @@ def validar_anuncio(dados):
 
 
 def montar_sondagem(identificador_local, marca=None):
-    """Monta a mensagem de sondagem que procura aparelhos."""
+    """Monta a mensagem de sondagem (PeerDiscovery cmd=ping, §3.5)."""
     if (not isinstance(identificador_local, str)
             or not identificador_local.isdigit()):
         raise ValueError("identificador local invalido")
     if marca is None:
         marca = secrets.token_hex(8)
     return {"versao_protocolo": VERSAO_PROTOCOLO, "tipo": TIPO_SONDAGEM,
+            "cmd": "ping", "mac": "", "id": identificador_local,
+            "hostname": "", "username": "", "platform": "",
             "de": identificador_local, "marca": marca}
 
 
 def montar_anuncio(anuncio):
+    """Monta o anuncio (PeerDiscovery cmd=pong, §3.5)."""
     limpo = validar_anuncio(anuncio)
-    mensagem = {"versao_protocolo": VERSAO_PROTOCOLO, "tipo": TIPO_ANUNCIO}
+    mensagem = {"versao_protocolo": VERSAO_PROTOCOLO, "tipo": TIPO_ANUNCIO,
+                "cmd": "pong",
+                "mac": anuncio.get("mac", "") if isinstance(anuncio, dict) else "",
+                "hostname": limpo["nome"],
+                "username": anuncio.get("username", "") if isinstance(anuncio, dict) else "",
+                "platform": limpo["plataforma"]}
     mensagem.update(limpo)
     return mensagem
 
@@ -132,6 +150,8 @@ def _de_bytes(dados):
         return None
     if not isinstance(mensagem, dict):
         return None
+    if mensagem.get("cmd") in ("ping", "pong"):
+        return mensagem
     if mensagem.get("versao_protocolo") != VERSAO_PROTOCOLO:
         return None
     return mensagem
@@ -192,9 +212,10 @@ class DescobertaLan:
             self.descartados += 1
             return None
         tipo = mensagem.get("tipo")
-        if tipo == TIPO_SONDAGEM:
+        cmd = mensagem.get("cmd")
+        if cmd == "ping" or tipo == TIPO_SONDAGEM:
             return self._atender_sondagem(mensagem, origem)
-        if tipo == TIPO_ANUNCIO:
+        if cmd == "pong" or tipo == TIPO_ANUNCIO:
             return self._registrar_anuncio(mensagem, origem)
         self.descartados += 1
         return None
@@ -202,7 +223,7 @@ class DescobertaLan:
     def _atender_sondagem(self, mensagem, origem):
         if not self._ligada:
             return None
-        if mensagem.get("de") == self._anuncio["id"]:
+        if (mensagem.get("de") or mensagem.get("id")) == self._anuncio["id"]:
             return None
         if self._transporte is None:
             return None
@@ -212,11 +233,19 @@ class DescobertaLan:
         return ("respondido", origem)
 
     def _registrar_anuncio(self, mensagem, origem):
+        if mensagem.get("cmd") == "pong":
+            mensagem = dict(mensagem)
+            mensagem.setdefault("nome", mensagem.get("hostname", ""))
+            mensagem.setdefault("plataforma",
+                                mensagem.get("platform", "desconhecida"))
+            mensagem.setdefault("porta", 21118)
         try:
             limpo = validar_anuncio(mensagem)
         except ValueError:
             self.descartados += 1
             return None
+        limpo["mac"] = mensagem.get("mac", "")
+        limpo["username"] = mensagem.get("username", "")
         if limpo["id"] == self._anuncio["id"]:
             return None
         agora = self._relogio()
@@ -229,6 +258,10 @@ class DescobertaLan:
 
     def _visao(self, entrada):
         return {"id": entrada["id"], "nome": entrada["nome"],
+                "hostname": entrada["nome"],
+                "mac": entrada.get("mac", ""),
+                "username": entrada.get("username", ""),
+                "platform": entrada["plataforma"],
                 "plataforma": entrada["plataforma"],
                 "porta": entrada["porta"], "versao": entrada["versao"],
                 "origem": entrada["origem"]}

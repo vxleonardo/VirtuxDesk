@@ -144,6 +144,55 @@ class AssinaturaVinculo:
         publico = {c: vinculo[c] for c in campos}
         return ResultadoVerificacao(True, "", publico)
 
+    # ---------- vínculo IdPk da ESPEC-02 §6.1 ----------
+
+    def assinar_bruto(self, mensagem: bytes) -> bytes:
+        """Assinatura crua da raiz sobre bytes arbitrários (o IdPk)."""
+        if self._assinar is None:
+            raise RuntimeError("assinador da raiz nao configurado")
+        assinatura = self._assinar(bytes(mensagem))
+        if not isinstance(assinatura, (bytes, bytearray)) \
+                or len(assinatura) != 64:
+            raise RuntimeError("assinatura da raiz fora do formato (64 bytes)")
+        return bytes(assinatura)
+
+    def verificar_bruto(self, mensagem: bytes, assinatura: bytes) -> bool:
+        if self._verificar is None:
+            return False
+        try:
+            return bool(self._verificar(bytes(mensagem), bytes(assinatura)))
+        except Exception:
+            return False
+
+    def emitir_blob_idpk(self, idpk_serializado: bytes) -> bytes:
+        """Formato de fio da §6.1: assinatura(64) || protobuf(IdPk).
+
+        O conteúdo assinado é SÓ o IdPk serializado (id + chave pública):
+        sem uuid, sem expiração, sem carimbo — a confiança vem da
+        assinatura da raiz e de mais nada.
+        """
+        if not idpk_serializado:
+            raise ValueError("idpk vazio")
+        return self.assinar_bruto(bytes(idpk_serializado)) \
+            + bytes(idpk_serializado)
+
+    @staticmethod
+    def abrir_blob_idpk(blob, verificar) -> bytes | None:
+        """Confere um blob §6.1 e devolve o IdPk serializado, ou None.
+
+        `verificar(mensagem, assinatura) -> bool` é a verificação contra
+        a chave pública do servidor que quem recebe conhece.
+        """
+        if not isinstance(blob, (bytes, bytearray)) or len(blob) <= 64:
+            return None
+        assinatura, conteudo = bytes(blob[:64]), bytes(blob[64:])
+        try:
+            if not verificar(conteudo, assinatura):
+                return None
+        except Exception:
+            return None
+        return conteudo
+
     @staticmethod
     def impressao_curta(vinculo: dict) -> str:
         """Resumo curto e nao secreto pra conferir por telefone."""

@@ -1,59 +1,66 @@
 #!/usr/bin/env python3
 """Virtux Desk — servidor de encontro por UDP (recriação).
 
-Código novo e original, escrito do zero a partir da
-ESPEC-RECRIACAO-02: no desenho estudado, o registro e o batimento
-chegam por datagrama UDP na mesma porta do encontro (21116) — é o
-datagrama que revela o endereço público do aparelho atrás do NAT e é
-dele que o furo sai. Este módulo é a volta UDP em torno do núcleo
-`vd_servidor_encontro.ServidorEncontro`: nenhuma regra de registro,
-presença, furo ou relay é reimplementada aqui.
+Volta UDP em torno do MESMO núcleo `vd_servidor_encontro.
+ServidorEncontro` (nenhuma regra duplicada): no desenho da
+ESPEC-RECRIACAO-02 §2/§3.3, a presença (RegisterPeer) chega por
+datagrama UDP na mesma porta do encontro (21116) — é o datagrama
+que revela o endereço público do aparelho atrás do NAT.
 
-Como funciona:
+Fio: um datagrama = um pacote enquadrado (cabeçalho de comprimento
+de transporte/vd_enquadramento) com um envelope de
+transporte/vd_codificacao, igual ao TCP. A origem do datagrama é o
+endereço público OBSERVADO do aparelho e entra no núcleo no lugar
+do endereço da conexão TCP. Avisos do núcleo ao aparelho (PunchHole,
+FetchLocalAddr, RequestRelay, respostas de pendência vencida) saem
+como datagrama pra última origem conhecida dele, pelo escritor
+adaptador abaixo — que fala a mesma interface `enviar(nome, dict)`
+do escritor TCP do núcleo.
 
-- um datagrama carrega UMA mensagem JSON inteira (datagrama já tem
-  fronteira; nada de enquadramento de fluxo nem de linha);
-- a origem do datagrama (IP, porta) é o endereço público observado do
-  aparelho e entra no núcleo no lugar do endereço da conexão TCP;
-- cada aparelho registrado por UDP ganha um escritor adaptador: o que
-  o núcleo escreve nele (avisos de furo, confirmações, pareamento de
-  relay) sai como datagrama pra última origem conhecida do aparelho;
-- aparelho que muda de origem (NAT que trocou a porta, rede nova)
-  passa a receber na origem nova a partir do datagrama seguinte;
-- datagrama inválido, que não é objeto JSON ou acima do teto é
-  contado e descartado (com erro de volta quando dá pra responder),
-  sem derrubar o atendimento dos outros;
-- mensagem de quem não registrou recebe `nao_registrado`, igual ao
-  TCP; a presença continua valendo pelo prazo do núcleo, e a
-  varredura dele segue rodando ao lado.
+Datagrama inválido, que não decodifica ou acima do teto é contado
+e descartado sem derrubar o atendimento dos outros. Aparelho é
+identificado pela origem (mapa origem -> aparelho mantido a partir
+dos RegisterPeer/RegisterPk que passaram).
 
-O que ele NÃO faz: não é o furo em si (quem fura são os aparelhos,
-com o endereço que o encontro devolve) e não substitui o TCP — os
-dois atendem o mesmo núcleo, na mesma porta, como no desenho.
-
-Uso:
+Uso (atalho; o desenho completo é o vd_servidor_principal):
     python3 vd_servidor_encontro_udp.py [--host 0.0.0.0]
-        [--porta 21116] [--ttl-presenca 45] [--ttl-relay 120]
+        [--porta 21116] [--ttl-presenca 45]
         [--persistencia caminho/encontro-vinculos.json]
 """
 
 import argparse
 import asyncio
-import json
+import sys
+from pathlib import Path
+
+_PASTA = Path(__file__).resolve().parent
+for _sub in ("fundacao", "transporte"):
+    _caminho = str(_PASTA.parent / _sub)
+    if _caminho not in sys.path:
+        sys.path.insert(0, _caminho)
 
 try:
-    from vd_servidor_encontro import ServidorEncontro
-except ImportError:  # pragma: no cover - executado fora da pasta
+    from vd_servidor_encontro import (
+        ServidorEncontro, codificar_mensagem_envelope,
+        decodificar_mensagem_envelope)
+except ImportError:
     ServidorEncontro = None
+
+try:
+    from vd_enquadramento import Decodificador as _DecodificadorQuadros
+    from vd_enquadramento import codificar as _enquadrar
+except ImportError:
+    _DecodificadorQuadros = None
+    _enquadrar = None
 
 TETO_DATAGRAMA = 16384
 
 
 class EscritorUdp:
-    """Adaptador com a cara do escritor TCP que o núcleo espera.
+    """Adaptador com a interface de escritor que o núcleo espera.
 
-    O núcleo chama write(bytes) + drain(); aqui cada write vira um
-    datagrama pra origem atual do aparelho, via transporte injetado.
+    Cada enviar() vira UM datagrama enquadrado pra origem atual do
+    aparelho, via transporte injetado.
     """
 
     def __init__(self, transporte, endereco):
@@ -64,18 +71,18 @@ class EscritorUdp:
     def is_closing(self):
         return self._fechado or self._transporte is None
 
-    def write(self, dados):
+    async def enviar(self, nome, spec):
         if self.is_closing():
-            return
+            return False
         try:
-            self._transporte.sendto(dados.rstrip(b"\n"), self.endereco)
-        except (OSError, ValueError):
+            dados = _enquadrar(codificar_mensagem_envelope(nome, spec))
+            self._transporte.sendto(dados, self.endereco)
+            return True
+        except (OSError, ValueError, RuntimeError):
             self._fechado = True
+            return False
 
-    async def drain(self):
-        return None
-
-    def close(self):
+    def fechar(self):
         self._fechado = True
 
 
@@ -88,8 +95,7 @@ class ProtocoloEncontroUdp(asyncio.DatagramProtocol):
         self.nucleo = nucleo
         self.teto = int(teto)
         self.transporte = None
-        self.por_origem = {}   # (ip, porta) -> id do aparelho
-        self.escritores = {}   # id -> EscritorUdp
+        self.por_origem = {}   # (ip, porta) -> Aparelho
         self.invalidos = 0
         self.acima_do_teto = 0
         self.recebidos = 0
@@ -101,113 +107,49 @@ class ProtocoloEncontroUdp(asyncio.DatagramProtocol):
         self.transporte = None
 
     def error_received(self, exc):
-        # Erro de rede de um datagrama (ex.: porta inalcançável da
-        # volta) não derruba o atendimento: só conta como inválido.
         self.invalidos += 1
-
-    # ---------- envio ----------
-
-    def _responder(self, endereco, mensagem):
-        if self.transporte is None:
-            return False
-        try:
-            dados = json.dumps(mensagem).encode("utf-8")
-            self.transporte.sendto(dados, endereco)
-            return True
-        except (OSError, ValueError):
-            return False
-
-    def _escritor_de(self, id_aparelho, endereco):
-        # Escritor NOVO a cada datagrama de registro: o núcleo só
-        # atribui o escritor ao aparelho quando o registro passa na
-        # validação, então uma tentativa recusada vinda de outra
-        # origem não sequestra o endereço de avisos do dono do ID.
-        escritor = EscritorUdp(self.transporte, endereco)
-        self.escritores[id_aparelho] = escritor
-        return escritor
-
-    # ---------- atendimento ----------
 
     def datagram_received(self, dados, endereco):
         self.recebidos += 1
         if len(dados) > self.teto:
             self.acima_do_teto += 1
-            self._responder(endereco, {"tipo": "erro",
-                                       "motivo": "datagrama_muito_grande"})
+            return
+        if _DecodificadorQuadros is None:
+            self.invalidos += 1
             return
         try:
-            mensagem = json.loads(dados.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
+            pacotes = _DecodificadorQuadros().alimentar(dados)
+            if len(pacotes) != 1:
+                raise ValueError("datagrama sem exatamente um pacote")
+            nome, valores = decodificar_mensagem_envelope(pacotes[0])
+        except Exception:
             self.invalidos += 1
-            self._responder(endereco, {"tipo": "erro",
-                                       "motivo": "json_invalido"})
             return
-        if not isinstance(mensagem, dict):
-            self.invalidos += 1
-            self._responder(endereco, {"tipo": "erro",
-                                       "motivo": "mensagem_invalida"})
-            return
-        asyncio.ensure_future(self._atender(mensagem, endereco))
+        asyncio.ensure_future(self._atender(nome, valores, endereco))
 
-    async def _atender(self, mensagem, endereco):
+    async def _atender(self, nome, valores, endereco):
         nucleo = self.nucleo
-        tipo = mensagem.get("tipo")
-        id_conhecido = self.por_origem.get(endereco)
-        if tipo == "registrar":
-            id_aparelho = str(mensagem.get("id", ""))
-            escritor = self._escritor_de(id_aparelho, endereco)
-            resposta = nucleo.registrar(
-                id_aparelho,
-                str(mensagem.get("chave_publica", "")),
-                str(mensagem.get("uuid", "")),
-                endereco, escritor)
-            if resposta.get("resultado") == "ok":
-                self.por_origem[endereco] = id_aparelho
-            self._responder(endereco, resposta)
-            return
-        if id_conhecido is None:
-            self._responder(endereco, {"tipo": "erro",
-                                       "motivo": "nao_registrado"})
-            return
-        aparelho = nucleo.aparelhos.get(id_conhecido)
-        if aparelho is None:
+        aparelho = self.por_origem.get(endereco)
+        # Presença fantasma: origem de aparelho expirado/removido
+        # não continua sendo atendida como se fosse ele.
+        if aparelho is not None and \
+                nucleo.aparelhos.get(aparelho.id) is not aparelho:
             self.por_origem.pop(endereco, None)
-            self._responder(endereco, {"tipo": "erro",
-                                       "motivo": "nao_registrado"})
-            return
-        # Origem pode ter mudado desde o registro: o endereço público
-        # observado agora é o que vale pra presença e pro furo.
-        aparelho.endereco = endereco
-        if isinstance(aparelho.escritor, EscritorUdp):
-            aparelho.escritor.endereco = endereco
-        import time
-        aparelho.ultimo_visto = time.monotonic()
-        if tipo == "presenca":
-            self._responder(endereco, nucleo.tocar_presenca(aparelho))
-        elif tipo == "consultar":
-            self._responder(endereco,
-                            nucleo.consultar(mensagem.get("ids", [])))
-        elif tipo == "pedir_furo":
-            resposta = await nucleo.pedir_furo(aparelho, mensagem)
-            if resposta is not None:
-                self._responder(endereco, resposta)
-        elif tipo == "furo_enviado":
-            resposta = await nucleo.furo_enviado(aparelho, mensagem)
-            if resposta is not None:
-                self._responder(endereco, resposta)
-        elif tipo == "relay_criar":
-            self._responder(endereco, nucleo.relay_criar(aparelho))
-        elif tipo == "relay_entrar":
-            resposta = await nucleo.relay_entrar(aparelho, mensagem)
-            if resposta is not None:
-                self._responder(endereco, resposta)
-        elif tipo == "sair":
-            aparelho.escritor = None
-            self.escritores.pop(id_conhecido, None)
-            self.por_origem.pop(endereco, None)
-        else:
-            self._responder(endereco, {"tipo": "erro",
-                                       "motivo": "tipo_desconhecido"})
+            aparelho = None
+        escritor = EscritorUdp(self.transporte, endereco)
+        if aparelho is not None and aparelho.escritor is not None \
+                and hasattr(aparelho.escritor, "endereco"):
+            escritor = aparelho.escritor
+            escritor.endereco = endereco
+        resposta, novo = await nucleo.tratar(
+            nome, valores, endereco, escritor, aparelho=aparelho,
+            porta_destino=21116)
+        if novo is not None:
+            self.por_origem[endereco] = novo
+            if novo.escritor is None:
+                novo.escritor = escritor
+        if resposta is not None:
+            await escritor.enviar(resposta[0], resposta[1])
 
 
 async def criar_servidor_udp(nucleo, host="0.0.0.0", porta=21116,
@@ -222,17 +164,15 @@ async def criar_servidor_udp(nucleo, host="0.0.0.0", porta=21116,
 
 async def main():
     parser = argparse.ArgumentParser(
-        description="Servidor de encontro UDP do Virtux Desk (recriação)")
+        description="Servidor de encontro UDP do Virtux Desk (atalho)")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--porta", type=int, default=21116)
     parser.add_argument("--ttl-presenca", type=float, default=45.0)
-    parser.add_argument("--ttl-relay", type=float, default=120.0)
     parser.add_argument("--persistencia", default=None)
     args = parser.parse_args()
     if ServidorEncontro is None:
         raise SystemExit("vd_servidor_encontro nao encontrado")
     nucleo = ServidorEncontro(ttl_presenca=args.ttl_presenca,
-                              ttl_relay=args.ttl_relay,
                               caminho_persistencia=args.persistencia)
     transporte, _protocolo = await criar_servidor_udp(
         nucleo, host=args.host, porta=args.porta)

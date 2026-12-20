@@ -27,6 +27,15 @@ O que este modulo faz:
   encerrar() e intencional: depois dele, nenhuma reconexao acontece.
   Relogio e dormir sao injetaveis pra teste; a fabrica padrao monta
   um ClienteSessaoTcp de verdade.
+- Politica A8 (check_if_retry da recriacao): deve_retentar(motivo)
+  e a unica decisao de "tentar de novo?". Fechamento manual pelo
+  par (manual_do_par, o Disconnect do CM/operador) NUNCA retenta,
+  nem encerramento local (pedido_local); queda de rede, silencio e
+  erros nao manuais retentam. Falha de login na reconexao (prova
+  recusada/senha trocada durante a queda) PARA o ciclo na hora,
+  sem laco com a senha velha. E a reconexao e automatica na queda:
+  o ClienteSessaoTcp anexado (anexar_reconexao) chama
+  notificar_queda() sozinho, sem polling do integrador.
 
 O que este modulo NAO faz:
 - nao fala com o servidor de encontro nem com o rele: ele recebe o
@@ -54,7 +63,22 @@ import pathlib
 import time
 
 __all__ = ["ErroDestino", "Destino", "resolver_destino",
-           "GerenciadorReconexao"]
+           "GerenciadorReconexao", "deve_retentar"]
+
+# A8: motivos que NUNCA retentam — fechamento manual pelo par
+# (Disconnect do CM/operador) e encerramento local deliberado.
+MOTIVOS_SEM_RETENTATIVA = ("manual_do_par", "pedido_local")
+
+# Falha de login na reconexão para o ciclo (A8.6).
+MOTIVOS_FALHA_LOGIN = ("prova_invalida", "login_recusado",
+                       "senha_nao_informada", "codigo_2fa_invalido",
+                       "muitas_tentativas")
+
+
+def deve_retentar(motivo):
+    """A política única de retentativa (equivalente ao
+    check_if_retry): manual do par e local, nunca; o resto, sim."""
+    return motivo not in MOTIVOS_SEM_RETENTATIVA
 
 _AQUI = pathlib.Path(__file__).resolve().parent
 _CAMPOS_SEGREDO = ("senha", "password", "chave_privada", "segredo",
@@ -231,8 +255,34 @@ class GerenciadorReconexao:
                 return True
             if estado == "encerrada":
                 return False
+            if getattr(transporte.cliente, "login_falhou", False):
+                return False  # senha recusada: não adianta esperar
             self._dormir(0.05)
         return transporte.cliente.estado == "ativa"
+
+    def _motivo_fim(self, transporte=None):
+        transporte = transporte or self.transporte
+        if transporte is None:
+            return None
+        cliente = transporte.cliente
+        return (getattr(cliente, "motivo_encerramento", None)
+                or getattr(cliente, "motivo_fim", None))
+
+    def _falha_de_login(self, transporte):
+        cliente = transporte.cliente
+        if getattr(cliente, "login_falhou", False):
+            return True
+        return self._motivo_fim(transporte) in MOTIVOS_FALHA_LOGIN
+
+    def notificar_queda(self, transporte=None):
+        """Chamado pelo transporte anexado quando a conexão cai.
+
+        É o motor automático da reconexão (A8.4): não depende de
+        polling do integrador. Devolve True se reconectou."""
+        if transporte is not None and self.transporte is not None \
+                and transporte is not self.transporte:
+            return False
+        return self.reconectar_se_preciso()
 
     def _retomar(self, transporte):
         for servico in list(self._servicos):
@@ -248,21 +298,40 @@ class GerenciadorReconexao:
         transporte = self._fabrica()
         transporte.conectar()
         self.transporte = transporte
+        self._anexar(transporte)
         if self._esperar_ativa(transporte):
             self.estado = "conectado"
             self._retomar(transporte)
         else:
             self.estado = "falhou"
             self.ultimo_erro = (transporte.cliente.motivo_fim
+                                or transporte.cliente.ultimo_erro
                                 or "sessao_nao_ativou")
         return transporte
 
+    def _anexar(self, transporte):
+        anexar = getattr(transporte, "anexar_reconexao", None)
+        if callable(anexar):
+            anexar(self)
+
     def precisa_reconectar(self):
-        return (not self._encerrado and self.transporte is not None
-                and self.transporte.cliente.estado == "encerrada")
+        if self._encerrado or self.transporte is None:
+            return False
+        if self.transporte.cliente.estado != "encerrada":
+            return False
+        # A8.2: manual do par (e local) nunca retenta.
+        return deve_retentar(self._motivo_fim())
 
     def reconectar_se_preciso(self):
-        if self._encerrado or not self.precisa_reconectar():
+        if self._encerrado:
+            return False
+        if self.transporte is not None \
+                and self.transporte.cliente.estado == "encerrada" \
+                and not deve_retentar(self._motivo_fim()):
+            self.estado = "encerrado"
+            self.ultimo_erro = self._motivo_fim()
+            return False
+        if not self.precisa_reconectar():
             return False
         if self.tentativas_max == 0:
             self.estado = "falhou"
@@ -286,13 +355,21 @@ class GerenciadorReconexao:
                 self.ultimo_erro = f"conexao_recusada: {exc.__class__.__name__}"
                 continue
             self.transporte = transporte
+            self._anexar(transporte)
             if self._esperar_ativa(transporte):
                 self.estado = "conectado"
                 self.ultimo_erro = None
                 self._retomar(transporte)
                 return True
             self.ultimo_erro = (transporte.cliente.motivo_fim
+                                or transporte.cliente.ultimo_erro
                                 or "sessao_nao_ativou")
+            if self._falha_de_login(transporte):
+                # A8.6: senha trocada durante a queda para o ciclo —
+                # nada de laço com a credencial velha.
+                self.ultimo_erro = (transporte.cliente.ultimo_erro
+                                    or "login_recusado")
+                break
         self.estado = "falhou"
         return False
 

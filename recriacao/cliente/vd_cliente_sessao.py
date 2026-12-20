@@ -14,10 +14,24 @@ O que este módulo faz:
 - conduz a máquina de estados do controlador:
   ocioso -> aguardando_desafio -> aguardando_login
   -> (aguardando_aprovacao) -> ativa -> encerrada;
-- responde ao desafio sem trafegar a senha: guarda só o hash dela e
-  monta a prova sha256(sal + desafio + hash_da_senha), a mesma fórmula
-  que o lado controlado confere; senha e prova nunca entram no
-  histórico público da sessão;
+- responde ao desafio sem trafegar a senha: monta a prova da
+  ESPEC-RECRIACAO-02 §6.4 — SHA256(SHA256(senha+sal) || desafio),
+  sempre sobre digests BRUTOS concatenados, sem separadores (a
+  prova viaja em hex só como codificação de transporte do JSON);
+  senha e prova nunca entram no histórico público da sessão;
+- senha errada NÃO derruba a sessão: o erro de login fica exposto em
+  ultimo_erro e a máquina volta a aguardar um desafio novo na mesma
+  conexão, pronta pra outra prova;
+- na sessão ativa roteia áudio (formato antes do quadro, via
+  TocadorAudioCliente), cursor (forma/posição pro CursorRemoto, com
+  posição latest-wins), clipboard recebido e chat pros callbacks
+  registráveis; quadro recebido gera o ack video_recebido, um por
+  quadro; permissoes_atualizadas muda a grade local na hora;
+- refresh de vídeo sob demanda: quando o decodificador ligado marca
+  que precisa de chave (delta órfão ou buraco), pede `refresh` ao
+  host, com coalescência (um pedido pendente atende a todos);
+- silêncio: verificar_prazos() encerra a sessão ativa depois de
+  30 s sem mensagem válida do par (chamado pelos laços TCP);
 - espera a aprovação local do outro lado quando o servidor anuncia
   login_pendente, sem tentar de novo por conta própria;
 - ao receber login_ok, confere se o codec devolvido está entre os que
@@ -52,9 +66,28 @@ chega em tratar()):
 """
 
 import hashlib
+import importlib.util
+import pathlib
 import time
 
 CODECS_DECODIFICAR_PADRAO = ("VP9", "VP8", "AV1", "H264", "H265")
+
+LIMITE_SILENCIO_S = 30.0
+
+_AQUI = pathlib.Path(__file__).resolve().parent
+
+
+def _carregar(nome, caminho):
+    try:
+        return __import__(nome)
+    except ImportError:
+        pass
+    if caminho.is_file():
+        spec = importlib.util.spec_from_file_location(nome, caminho)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo
+    return None
 
 SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
             "arquivo", "terminal", "cursor")
@@ -64,15 +97,42 @@ PERMISSAO_DO_PEDIDO = {"entrada": "teclado", "clipboard": "clipboard",
                        "arquivo": "arquivo"}
 
 
-def hash_senha(senha):
-    """Hash da senha, igual ao que o lado controlado guarda."""
-    return hashlib.sha256(senha.encode("utf-8")).hexdigest()
+def hash_senha(senha, sal=""):
+    """Digest BRUTO (bytes) de SHA256(senha+sal), sem separador.
+
+    Com sal, é o h1 da ESPEC-RECRIACAO-02 §6.4; sem sal, é o resumo
+    da senha sozinha. Devolve bytes, nunca hex: quem concatena
+    digest com desafio trabalha sobre os bytes crus."""
+    return hashlib.sha256((senha + sal).encode("utf-8")).digest()
 
 
-def gerar_prova(senha_hash, sal, desafio):
-    """Prova enviada no login: sha256(sal:desafio:hash_da_senha)."""
-    base = f"{sal}:{desafio}:{senha_hash}".encode("utf-8")
-    return hashlib.sha256(base).hexdigest()
+def _segredo_bytes(segredo):
+    """Bytes do segredo: senha em texto, ou digest bruto/hex legado."""
+    if segredo is None:
+        return b""
+    if isinstance(segredo, (bytes, bytearray)):
+        return bytes(segredo)
+    texto = str(segredo)
+    if len(texto) == 64:
+        try:
+            return bytes.fromhex(texto)
+        except ValueError:
+            pass
+    return texto.encode("utf-8")
+
+
+def gerar_prova(segredo, sal, desafio):
+    """Prova do login (§6.4): SHA256(SHA256(segredo+sal) || desafio).
+
+    Os dois SHA256 trabalham sobre digests BRUTOS concatenados,
+    sem separador nenhum. `segredo` é a senha em texto; por
+    compatibilidade, um digest bruto/hex de senha_hash também é
+    aceito e entra como os bytes do segredo. O retorno é o hex da
+    prova de 32 bytes, só como codificação de transporte."""
+    h1 = hashlib.sha256(
+        _segredo_bytes(segredo) + (sal or "").encode("utf-8")).digest()
+    prova = hashlib.sha256(h1 + (desafio or "").encode("utf-8")).digest()
+    return prova.hex()
 
 
 class ConfigCliente:
@@ -80,12 +140,29 @@ class ConfigCliente:
                  sistema=None, decodifica=None, prefere_codec="VP9",
                  quer_i444=False, permissoes=None,
                  timeout_resposta=30.0, relogio=None,
-                 ao_receber_quadro=None, codigo_2fa=None):
+                 ao_receber_quadro=None, codigo_2fa=None,
+                 decodificador=None, tocador_audio=None, cursor=None,
+                 ao_audio=None, ao_cursor=None, ao_clipboard=None,
+                 ao_chat=None, silencio_limite=LIMITE_SILENCIO_S):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
+        # A prova do §6.4 é SHA256(senha+sal): com sal que só chega
+        # no desafio, quem só guarda o hash da senha não consegue
+        # montar a prova. Por isso a senha fica guardada (nunca no
+        # histórico nem na visão); senha_hash sozinho segue aceito
+        # como segredo equivalente legado.
+        self.senha = senha
         self.senha_hash = (senha_hash if senha_hash is not None
                            else hash_senha(senha) if senha is not None
                            else None)
+        self.decodificador = decodificador
+        self.tocador_audio = tocador_audio
+        self.cursor = cursor
+        self.ao_audio = ao_audio
+        self.ao_cursor = ao_cursor
+        self.ao_clipboard = ao_clipboard
+        self.ao_chat = ao_chat
+        self.silencio_limite = float(silencio_limite)
         self.nome = nome
         self.sistema = sistema
         self.decodifica = list(decodifica if decodifica is not None
@@ -125,6 +202,99 @@ class ClienteSessao:
         self._criada_em = self.config.relogio()
         self._esperando_desde = None
         self._testes_pendentes = {}  # carimbo -> instante enviado
+        self._ultima_msg_em = self._criada_em
+        self.ultimo_last_delay_ms = None  # last_delay devolvido pelo host
+        self.motivo_encerramento = None  # motivo bruto vindo do par
+        self.acks_enviados = 0
+        self.refresh_pedidos = 0
+        self.audio_recebidos = 0
+        self.audio_sem_formato = 0
+        self.chat_recebidos = 0
+        self.clipboard_recebidos = 0
+        self._refresh_pendente = False
+        self._refresh_saida = []
+        self.login_falhou = False      # última prova foi recusada
+        self._desafio_pendente = None  # desafio guardado pra retentar
+        self._tentar_pendente = False  # intenção de retentar já dada
+        self._audio_formato = None
+        self._audio = self.config.tocador_audio
+        self._cursor = self.config.cursor
+        self._cursor_seq_local = 0
+        self._cb_audio = self.config.ao_audio
+        self._cb_cursor = self.config.ao_cursor
+        self._cb_clipboard = self.config.ao_clipboard
+        self._cb_chat = self.config.ao_chat
+        self.decodificador = None
+        if self.config.decodificador is not None:
+            self.anexar_decodificador(self.config.decodificador)
+
+    # ---------- mídia ligada (decodificador/áudio/cursor) ----------
+    def anexar_decodificador(self, decodificador):
+        """Liga o DecodificadorCliente: chave faltando vira refresh."""
+        self.decodificador = decodificador
+        if decodificador is not None:
+            decodificador.ao_precisar_chave = self._ao_precisar_chave
+            if self.config.ao_receber_quadro is None:
+                self.config.ao_receber_quadro = \
+                    decodificador.como_callback()
+        return decodificador
+
+    def registrar_ao_audio(self, callback):
+        self._cb_audio = callback
+        if self._audio is not None:
+            self._audio._ao_entregar = callback
+
+    def registrar_ao_cursor(self, callback):
+        self._cb_cursor = callback
+
+    def registrar_ao_clipboard(self, callback):
+        self._cb_clipboard = callback
+
+    def registrar_ao_chat(self, callback):
+        self._cb_chat = callback
+
+    @property
+    def cursor_remoto(self):
+        if self._cursor is None:
+            modulo = _carregar("vd_cliente_cursor",
+                               _AQUI / "vd_cliente_cursor.py")
+            if modulo is not None:
+                self._cursor = modulo.CursorRemoto()
+        return self._cursor
+
+    def _tocador_audio(self):
+        if self._audio is None:
+            modulo = _carregar("vd_cliente_audio",
+                               _AQUI / "vd_cliente_audio.py")
+            if modulo is None:
+                return None
+            codec = (self._audio_formato or {}).get("codec") or "OPUS"
+            if codec not in modulo.CODECS_AUDIO:
+                codec = "OPUS"
+            self._audio = modulo.TocadorAudioCliente(
+                codec=codec, ao_entregar=self._cb_audio)
+        return self._audio
+
+    def _ao_precisar_chave(self):
+        """Callback do decodificador: pede refresh, com coalescência."""
+        if self.estado != "ativa" or self._refresh_pendente:
+            return
+        self._refresh_pendente = True
+        self.refresh_pedidos += 1
+        self._refresh_saida = [{"tipo": "refresh"}]
+
+    # ---------- prazos: test_delay do host e silêncio ----------
+    def verificar_prazos(self):
+        """Encerra por silêncio (30 s sem mensagem válida, na ativa).
+
+        Devolve True se encerrou agora. Chamado pelos laços TCP."""
+        if self.estado != "ativa":
+            return False
+        if (self.config.relogio() - self._ultima_msg_em
+                >= self.config.silencio_limite):
+            self._fechar("silencio_timeout")
+            return True
+        return False
 
     # ---------- apoio ----------
     def _registrar(self, evento, **campos):
@@ -158,9 +328,12 @@ class ClienteSessao:
 
     def tratar(self, msg):
         tipo = (msg or {}).get("tipo")
+        if isinstance(msg, dict) and tipo:
+            self._ultima_msg_em = self.config.relogio()
         if self.estado == "encerrada":
             return self._falhar("sessao_encerrada")
         if tipo == "encerrada":
+            self.motivo_encerramento = msg.get("motivo")
             return self._fechar(msg.get("motivo") or "par_encerrou")
         if tipo == "erro":
             motivo = msg.get("motivo") or "erro_do_par"
@@ -184,6 +357,21 @@ class ClienteSessao:
             if tipo == "login_ok":
                 return self._ativar(msg)
             if tipo == "login_recusado":
+                if msg.get("tentar_de_novo"):
+                    # Senha errada não derruba: expõe o erro e volta
+                    # a aguardar o desafio novo, na mesma conexão.
+                    # Não reenvia a mesma prova sozinho: a próxima
+                    # prova só sai por tentar_login_de_novo() — é o
+                    # que para o ciclo de reconexão com senha velha
+                    # (A8.6) e deixa o usuário trocar a senha.
+                    self.ultimo_erro = (msg.get("motivo")
+                                        or "login_recusado")
+                    self.login_falhou = True
+                    self.estado = "aguardando_desafio"
+                    self._esperando_desde = self.config.relogio()
+                    self._registrar("login_recusado_tentar_de_novo",
+                                    motivo=self.ultimo_erro)
+                    return []
                 return self._fechar(msg.get("motivo")
                                     or "login_recusado")
             return self._falhar("login_esperado")
@@ -191,11 +379,43 @@ class ClienteSessao:
             return self._tratar_ativa(msg)
         return self._falhar("sessao_nao_iniciada")
 
+    def tentar_login_de_novo(self, senha=None):
+        """Nova prova na MESMA conexão, após uma recusa (item 2/A8).
+
+        Se uma senha nova for passada, ela substitui a guardada.
+        Sem desafio pendente, não faz nada."""
+        if senha is not None:
+            self.config.senha = senha
+            self.config.senha_hash = hash_senha(senha)
+        if self.estado != "aguardando_desafio":
+            return []
+        if self._desafio_pendente is None:
+            # O desafio novo ainda não chegou: registra a intenção
+            # e a prova sai sozinha quando ele chegar.
+            if self.login_falhou:
+                self._tentar_pendente = True
+            return []
+        desafio, self._desafio_pendente = self._desafio_pendente, None
+        self.login_falhou = False
+        return self._responder_desafio(desafio)
+
     def _responder_desafio(self, msg):
+        if self.login_falhou:
+            if self._tentar_pendente:
+                # Intenção de retentar já registrada: responde já.
+                self._tentar_pendente = False
+                self.login_falhou = False
+            else:
+                # Desafio novo depois de recusa: guarda e espera a
+                # decisão de tentar de novo, sem reenviar prova
+                # velha sozinho.
+                self._desafio_pendente = msg
+                return []
         cfg = self.config
-        if msg.get("exige_senha") and not cfg.senha_hash:
+        segredo = cfg.senha if cfg.senha is not None else cfg.senha_hash
+        if msg.get("exige_senha") and segredo is None:
             return self._fechar("senha_nao_informada")
-        prova = (gerar_prova(cfg.senha_hash or "", msg.get("sal") or "",
+        prova = (gerar_prova(segredo, msg.get("sal") or "",
                              msg.get("desafio") or "")
                  if msg.get("exige_senha") else "")
         self.estado = "aguardando_login"
@@ -224,6 +444,8 @@ class ClienteSessao:
         codec = msg.get("codec")
         if codec not in self.config.decodifica:
             return self._fechar("codec_nao_decodificavel")
+        self.login_falhou = False
+        self._desafio_pendente = None
         self.sessao_id = msg.get("sessao")
         self.codec = codec
         self.chroma = msg.get("chroma")
@@ -240,6 +462,8 @@ class ClienteSessao:
     def _fechar(self, motivo):
         self.estado = "encerrada"
         self.motivo_fim = motivo
+        if self.motivo_encerramento is None:
+            self.motivo_encerramento = motivo
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -257,8 +481,44 @@ class ClienteSessao:
         tipo = (msg or {}).get("tipo")
         if tipo == "quadro":
             return self._receber_quadro(msg.get("quadro") or {})
+        if tipo == "test_delay":
+            # Sonda iniciada pelo HOST (A1): ecoa com o mesmo
+            # carimbo, sem inventar RTT; quem mede é o host. O
+            # last_delay que ele devolve fica guardado pra visão/QoS.
+            if msg.get("last_delay") is not None:
+                self.ultimo_last_delay_ms = msg.get("last_delay")
+            self._registrar("test_delay_eco",
+                            carimbo=msg.get("carimbo"))
+            return [{"tipo": "test_delay_eco",
+                     "carimbo": msg.get("carimbo")}]
         if tipo == "test_delay_resposta":
             return self._receber_test_delay(msg)
+        if tipo == "permissoes_atualizadas":
+            # A7: a grade nova vale na hora, na origem (os enviar_*
+            # já conferem self.permissoes) e na visão local.
+            self.permissoes = list(msg.get("permissoes") or [])
+            self._registrar("permissoes_atualizadas",
+                            permissoes=list(self.permissoes))
+            return []
+        if tipo == "audio_formato":
+            return self._receber_audio_formato(msg)
+        if tipo == "audio":
+            return self._receber_audio(msg)
+        if tipo in ("cursor_forma", "cursor_posicao", "cursor_id",
+                    "cursor_usar", "cursor_visivel"):
+            return self._receber_cursor(msg)
+        if tipo == "clipboard":
+            self.clipboard_recebidos += 1
+            self._registrar("clipboard_recebido")
+            if self._cb_clipboard:
+                self._cb_clipboard(msg.get("conteudo"))
+            return []
+        if tipo == "chat":
+            self.chat_recebidos += 1
+            self._registrar("chat_recebido")
+            if self._cb_chat:
+                self._cb_chat(msg)
+            return []
         if tipo == "exibicao_alterada":
             monitor = msg.get("monitor") or {}
             if any(m.get("indice") == monitor.get("indice")
@@ -274,15 +534,74 @@ class ClienteSessao:
         return self._falhar("tipo_desconhecido")
 
     def _receber_quadro(self, quadro):
+        # A2: um ack video_recebido por quadro que chega, consumido
+        # ou não — é ele que libera o host a avançar.
+        self.acks_enviados += 1
+        saida = [{"tipo": "video_recebido",
+                  "seq": quadro.get("seq"),
+                  "monitor": quadro.get("monitor", 0)}]
+        if quadro.get("chave"):
+            self._refresh_pendente = False
         if "video" not in self.servicos:
             self.quadros_ignorados += 1
-            return []
+            return saida
         if quadro.get("monitor", 0) != self.monitor_atual:
             self.quadros_ignorados += 1
-            return []
+            return saida
         self.quadros_recebidos += 1
         if self.config.ao_receber_quadro:
             self.config.ao_receber_quadro(quadro)
+        if self._refresh_saida:
+            saida += self._refresh_saida
+            self._refresh_saida = []
+        return saida
+
+    # ---------- sessão ativa: áudio/cursor (A6) ----------
+    def _receber_audio_formato(self, msg):
+        # AudioFormat precede AudioFrame: arma o tocador com a taxa/
+        # canais anunciados; quadro sem formato nunca é adivinhado.
+        self._audio_formato = {
+            "taxa": msg.get("taxa"), "canais": msg.get("canais"),
+            "codec": msg.get("codec") or "OPUS"}
+        tocador = self._tocador_audio()
+        if tocador is not None and self._cb_audio is not None:
+            tocador._ao_entregar = self._cb_audio
+        self._registrar("audio_formato", **self._audio_formato)
+        return []
+
+    def _receber_audio(self, msg):
+        if self._audio_formato is None:
+            self.audio_sem_formato += 1
+            return []
+        tocador = self._tocador_audio()
+        if tocador is None:
+            self.audio_sem_formato += 1
+            return []
+        pacote = dict(msg)
+        pacote.setdefault("taxa", self._audio_formato["taxa"])
+        pacote.setdefault("canais", self._audio_formato["canais"])
+        pacote.setdefault("codec", self._audio_formato["codec"])
+        resultado = tocador.processar(pacote)
+        if resultado.get("ok"):
+            self.audio_recebidos += 1
+        return []
+
+    def _receber_cursor(self, msg):
+        cursor = self.cursor_remoto
+        if cursor is None:
+            return self._falhar("cursor_indisponivel")
+        pacote = dict(msg)
+        if pacote.get("tipo") == "cursor_id":
+            pacote = {"tipo": "cursor_usar", "id": pacote.get("id")}
+        if pacote.get("tipo") == "cursor_posicao":
+            # Latest-wins (A6.4): o módulo exige sequência crescente;
+            # o adaptador gera a sequência local, então posição
+            # repetida/perdida nunca trava nem é descartada por ordem.
+            self._cursor_seq_local += 1
+            pacote["sequencia"] = self._cursor_seq_local
+        resultado = cursor.tratar(pacote)
+        if resultado.get("ok") and self._cb_cursor:
+            self._cb_cursor(resultado)
         return []
 
     def _receber_test_delay(self, msg):
@@ -364,4 +683,8 @@ class ClienteSessao:
                 "servicos": sorted(self.servicos),
                 "quadros_recebidos": self.quadros_recebidos,
                 "quadros_ignorados": self.quadros_ignorados,
-                "ultimo_atraso": self.ultimo_atraso}
+                "ultimo_atraso": self.ultimo_atraso,
+                "ultimo_last_delay_ms": self.ultimo_last_delay_ms,
+                "ultimo_erro": self.ultimo_erro,
+                "motivo_encerramento": self.motivo_encerramento,
+                "acks_enviados": self.acks_enviados}

@@ -15,9 +15,30 @@ O que este módulo faz:
   é problema de outra frente) e conduz a máquina de estados dela:
   aguardando_login -> desafio -> (aguardando_aprovacao) -> ativa ->
   encerrada;
-- autentica sem receber a senha: emite sal + desafio e confere a prova
-  sha256(sal + desafio + hash_da_senha); a senha e a prova nunca entram
-  no log de auditoria;
+- autentica sem receber a senha: emite sal + desafio e confere a
+  prova da ESPEC-RECRIACAO-02 §6.4 — SHA256(SHA256(senha+sal) ||
+  desafio), sobre digests BRUTOS concatenados, sem separadores,
+  com comparação em tempo constante; a senha e a prova nunca
+  entram no log de auditoria;
+- senha errada NÃO derruba a conexão: responde login_recusado com
+  tentar_de_novo e um desafio novo, permanecendo à espera de outra
+  prova na mesma conexão (o freio continua valendo e encerra ao
+  estourar o limite);
+- na ativa, emite test_delay por iniciativa própria (quem sonda é
+  o host, A1): o cliente ecoa, o host calcula ultimo_atraso_ms e
+  devolve esse last_delay na sonda seguinte; silêncio de 30 s sem
+  mensagem válida encerra, também na ativa (verificar_prazos);
+- ack de vídeo: cada video_recebido do cliente fica registado
+  (ultimo_ack/acks_recebidos) e a fila de saída tem teto
+  configurável (padrão 120) com descarte do mais antigo contado;
+- refresh (A3): o pedido do cliente chama o gancho de chave
+  registado (registrar_pedir_chave) e espectador novo ativando
+  também dispara o gancho;
+- emissores da sessão (A6): enviar_audio_formato/enviar_audio,
+  enviar_cursor_forma/enviar_cursor_posicao, enviar_clipboard e
+  enviar_chat, sempre respeitando as permissões da sessão;
+- encerramento manual pelo operador/CM sai com o motivo
+  manual_do_par, que o cliente nunca tenta reconectar (A8);
 - freio de tentativas: depois de N provas erradas na janela, o endereço
   fica bloqueado por um tempo (o papel do login_failure_check estudado);
 - aprovação local opcional: quando ligada, mesmo com a prova certa a
@@ -70,15 +91,37 @@ SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
             "arquivo", "terminal", "cursor")
 
 
-def hash_senha(senha):
-    """Hash guardado da senha (nunca a senha em si)."""
-    return hashlib.sha256(senha.encode("utf-8")).hexdigest()
+def hash_senha(senha, sal=""):
+    """Digest BRUTO (bytes) de SHA256(senha+sal), sem separador.
+
+    Com sal, é o h1 da ESPEC-RECRIACAO-02 §6.4. Devolve bytes,
+    nunca hex: digest que vai ser concatenado é sempre cru."""
+    return hashlib.sha256((senha + sal).encode("utf-8")).digest()
 
 
-def gerar_prova(senha_hash, sal, desafio):
-    """Prova que o controlador envia: sha256(sal:desafio:hash_da_senha)."""
-    base = f"{sal}:{desafio}:{senha_hash}".encode("utf-8")
-    return hashlib.sha256(base).hexdigest()
+def _segredo_bytes(segredo):
+    """Bytes do segredo: senha em texto, ou digest bruto/hex legado."""
+    if segredo is None:
+        return b""
+    if isinstance(segredo, (bytes, bytearray)):
+        return bytes(segredo)
+    texto = str(segredo)
+    if len(texto) == 64:
+        try:
+            return bytes.fromhex(texto)
+        except ValueError:
+            pass
+    return texto.encode("utf-8")
+
+
+def gerar_prova(segredo, sal, desafio):
+    """Prova que o controlador envia (§6.4), em hex de transporte:
+    SHA256(SHA256(segredo+sal) || desafio), digests brutos
+    concatenados, sem separador, nos dois SHA256."""
+    h1 = hashlib.sha256(
+        _segredo_bytes(segredo) + (sal or "").encode("utf-8")).digest()
+    prova = hashlib.sha256(h1 + (desafio or "").encode("utf-8")).digest()
+    return prova.hex()
 
 
 class ConfigSessao:
@@ -90,8 +133,23 @@ class ConfigSessao:
                  codecs_codificar=None, plataforma="windows",
                  max_sessoes=8, timeout_login=30.0,
                  max_tentativas=5, janela_tentativas=60.0,
-                 bloqueio_segundos=60.0, relogio=None, criar_encoder=None):
-        self.senha_hash = senha_hash
+                 bloqueio_segundos=60.0, relogio=None, criar_encoder=None,
+                 senha=None, teto_saida=120, silencio_segundos=30.0,
+                 intervalo_sonda=5.0):
+        if senha is not None and senha_hash is not None:
+            raise ValueError("informe senha ou senha_hash, nao os dois")
+        # A prova do §6.4 é SHA256(senha+sal) com o sal do desafio:
+        # conferir exige a senha (ou o segredo equivalente legado
+        # em senha_hash). A senha nunca vai pra auditoria.
+        self.senha = senha
+        self.senha_hash = (senha_hash if senha_hash is not None
+                           else hash_senha(senha) if senha is not None
+                           else None)
+        if int(teto_saida) <= 0:
+            raise ValueError("teto_saida deve ser positivo")
+        self.teto_saida = int(teto_saida)
+        self.silencio_segundos = float(silencio_segundos)
+        self.intervalo_sonda = float(intervalo_sonda)
         self.exigir_senha = exigir_senha
         self.exigir_aprovacao = exigir_aprovacao
         # 2FA no login: verificar_2fa(codigo) -> bool, injetavel (em
@@ -222,10 +280,27 @@ class Sessao:
         self._pendente_2fa = None  # dados do login aguardando o codigo
         self._tentativas_2fa = 0
         self.saida = []        # mensagens servidor -> controlador
+        self.descartes_saida = 0
+        self._ultima_msg_em = self.criada_em
+        self.ultimo_atraso_ms = None
+        self.ultimo_ack = None
+        self.acks_recebidos = 0
+        self.refresh_pedidos = 0
+        self._sonda_seq = 0
+        self._sondas_pendentes = {}  # carimbo -> instante enviado
+        self._ultima_sonda_em = None
+        self._pedir_chave = None     # gancho de keyframe (A3)
+        self._audio_formato = None
 
     # ---------- saída e auditoria ----------
     def _emitir(self, msg):
+        # A2: fila de saída finita — encheu, descarta o mais antigo
+        # e conta; nunca append infinito atrás de espectador lento.
         self.saida.append(msg)
+        teto = self.config.teto_saida
+        while len(self.saida) > teto:
+            self.saida.pop(0)
+            self.descartes_saida += 1
         return msg
 
     def _erro(self, motivo):
@@ -238,6 +313,8 @@ class Sessao:
     # ---------- máquina de estados ----------
     def tratar(self, msg):
         tipo = (msg or {}).get("tipo")
+        if isinstance(msg, dict) and tipo:
+            self._ultima_msg_em = self.config.relogio()
         if self.estado == "encerrada":
             return self._erro("sessao_encerrada")
         if self.estado == "aguardando_login":
@@ -287,15 +364,33 @@ class Sessao:
             self._encerrar("bloqueado")
             return self._erro("muitas_tentativas")
         if cfg.exigir_senha:
-            esperada = gerar_prova(cfg.senha_hash or "", self._sal,
-                                   self._desafio)
+            segredo = cfg.senha if cfg.senha is not None \
+                else cfg.senha_hash
+            esperada = gerar_prova(segredo, self._sal, self._desafio)
             prova = str(msg.get("prova") or "")
+            # Comparação em tempo constante (§6.4).
             if not secrets.compare_digest(prova, esperada):
                 self.servidor.freio.registrar_falha(self.endereco)
                 self.servidor.auditar("login_recusado", sessao=self.id,
                                       motivo="prova_invalida")
-                self._encerrar("prova_invalida")
-                return self._erro("prova_invalida")
+                if self.servidor.freio.bloqueado(self.endereco):
+                    # O freio estourou: aí sim encerra.
+                    self._encerrar("prova_invalida")
+                    return self._erro("muitas_tentativas")
+                # Senha errada NÃO derruba: erro de login, desafio
+                # novo e a conexão fica à espera de outra prova.
+                self._sal = secrets.token_hex(8)
+                self._desafio = secrets.token_hex(16)
+                self.estado = "desafio"
+                return [
+                    self._emitir({"tipo": "login_recusado",
+                                  "motivo": "prova_invalida",
+                                  "tentar_de_novo": True}),
+                    self._emitir({
+                        "tipo": "desafio", "sal": self._sal,
+                        "desafio": self._desafio,
+                        "exige_senha": cfg.exigir_senha,
+                        "exige_aprovacao": cfg.exigir_aprovacao})]
         codec, falha = negociar_codec(cfg, msg.get("decodifica"),
                                       msg.get("prefere_codec"))
         if codec is None:
@@ -375,6 +470,9 @@ class Sessao:
         self.estado = "ativa"
         self.servidor.auditar("sessao_ativa", sessao=self.id,
                               codec=self.codec)
+        # A3: espectador novo ativando também dispara o gancho de
+        # chave — quem entra no meio não tem a base dos deltas.
+        self._disparar_pedir_chave()
         return [self._emitir({
             "tipo": "login_ok", "sessao": self.id, "codec": self.codec,
             "chroma": self.chroma, "permissoes": list(self.permissoes),
@@ -430,6 +528,114 @@ class Sessao:
         raise ValueError(
             "permissoes so mudam aguardando aprovacao ou na ativa")
 
+    # ---------- keyframe sob demanda, sonda e silêncio ----------
+    def registrar_pedir_chave(self, callable_chave):
+        """Regista o gancho de chave do codificador/pipeline (A3).
+
+        O gancho é chamado no refresh do cliente e quando um
+        espectador novo ativa a sessão; ele força o próximo quadro
+        a ser keyframe (ex.: CodificadorServidor.pedir_chave)."""
+        self._pedir_chave = callable_chave
+        return callable_chave
+
+    def _disparar_pedir_chave(self):
+        gancho = self._pedir_chave or getattr(
+            self.servidor, "_pedir_chave", None)
+        if callable(gancho):
+            try:
+                gancho()
+            except Exception:
+                pass
+
+    def emitir_test_delay(self):
+        """Sonda do host (A1): carimbo novo; o last_delay medido vai
+        junto pra o cliente ver/agir sobre o atraso já medido."""
+        if self.estado != "ativa":
+            return []
+        self._sonda_seq += 1
+        carimbo = self._sonda_seq
+        agora = self.config.relogio()
+        self._sondas_pendentes[carimbo] = agora
+        self._ultima_sonda_em = agora
+        return [self._emitir({
+            "tipo": "test_delay", "carimbo": carimbo,
+            "origem": "host", "last_delay": self.ultimo_atraso_ms})]
+
+    def verificar_prazos(self):
+        """Chamado pelos laços TCP: sonda periódica e silêncio.
+
+        Na ativa, emite test_delay quando o intervalo da sonda
+        venceu; sem mensagem válida há silencio_segundos (30 s),
+        encerra — também já ativada. Devolve True se encerrou."""
+        if self.estado == "encerrada":
+            return False
+        agora = self.config.relogio()
+        if self.estado == "ativa" and (
+                self._ultima_sonda_em is None
+                or agora - self._ultima_sonda_em
+                >= self.config.intervalo_sonda):
+            self.emitir_test_delay()
+        if agora - self._ultima_msg_em >= self.config.silencio_segundos:
+            self._encerrar("silencio_timeout")
+            return True
+        return False
+
+    def encerrar_manual(self, motivo="manual_do_par"):
+        """Encerramento por ação do operador/CM (A8): a mensagem
+        de encerramento sai com motivo manual_do_par, que o cliente
+        nunca tenta reconectar."""
+        if self.estado == "encerrada":
+            return []
+        return self._encerrar("manual_do_par")
+
+    # ---------- sessão ativa: emissores (A6) ----------
+    def enviar_audio_formato(self, taxa, canais, codec="OPUS"):
+        if self.estado != "ativa" or "audio" not in self.permissoes:
+            return []
+        self._audio_formato = {"taxa": taxa, "canais": canais,
+                               "codec": codec}
+        return [self._emitir({"tipo": "audio_formato", "taxa": taxa,
+                              "canais": canais, "codec": codec})]
+
+    def enviar_audio(self, quadro_audio):
+        if self.estado != "ativa" or "audio" not in self.permissoes:
+            return []
+        msg = {"tipo": "audio"}
+        msg.update(quadro_audio or {})
+        msg["tipo"] = "audio"
+        return [self._emitir(msg)]
+
+    def enviar_cursor_forma(self, forma):
+        if self.estado != "ativa":
+            return []
+        msg = {"tipo": "cursor_forma"}
+        msg.update(forma or {})
+        msg["tipo"] = "cursor_forma"
+        return [self._emitir(msg)]
+
+    def enviar_cursor_posicao(self, x, y, monitor=None):
+        if self.estado != "ativa":
+            return []
+        msg = {"tipo": "cursor_posicao", "x": x, "y": y}
+        if monitor is not None:
+            msg["monitor"] = monitor
+        return [self._emitir(msg)]
+
+    def enviar_clipboard(self, conteudo):
+        if self.estado != "ativa" \
+                or "clipboard" not in self.permissoes:
+            return []
+        return [self._emitir({"tipo": "clipboard",
+                              "conteudo": conteudo})]
+
+    def enviar_chat(self, texto, remetente=None):
+        if self.estado != "ativa":
+            return []
+        msg = {"tipo": "chat", "texto": texto}
+        if remetente is not None:
+            msg["remetente"] = remetente
+        return [self._emitir(msg)]
+
     # ---------- sessão ativa ----------
     def _tratar_ativa(self, msg):
         tipo = (msg or {}).get("tipo")
@@ -440,6 +646,25 @@ class Sessao:
                 "tipo": "test_delay_resposta",
                 "carimbo": msg.get("carimbo"),
                 "recebido_em": self.config.relogio()})]
+        if tipo == "test_delay_eco":
+            enviado_em = self._sondas_pendentes.pop(
+                msg.get("carimbo"), None)
+            if enviado_em is not None:
+                self.ultimo_atraso_ms = round(
+                    (self.config.relogio() - enviado_em) * 1000.0, 3)
+            return []
+        if tipo == "refresh":
+            # A3: força keyframe no gancho registado, sem derrubar.
+            self.refresh_pedidos += 1
+            self._disparar_pedir_chave()
+            return []
+        if tipo == "video_recebido":
+            # A2: ack por quadro — o host só avança com o consumo.
+            self.acks_recebidos += 1
+            self.ultimo_ack = {"seq": msg.get("seq"),
+                               "monitor": msg.get("monitor"),
+                               "em": self.config.relogio()}
+            return []
         if tipo == "assinar":
             servico = msg.get("servico")
             if servico not in SERVICOS:
@@ -512,6 +737,9 @@ class Sessao:
                     if self.estado == "aguardando_aprovacao"
                     and self._pendente else self.permissoes_teto),
                 "codec": self.codec, "monitor": self.monitor_atual,
+                "ultimo_atraso_ms": self.ultimo_atraso_ms,
+                "acks_recebidos": self.acks_recebidos,
+                "descartes_saida": self.descartes_saida,
                 "desde": self.criada_em}
 
 
@@ -526,6 +754,16 @@ class ServidorSessao:
         self.auditoria = []  # linhas simples, sem senha nem prova
         self.ao_receber_entrada = ao_receber_entrada
         self.ao_receber_clipboard = ao_receber_clipboard
+        self._pedir_chave = None  # gancho de chave pras sessões (A3)
+
+    def registrar_pedir_chave(self, callable_chave):
+        """Gancho de chave server-wide: vale pras sessões atuais e
+        pras próximas (cada sessão pode ter o seu por cima deste)."""
+        self._pedir_chave = callable_chave
+        for sessao in self.sessoes:
+            if sessao._pedir_chave is None:
+                sessao._pedir_chave = callable_chave
+        return callable_chave
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}

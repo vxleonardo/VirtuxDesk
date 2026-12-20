@@ -92,14 +92,34 @@ class LigacaoReleEncontro:
         self.ultimo_erro = None
         self.total_pareamentos = 0
 
-    # -- criação do código -------------------------------------------
+    # -- caminho principal atual (§4.4: RequestRelay) ----------------
+
+    def registrar_direto(self, sessao, lado_a, lado_b):
+        """Registra a sessão de um RequestRelay no relé, na hora.
+
+        É o pareamento que o ServidorEncontro chama no fluxo atual:
+        quem pediu e o alvo, amarrados pelo uuid da sessão. Erro do
+        relé (sessão em uso etc.) sobe pro encontro, que recusa o
+        RelayResponse com o motivo — nada fica escondido.
+        """
+        sessao = str(sessao or "")
+        lado_a = str(lado_a or "")
+        lado_b = str(lado_b or "")
+        if not sessao or not lado_a or not lado_b:
+            raise ErroLigacaoRele("dados_faltando")
+        resultado = self._rele.registrar_sessao(sessao, lado_a, lado_b)
+        self.ultimo_erro = None
+        self.total_pareamentos += 1
+        return resultado
+
+    # -- fluxo antigo do código de 6 caracteres (fora do protocolo) --
+    # Mantido só como utilidade interna legada: o caminho principal
+    # NÃO passa mais por código curto; relay é RequestRelay (§4.4).
 
     def criar_codigo(self, aparelho) -> dict:
-        """Cria o código de uso único no encontro e enriquece a resposta."""
-        resposta = dict(self._encontro.relay_criar(aparelho))
-        if self._endereco_rele:
-            resposta["endereco_rele"] = self._endereco_rele
-        return resposta
+        """REMOVIDO do protocolo: relay agora é RequestRelay (§4.4)."""
+        return {"tipo": "relay_resposta",
+                "resultado": "fluxo_removido_use_request_relay"}
 
     # -- apresentação do código ---------------------------------------
 
@@ -118,6 +138,9 @@ class LigacaoReleEncontro:
         if _tem_segredo(mensagem):
             return {"tipo": "relay_resposta",
                     "resultado": "segredo_recusado"}
+        if not hasattr(self._encontro, "relay_entrar"):
+            return {"tipo": "relay_resposta",
+                    "resultado": "fluxo_removido_use_request_relay"}
         resposta = await self._encontro.relay_entrar(aparelho, mensagem)
         if not isinstance(resposta, dict) \
                 or resposta.get("tipo") != "relay_pareado":

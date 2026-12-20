@@ -39,6 +39,18 @@ BOTOES_MOUSE = ("esquerdo", "meio", "direito")
 # Modificadores acompanhados pela sincronia e pelo vigia.
 MODIFICADORES = ("ctrl", "alt", "shift", "meta")
 
+# Modificadores por lado: teclas distintas dos genéricos em todo o
+# caminho (A9.1.3). O genérico continua valendo como o esquerdo.
+MODIFICADORES_LADOS = (
+    "ctrl_esq", "ctrl_dir", "alt_esq", "alt_dir",
+    "shift_esq", "shift_dir", "meta_esq", "meta_dir",
+)
+
+# AltGr NÃO é uma tecla: é o par Ctrl-esquerdo + Alt-direito, com
+# estado próprio no serviço (A9.1.4).
+ALTGR_PAR = ("ctrl_esq", "alt_dir")
+NOME_ALTGR = "altgr"
+
 # Travas acompanhadas pela sincronia (estado ligado/desligado).
 TRAVAS = ("numlock", "capslock", "scrolllock")
 
@@ -194,10 +206,22 @@ class ServicoEntrada:
     mouse_relativo: bool = False
     tempo_tecla_presa: float = TEMPO_TECLA_PRESA
     relogio: object = field(default=time.monotonic, repr=False)
+    # Espera da sincronia de travas: injetável. Nos testes passa-se um
+    # ``dormir`` falso (e/ou espera 0); no uso real a espera é pequena
+    # mas existe, pra trava "pegar" antes do evento principal (A9.2.3).
+    dormir: object = field(default=time.sleep, repr=False)
+    espera_trava: float = 0.05
 
     _teclas: dict = field(default_factory=dict, repr=False)
     _botoes: dict = field(default_factory=dict, repr=False)
     descartados: int = field(default=0, repr=False)
+    # O que a última sincronia pressionou (to_release) e o que ela
+    # soltou e precisa recompor (to_restore) depois do evento.
+    to_release: list = field(default_factory=list, repr=False)
+    to_restore: list = field(default_factory=list, repr=False)
+    # Estado próprio do AltGr no serviço (A9.1.4): True enquanto o par
+    # ctrl_esq+alt_dir está composto por esta sincronia ou já estava.
+    altgr_ativo: bool = field(default=False, repr=False)
 
     # -- política ---------------------------------------------------
 
@@ -267,10 +291,16 @@ class ServicoEntrada:
             return False
         if ev.apertada:
             self._sincronizar(ev)
-        self.injetor.tecla(nome, bool(ev.apertada))
-        if ev.apertada:
+            try:
+                self.injetor.tecla(nome, True)
+            finally:
+                # A sincronia desfaz SÓ o que ela fez, logo depois do
+                # evento: solta o que pressionou e recompõe o que
+                # soltou. O que já estava apertado antes fica apertado.
+                self._desfazer_sincronia(exceto=nome)
             self._teclas[nome] = _Apertado(nome, self._agora())
         else:
+            self.injetor.tecla(nome, False)
             self._teclas.pop(nome, None)
         return True
 
@@ -302,21 +332,75 @@ class ServicoEntrada:
         O controlador diz o estado esperado; o host diz o real. Quem
         diverge é apertado ou solto aqui, na ordem fixa das listas,
         para o atalho sair como o controlador mandou.
+
+        Registra em ``to_release`` exatamente o que ELA pressionou e
+        em ``to_restore`` o que ela soltou; ``_desfazer_sincronia``
+        desfaz só esse conjunto depois do evento (A9.2). AltGr entra
+        expandido no par ctrl_esq+alt_dir, nunca como tecla única.
         """
-        for nome in MODIFICADORES:
-            esperado = nome in ev.modificadores
+        self.to_release = []
+        self.to_restore = []
+        desejados = self._expandir_modificadores(ev.modificadores)
+        universo = list(MODIFICADORES) + [
+            n for n in MODIFICADORES_LADOS if n not in MODIFICADORES]
+        for nome in universo:
+            esperado = nome in desejados
             if self.injetor.estado_tecla(nome) != esperado:
                 self.injetor.tecla(nome, esperado)
                 if esperado:
                     self._teclas[nome] = _Apertado(nome, self._agora())
+                    self.to_release.append(nome)
                 else:
                     self._teclas.pop(nome, None)
+                    self.to_restore.append(nome)
+        self.altgr_ativo = NOME_ALTGR in {
+            str(m).strip().lower() for m in ev.modificadores}
         for nome in TRAVAS:
             esperado = nome in ev.travas
             if self.injetor.estado_tecla(nome) != esperado:
                 # Trava muda com um clique completo, não com "segurar".
+                # Espera injetável entre desligar e religar o clique e
+                # depois de alternar, pra trava pegar (A9.2.3).
                 self.injetor.tecla(nome, True)
+                self.dormir(float(self.espera_trava))
                 self.injetor.tecla(nome, False)
+                self.dormir(float(self.espera_trava))
+
+    @staticmethod
+    def _expandir_modificadores(modificadores) -> set:
+        """Expande nomes de modificadores: AltGr vira o seu par e os
+        lados nomeados passam como teclas próprias."""
+        desejados = set()
+        for bruto in modificadores or ():
+            nome = str(bruto).strip().lower()
+            if nome == NOME_ALTGR:
+                desejados.update(ALTGR_PAR)
+            elif nome:
+                desejados.add(nome)
+        return desejados
+
+    def _desfazer_sincronia(self, exceto: str = "") -> None:
+        """Desfaz a última sincronia: solta ``to_release`` e recompõe
+        ``to_restore``. Nada além disso é tocado. A própria tecla do
+        evento (``exceto``) não é desfeita: o aperto dela É o evento."""
+        for nome in self.to_release:
+            if nome == exceto:
+                continue
+            self.injetor.tecla(nome, False)
+            if self._teclas.get(nome) is not None:
+                del self._teclas[nome]
+        for nome in self.to_restore:
+            if nome == exceto:
+                continue
+            self.injetor.tecla(nome, True)
+            self._teclas[nome] = _Apertado(nome, self._agora())
+        if self.altgr_ativo:
+            # AltGr só segue ativo se o par inteiro sobreviveu à
+            # desfazida (isto é, já estava apertado antes dela).
+            self.altgr_ativo = all(
+                self.injetor.estado_tecla(n) for n in ALTGR_PAR)
+        self.to_release = []
+        self.to_restore = []
 
     def vigia(self) -> list:
         """Solta o que está apertado há tempo demais. Devolve os nomes

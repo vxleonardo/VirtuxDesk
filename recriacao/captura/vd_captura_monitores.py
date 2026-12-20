@@ -46,15 +46,21 @@ class Monitor:
     altura: int = 1080
     principal: bool = False
     nome: str = ""
+    # Escala/DPI do monitor (A10.2): sem ela, tamanho em pixels e
+    # tamanho logico divergem com DPI misto e o cursor erra o alvo.
+    escala: float = 1.0
     def __post_init__(self):
         if not isinstance(self.indice, int) or isinstance(self.indice, bool) or self.indice < 0:
             raise ValueError("indice do monitor deve ser inteiro >= 0")
         if self.largura <= 0 or self.altura <= 0:
             raise ValueError("dimensoes do monitor devem ser positivas")
+        if isinstance(self.escala, bool) or not isinstance(self.escala, (int, float)) or not (self.escala > 0):
+            raise ValueError("escala do monitor deve ser numero > 0")
+        object.__setattr__(self, "escala", float(self.escala))
         if _tem_segredo(self.nome):
             raise ValueError("nome do monitor com cara de segredo recusado")
     def visao(self):
-        return {"indice": self.indice, "x": self.x, "y": self.y, "largura": self.largura, "altura": self.altura, "principal": bool(self.principal), "nome": self.nome}
+        return {"indice": self.indice, "x": self.x, "y": self.y, "largura": self.largura, "altura": self.altura, "principal": bool(self.principal), "nome": self.nome, "escala": self.escala}
     def contem_ponto(self, px, py):
         return self.x <= px < self.x + self.largura and self.y <= py < self.y + self.altura
 
@@ -103,7 +109,7 @@ class GerenciadorCapturaMonitores:
         if isinstance(item, dict):
             if _tem_segredo(item):
                 raise ValueError("enumeracao com campo de segredo recusada")
-            permitidos = {"indice", "x", "y", "largura", "altura", "principal", "nome"}
+            permitidos = {"indice", "x", "y", "largura", "altura", "principal", "nome", "escala"}
             desconhecidos = set(item) - permitidos
             if desconhecidos:
                 raise ValueError(f"campos de monitor desconhecidos: {sorted(desconhecidos)}")

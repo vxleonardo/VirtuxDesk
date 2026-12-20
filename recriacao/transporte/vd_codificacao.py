@@ -25,10 +25,17 @@ formatos tag/comprimento/valor):
   invalida, varint longo demais ou comprimento que passa do pacote
   sao recusados (falha fechada).
 
-Os esquemas abaixo nomeiam os campos das mensagens de sinalizacao da
-especificacao (presenca, identidade, travessia de NAT e relay). Os
-numeros de campo sao deste modulo e nao mudam depois de publicados:
-renomear campo pode, reusar numero nao.
+Os esquemas abaixo seguem a tabela-contrato da ESPEC-RECRIACAO-02
+§5.4: IDs e UUIDs sao texto, enderecos publicos citados (socket_addr)
+sao bytes ofuscados pelo AddrMangle (§5.3) e chaves (pk) sao bytes.
+Onde a §5.4 marca um campo com [numero a confirmar no .proto], o
+numero atual deste modulo e MANTIDO (nao se inventa numero novo) ate
+a conferencia contra o rendezvous.proto publico; isso vale em
+especial para RegisterPeerResponse.configure_update,
+PunchHoleRequest.switch_code, PunchHoleSent.nat_type,
+PunchHoleResponse.failure, OnlineRequest.id e os campos version de
+KeyExchange e KxParams. Os numeros de campo sao deste modulo e nao
+mudam depois de publicados: renomear campo pode, reusar numero nao.
 """
 
 from __future__ import annotations
@@ -43,7 +50,7 @@ _FIOS_VALIDOS = (FIO_VARINT, FIO_64, FIO_DELIMITADO, FIO_32)
 
 # Tipos de campo aceitos nos esquemas.
 TIPOS = ("uint", "sint", "bool", "texto", "bytes", "fixo32", "fixo64",
-         "duplo", "mensagem", "lista_uint", "lista_texto")
+         "duplo", "mensagem", "lista_uint", "lista_texto", "lista_bytes")
 
 _LIMITE_VARINT_BYTES = 10
 _LIMITE_TAMANHO = 2 ** 30 - 1
@@ -97,91 +104,137 @@ def _deszigzag(valor: int) -> int:
 # nome -> {numero_do_campo: (nome_do_campo, tipo, subesquema_ou_None)}
 ESQUEMAS: dict[str, dict[int, tuple[str, str, str | None]]] = {
     "RegisterPk": {
-        1: ("id", "uint", None),
-        2: ("uuid", "bytes", None),
+        1: ("id", "texto", None),
+        2: ("uuid", "texto", None),
         3: ("pk", "bytes", None),
     },
     "RegisterPkResponse": {
-        1: ("resultado", "uint", None),
+        # result: 0 OK, 1 UUID_MISMATCH, 2 ID_EXISTS, 3 TOO_FREQUENT,
+        # 4 INVALID_ID_FORMAT, 5 NOT_SUPPORT, 6 SERVER_ERROR,
+        # 7 NOT_DEPLOYED [valores a confirmar no .proto]
+        1: ("result", "uint", None),
         2: ("keep_alive", "uint", None),
     },
     "RegisterPeer": {
-        1: ("id", "uint", None),
+        1: ("id", "texto", None),
         2: ("serial", "sint", None),
     },
     "RegisterPeerResponse": {
         1: ("request_pk", "bool", None),
+        # [numero a confirmar no .proto] - numero atual mantido
+        2: ("configure_update", "mensagem", "ConfigUpdate"),
     },
     "TestNatRequest": {},
     "TestNatResponse": {
-        1: ("porta", "uint", None),
-        2: ("config", "mensagem", "ConfigUpdate"),
+        # Contrato real (§3.4/§5.4): so a porta observada daquela
+        # conexao; a classificacao junta duas respostas.
+        1: ("port", "uint", None),
+        2: ("configure_update", "mensagem", "ConfigUpdate"),
     },
     "ConfigUpdate": {
-        1: ("servidores", "lista_texto", None),
+        1: ("rendezvous_servers", "lista_texto", None),
         2: ("serial", "sint", None),
     },
     "OnlineRequest": {
-        1: ("ids", "lista_uint", None),
+        # [numero a confirmar no .proto] - numero atual mantido
+        1: ("id", "texto", None),
+        2: ("peers", "lista_texto", None),
     },
     "OnlineResponse": {
-        1: ("mapa", "bytes", None),
+        1: ("states", "bytes", None),
     },
     "PunchHoleRequest": {
-        1: ("id", "uint", None),
-        2: ("nat", "uint", None),
-        3: ("tipo_conexao", "uint", None),
+        1: ("id", "texto", None),
+        2: ("nat_type", "uint", None),
+        3: ("conn_type", "uint", None),
         4: ("token", "texto", None),
-        5: ("versao", "texto", None),
-        6: ("porta_udp", "uint", None),
-        7: ("forcar_relay", "bool", None),
+        5: ("licence_key", "texto", None),
+        # [numero a confirmar no .proto] - numero atual mantido
+        6: ("switch_code", "texto", None),
+        7: ("version", "texto", None),
+        8: ("udp_port", "uint", None),
+        9: ("upnp_port", "uint", None),
     },
     "PunchHole": {
-        1: ("endereco", "texto", None),
-        2: ("nat", "uint", None),
-        3: ("relay", "texto", None),
-        4: ("porta_udp", "uint", None),
+        1: ("socket_addr", "bytes", None),
+        2: ("nat_type", "uint", None),
+        3: ("relay_server", "texto", None),
+        4: ("udp_port", "uint", None),
+        5: ("upnp_port", "uint", None),
     },
     "PunchHoleSent": {
-        1: ("endereco", "texto", None),
-        2: ("id", "uint", None),
-        3: ("relay", "texto", None),
-        4: ("versao", "texto", None),
+        1: ("socket_addr", "bytes", None),
+        2: ("id", "texto", None),
+        3: ("relay_server", "texto", None),
+        # [numero a confirmar no .proto] - numero atual mantido
+        4: ("nat_type", "uint", None),
+        5: ("version", "texto", None),
     },
     "PunchHoleResponse": {
-        1: ("endereco", "texto", None),
-        2: ("id_pk", "bytes", None),
-        3: ("nat", "uint", None),
-        4: ("mesma_rede", "bool", None),
-        5: ("relay", "texto", None),
-        6: ("falha", "uint", None),
+        1: ("socket_addr", "bytes", None),
+        2: ("pk", "bytes", None),
+        3: ("nat_type", "uint", None),
+        4: ("relay_server", "texto", None),
+        # [numero a confirmar no .proto] - numero atual mantido
+        5: ("failure", "uint", None),
+        6: ("same_network", "bool", None),
     },
     "FetchLocalAddr": {
-        1: ("id", "uint", None),
+        1: ("socket_addr", "bytes", None),
+        2: ("relay_server", "texto", None),
     },
     "LocalAddr": {
-        1: ("endereco", "texto", None),
-        2: ("id", "uint", None),
+        1: ("id", "texto", None),
+        # §5.4: socket_addr/local_addr como bytes [tipo a confirmar]
+        2: ("socket_addr", "bytes", None),
+        3: ("local_addr", "bytes", None),
+        4: ("relay_server", "texto", None),
+        5: ("version", "texto", None),
     },
     "RequestRelay": {
-        1: ("id", "uint", None),
-        2: ("uuid", "bytes", None),
-        3: ("endereco", "texto", None),
-        4: ("relay", "texto", None),
-        5: ("tipo_conexao", "uint", None),
+        1: ("id", "texto", None),
+        2: ("uuid", "texto", None),
+        3: ("socket_addr", "bytes", None),
+        4: ("relay_server", "texto", None),
+        5: ("conn_type", "uint", None),
+        6: ("secure", "bool", None),
+        7: ("licence_key", "texto", None),
     },
     "RelayResponse": {
-        1: ("endereco", "texto", None),
-        2: ("id_pk", "bytes", None),
-        3: ("recusa", "texto", None),
+        1: ("socket_addr", "bytes", None),
+        2: ("pk", "bytes", None),
+        3: ("refuse_reason", "texto", None),
+        4: ("uuid", "texto", None),
+        5: ("id", "texto", None),
+        6: ("relay_server", "texto", None),
+        7: ("version", "texto", None),
     },
     "HealthCheck": {
         1: ("token", "texto", None),
     },
     "IdPk": {
-        1: ("id", "uint", None),
+        # §6.1: exatamente id + pk; a assinatura do hbbs e prefixo cru
+        # de 64 bytes fora do protobuf, nao um campo desta mensagem.
+        1: ("id", "texto", None),
         2: ("pk", "bytes", None),
-        3: ("assinatura", "bytes", None),
+    },
+    "KeyExchange": {
+        1: ("keys", "lista_bytes", None),
+        # [numero a confirmar no .proto] - numero atual mantido
+        2: ("version", "sint", None),
+    },
+    "KxParams": {
+        1: ("pk", "bytes", None),
+        # [numero a confirmar no .proto] - numero atual mantido
+        2: ("version", "sint", None),
+    },
+    "PeerDiscovery": {
+        1: ("cmd", "texto", None),
+        2: ("mac", "texto", None),
+        3: ("id", "texto", None),
+        4: ("hostname", "texto", None),
+        5: ("username", "texto", None),
+        6: ("platform", "texto", None),
     },
 }
 
@@ -193,7 +246,8 @@ ENVELOPE: dict[int, str] = {
     10: "PunchHole", 11: "PunchHoleSent", 12: "PunchHoleResponse",
     13: "FetchLocalAddr", 14: "LocalAddr", 15: "RequestRelay",
     16: "RelayResponse", 17: "HealthCheck", 18: "IdPk",
-    19: "ConfigUpdate",
+    19: "ConfigUpdate", 20: "KeyExchange", 21: "KxParams",
+    22: "PeerDiscovery",
 }
 _ENVELOPE_POR_NOME = {v: k for k, v in ENVELOPE.items()}
 
@@ -284,11 +338,11 @@ def _escrever_valor(tipo: str, sub: str | None, valor) -> bytes:
     if tipo == "lista_uint":
         bruto = b"".join(_escrever_varint(int(v)) for v in valor)
         return _escrever_varint(len(bruto)) + bruto
-    if tipo == "lista_texto":
-        # Lista de textos nao empacota: cada item vira um registro proprio
-        # e quem chama repete a etiqueta; aqui devolvemos so o primeiro
-        # bloco e o chamador trata a repeticao via codificar_lista_texto.
-        raise ErroCodificacao("lista_texto usa o caminho de repeticao")
+    if tipo in ("lista_texto", "lista_bytes"):
+        # Listas delimitadas nao empacotam: cada item vira um registro
+        # proprio e quem chama repete a etiqueta (caminho de repeticao
+        # em codificar()).
+        raise ErroCodificacao(f"{tipo} usa o caminho de repeticao")
     raise ErroCodificacao(f"tipo desconhecido: {tipo!r}")
 
 
@@ -298,7 +352,7 @@ def codificar(nome: str, valores: dict) -> bytes:
     if esquema is None:
         raise ErroCodificacao(f"mensagem desconhecida: {nome!r}")
     simples = {}
-    repetidos: list[tuple[int, str]] = []
+    repetidos: list[tuple[int, bytes]] = []
     for num, (campo, tipo, _sub) in esquema.items():
         if campo not in valores:
             continue
@@ -306,7 +360,12 @@ def codificar(nome: str, valores: dict) -> bytes:
             for item in valores[campo]:
                 if not isinstance(item, str):
                     raise ErroCodificacao("lista_texto pede str")
-                repetidos.append((num, item))
+                repetidos.append((num, item.encode("utf-8")))
+        elif tipo == "lista_bytes":
+            for item in valores[campo]:
+                if not isinstance(item, (bytes, bytearray)):
+                    raise ErroCodificacao("lista_bytes pede bytes")
+                repetidos.append((num, bytes(item)))
         else:
             simples[campo] = valores[campo]
     desconhecidos = set(valores) - {c[0] for c in esquema.values()}
@@ -314,8 +373,7 @@ def codificar(nome: str, valores: dict) -> bytes:
         raise ErroCodificacao(
             f"campos fora do esquema de {nome}: {sorted(desconhecidos)}")
     saida = bytearray(codificar_mensagem(nome, simples))
-    for num, item in repetidos:
-        bruto = item.encode("utf-8")
+    for num, bruto in repetidos:
         saida += _escrever_varint((num << 3) | FIO_DELIMITADO)
         saida += _escrever_varint(len(bruto)) + bruto
     return bytes(saida)
@@ -358,8 +416,8 @@ def decodificar(nome: str, dados: bytes) -> dict:
     dados = bytes(dados)
     resultado: dict = {}
     for _num, (campo, tipo, _sub) in esquema.items():
-        resultado[campo] = [] if tipo in ("lista_uint", "lista_texto") \
-            else _padrao(tipo)
+        resultado[campo] = [] if tipo in (
+            "lista_uint", "lista_texto", "lista_bytes") else _padrao(tipo)
     pos = 0
     while pos < len(dados):
         etiqueta, pos = _ler_varint(dados, pos)
@@ -375,7 +433,7 @@ def decodificar(nome: str, dados: bytes) -> dict:
             pos = _pular(dados, pos, fio)
             continue
         valor, pos = _ler_valor(tipo, sub, dados, pos)
-        if tipo in ("lista_uint", "lista_texto"):
+        if tipo in ("lista_uint", "lista_texto", "lista_bytes"):
             resultado[campo].extend(valor) if tipo == "lista_uint" \
                 else resultado[campo].append(valor)
         else:
@@ -429,6 +487,8 @@ def _ler_valor(tipo: str, sub: str | None, dados: bytes, pos: int):
             return bruto.decode("utf-8"), pos
         except UnicodeDecodeError as exc:
             raise ErroCodificacao("texto nao e UTF-8 valido") from exc
+    if tipo == "lista_bytes":
+        return _ler_delimitado(dados, pos)
     raise ErroCodificacao(f"tipo desconhecido: {tipo!r}")
 
 

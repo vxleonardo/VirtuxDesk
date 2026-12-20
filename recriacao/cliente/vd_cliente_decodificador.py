@@ -85,7 +85,7 @@ def montar_quadro_cru(largura, altura, pixels):
 
 class DecodificadorCliente:
     def __init__(self, codec=None, fabrica=None, ao_entregar=None,
-                 teto_pacote=TETO_PACOTE):
+                 teto_pacote=TETO_PACOTE, ao_precisar_chave=None):
         if codec is not None and codec not in CODECS_CONHECIDOS:
             raise ValueError("codec desconhecido")
         if teto_pacote <= 0:
@@ -93,6 +93,10 @@ class DecodificadorCliente:
         self.codec = codec
         self._fabrica = fabrica
         self.ao_entregar = ao_entregar
+        # ao_precisar_chave(): chamado quando um delta órfão ou um
+        # buraco de sequência marca precisa_chave (A3) — é o gancho
+        # que a sessão usa pra pedir refresh ao host.
+        self.ao_precisar_chave = ao_precisar_chave
         self.teto_pacote = teto_pacote
         self._backend = None
         self._tem_chave = False
@@ -110,6 +114,14 @@ class DecodificadorCliente:
     def _descartar(self, motivo):
         self.descartados[motivo] = self.descartados.get(motivo, 0) + 1
         return None
+
+    def _marcar_precisa_chave(self):
+        self.precisa_chave = True
+        if self.ao_precisar_chave is not None:
+            try:
+                self.ao_precisar_chave()
+            except Exception:
+                pass
 
     def _abrir_backend(self, codec):
         if codec == "CRU":
@@ -174,7 +186,7 @@ class DecodificadorCliente:
                 return self._descartar("fora_de_ordem")
             if seq > self._ultima_seq + 1:
                 self._tem_chave = False
-                self.precisa_chave = True
+                self._marcar_precisa_chave()
                 self._ultima_seq = seq
                 return self._descartar("buraco_sequencia")
         carimbo = quadro.get("carimbo")
@@ -183,7 +195,7 @@ class DecodificadorCliente:
             return self._descartar("fora_de_ordem")
         chave = bool(quadro.get("chave", quadro.get("keyframe", False)))
         if not chave and not self._tem_chave:
-            self.precisa_chave = True
+            self._marcar_precisa_chave()
             if seq is not None:
                 self._ultima_seq = seq
             return self._descartar("sem_chave")

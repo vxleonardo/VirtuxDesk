@@ -66,10 +66,15 @@ def _registro_de(origem):
     visto = campo("visto_em")
     if visto is None:
         visto = time.time()
+    criado = campo("created_at")
+    if criado is None:
+        criado = campo("criado_em")
     return {
         "id": str(campo("id") or ""),
         "chave_publica": str(campo("chave_publica") or ""),
         "uuid": str(campo("uuid", "uuid_maquina") or ""),
+        "guid": str(campo("guid") or ""),
+        "created_at": float(criado) if criado else float(visto),
         "endereco": end_norm,
         "visto_em": float(visto),
     }
@@ -81,6 +86,10 @@ def _registro_valido(reg):
     if not reg["chave_publica"] or len(reg["chave_publica"]) > 512:
         return False
     if not reg["uuid"] or len(reg["uuid"]) > 128:
+        return False
+    if len(str(reg.get("guid", ""))) > 64:
+        return False
+    if float(reg.get("created_at", 0) or 0) < 0:
         return False
     if reg["endereco"] is not None:
         if not reg["endereco"]["ip"] or not (0 < reg["endereco"]["porta"] <= 65535):

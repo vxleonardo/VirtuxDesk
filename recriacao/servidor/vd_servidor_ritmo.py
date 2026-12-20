@@ -13,9 +13,16 @@ quadros quando o caminho aperta, em vez de insistir nela.
 
 O que este módulo faz:
 
-- ritmo alvo configurável (1 a 60 quadros por segundo, padrão 30) e
-  ritmo mínimo (1 até o alvo, padrão 5): o ritmo atual nunca sai
-  dessa faixa;
+- ritmo na faixa de 1 a 120 quadros por segundo (A4): alvo
+  configurável (padrão 30) e mínimo (1 até o alvo, padrão 5); o
+  ritmo atual COMEÇA em 15 fps (não no alvo) e acelera se o caminho
+  responder bem;
+- informar_atraso(ms) alimenta a adaptação com o atraso medido da
+  sessão (test_delay, A1): atraso bom (< 150 ms) sobe o FPS
+  gradualmente em direção ao alvo; atraso ruim sustentado desce,
+  com histerese simples (amostras boas/ruins consecutivas antes de
+  mexer). A decisão de BITRATE é do codec/encoder (QoS de
+  qualidade), não deste módulo: aqui só se decide o FPS;
 - adaptação simples e explicável: passo que demora mais que o
   intervalo (ou que falha na captura/publicação) baixa o ritmo um
   degrau (padrão 5, faixa 1 a 30); passos rápidos e publicados sobem
@@ -73,7 +80,7 @@ class RitmoQuadros:
         fps_minimo = int(fps_minimo)
         degrau = int(degrau)
         sequencia_boa = int(sequencia_boa)
-        if not (1 <= fps_alvo <= 60):
+        if not (1 <= fps_alvo <= 120):
             raise ValueError("fps_alvo fora da faixa")
         if not (1 <= fps_minimo <= fps_alvo):
             raise ValueError("fps_minimo fora da faixa")
@@ -90,7 +97,12 @@ class RitmoQuadros:
         self.rotulo = rotulo
         self._relogio = relogio or time.monotonic
         self._dormir = dormir or time.sleep
-        self.fps_atual = fps_alvo
+        # A4: a sessão começa em 15 fps e acelera — nunca no alvo.
+        self.fps_inicial = max(fps_minimo, min(15, fps_alvo))
+        self.fps_atual = self.fps_inicial
+        self.ultimo_atraso_ms = None
+        self._atraso_bom_seguidos = 0
+        self._atraso_ruim_seguidos = 0
         self._parado = False
         self._ultimo_carimbo = None
         self._bons_seguidos = 0
@@ -106,6 +118,40 @@ class RitmoQuadros:
     def intervalo(self):
         """Segundos entre passos no ritmo atual."""
         return 1.0 / self.fps_atual
+
+    def informar_atraso(self, atraso_ms):
+        """Adaptação pelo atraso medido (A4, só o FPS daqui).
+
+        Bom (< 150 ms): conta amostra boa; com sequencia_boa
+        amostras boas seguidas, sobe um degrau em direção ao alvo.
+        Ruim (>= 150 ms): conta amostra ruim; com sequencia_boa
+        ruins seguidas, desce um degrau (histerese: amostra isolada
+        não mexe em nada). O bitrate continua decisão do codec.
+        Devolve o fps atual."""
+        try:
+            atraso = float(atraso_ms)
+        except (TypeError, ValueError):
+            return self.fps_atual
+        self.ultimo_atraso_ms = atraso
+        if atraso < 150.0:
+            self._atraso_bom_seguidos += 1
+            self._atraso_ruim_seguidos = 0
+            if (self._atraso_bom_seguidos >= self.sequencia_boa
+                    and self.fps_atual < self.fps_alvo):
+                self.fps_atual = min(self.fps_alvo,
+                                     self.fps_atual + self.degrau)
+                self.subidas += 1
+                self._atraso_bom_seguidos = 0
+        else:
+            self._atraso_ruim_seguidos += 1
+            self._atraso_bom_seguidos = 0
+            if self._atraso_ruim_seguidos >= self.sequencia_boa:
+                novo = max(self.fps_minimo, self.fps_atual - self.degrau)
+                if novo < self.fps_atual:
+                    self.fps_atual = novo
+                    self.descidas += 1
+                self._atraso_ruim_seguidos = 0
+        return self.fps_atual
 
     def _agora(self):
         try:
@@ -192,7 +238,9 @@ class RitmoQuadros:
 
     def resumo(self):
         return {"fps_alvo": self.fps_alvo, "fps_minimo": self.fps_minimo,
+                "fps_inicial": self.fps_inicial,
                 "fps_atual": self.fps_atual, "intervalo": self.intervalo(),
+                "ultimo_atraso_ms": self.ultimo_atraso_ms,
                 "passos": self.passos, "dormidos": self.dormidos,
                 "tempo_dormido": round(self.tempo_dormido, 6),
                 "subidas": self.subidas, "descidas": self.descidas,

@@ -39,8 +39,9 @@ __all__ = [
 
 # Teto de um pacote só: acima disso é erro de protocolo, não tráfego.
 TETO_PACOTE_PADRAO = 4 * 1024 * 1024
-# Prazo padrão pra os dois lados aparecerem depois do pareamento.
-PRAZO_PAREAMENTO_PADRAO = 120.0
+# Prazo padrão pra os dois lados aparecerem depois do pareamento:
+# 30 s, como no desenho original (ESPEC-02 §4.4).
+PRAZO_PAREAMENTO_PADRAO = 30.0
 
 
 class ErroRele(Exception):
@@ -328,14 +329,50 @@ class TransporteSoquete:
         return b"".join(partes)
 
 
-class ServidorReleTcp:
-    """Sobe o relé em TCP: primeira linha JSON apresenta a sessão.
+class TransporteCru:
+    """Transporte de fluxo cru (pós-pareamento da §4.4): sem moldura."""
 
-    Linha de apresentação: {"sessao": "...", "aparelho": "..."}\\n
-    Depois disso, pacotes com a moldura de TransporteSoquete.
+    def __init__(self, soquete: socket.socket):
+        self._soquete = soquete
+        self._trava = threading.Lock()
+        self.fechado = False
+
+    def enviar(self, dados: bytes) -> None:
+        with self._trava:
+            if self.fechado:
+                raise ErroRele("transporte_fechado")
+            self._soquete.sendall(dados)
+
+    def fechar(self) -> None:
+        self.fechado = True
+        try:
+            self._soquete.close()
+        except OSError:
+            pass
+
+
+class ServidorReleTcp:
+    """Sobe o relé em TCP (porta padrão 21117).
+
+    Cliente de relay da ESPEC-02 §4.4: a PRIMEIRA mensagem é um
+    envelope enquadrado de rendezvous com `RequestRelay` (uuid da
+    sessão; nesta recriação o campo `id` da apresentação carrega o
+    id de quem se apresenta, pra conferir a participação na sessão
+    registrada pelo encontro). Depois do pareamento o canal vira
+    FLUXO CRU: os bytes são copiados de um lado pro outro sem
+    interpretação nem moldura própria do relé.
+
+    Compatibilidade: apresentação antiga em linha JSON
+    {"sessao": ..., "aparelho": ...} seguida de pacotes com a
+    moldura de TransporteSoquete continua aceita.
+
+    Um fio de manutenção chama `varrer()` do núcleo a cada segundo:
+    sessão aguardando além do prazo de pareamento expira sozinha,
+    sem precisar de tráfego pra ser limpa.
     """
 
-    def __init__(self, rele: ServidorRele, host: str = "127.0.0.1", porta: int = 0):
+    def __init__(self, rele: ServidorRele, host: str = "127.0.0.1",
+                 porta: int = 21117):
         self.rele = rele
         self.host = host
         self._servidor = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -345,11 +382,23 @@ class ServidorReleTcp:
         self.porta = self._servidor.getsockname()[1]
         self._rodando = False
         self._fio = None
+        self._fio_varredura = None
 
     def iniciar(self) -> None:
         self._rodando = True
         self._fio = threading.Thread(target=self._aceitar, daemon=True)
         self._fio.start()
+        self._fio_varredura = threading.Thread(target=self._varrer,
+                                               daemon=True)
+        self._fio_varredura.start()
+
+    def _varrer(self) -> None:
+        while self._rodando:
+            time.sleep(1.0)
+            try:
+                self.rele.varrer()
+            except Exception:
+                pass
 
     def parar(self) -> None:
         self._rodando = False
@@ -367,6 +416,63 @@ class ServidorReleTcp:
             threading.Thread(target=self._atender, args=(cliente,), daemon=True).start()
 
     def _atender(self, cliente: socket.socket) -> None:
+        sessao = aparelho = None
+        try:
+            primeiro = cliente.recv(1, socket.MSG_PEEK)
+            if not primeiro:
+                return
+            if primeiro == b"{":
+                self._atender_legado(cliente)
+                return
+            sessao, aparelho, resto = self._ler_apresentacao(cliente)
+            transporte = TransporteCru(cliente)
+            self.rele.anexar(sessao, aparelho, transporte)
+            if resto:
+                self.rele.encaminhar(sessao, aparelho, resto)
+            while True:
+                pedaco = cliente.recv(65536)
+                if not pedaco:
+                    break
+                self.rele.encaminhar(sessao, aparelho, pedaco)
+        except Exception:
+            pass
+        finally:
+            try:
+                cliente.close()
+            except OSError:
+                pass
+            if sessao and aparelho:
+                self.rele.desanexar(sessao, aparelho)
+
+    def _ler_apresentacao(self, cliente: socket.socket):
+        """Lê o primeiro quadro enquadrado e abre o RequestRelay."""
+        import sys
+        from pathlib import Path
+        for sub in ("fundacao", "transporte"):
+            caminho = str(Path(__file__).resolve().parent.parent / sub)
+            if caminho not in sys.path:
+                sys.path.insert(0, caminho)
+        from vd_enquadramento import Decodificador
+        from vd_codificacao import decodificar_envelope
+        import vd_servidor_encontro as _enc
+        decodificador = Decodificador()
+        pacotes = []
+        while not pacotes:
+            pedaco = cliente.recv(65536)
+            if not pedaco:
+                raise ErroRele("conexao_fechada")
+            pacotes = decodificador.alimentar(pedaco)
+        nome, valores = decodificar_envelope(pacotes[0])
+        if nome != "RequestRelay":
+            raise ErroRele("apresentacao_invalida")
+        spec = _enc.normalizar_entrada(nome, valores)
+        sessao = str(spec.get("uuid") or "")
+        aparelho = str(spec.get("id") or "")
+        if not sessao or not aparelho:
+            raise ErroRele("apresentacao_invalida")
+        return sessao, aparelho, b""
+
+    def _atender_legado(self, cliente: socket.socket) -> None:
         sessao = aparelho = None
         try:
             linha = self._ler_linha(cliente)
@@ -401,3 +507,31 @@ class ServidorReleTcp:
             if len(dados) > teto:
                 raise ErroRele("apresentacao_muito_grande")
         return dados.strip()
+
+
+
+def main() -> None:
+    """Sobe o relé sozinho na porta padrão 21117 (o desenho completo,
+    com encontro e teste de NAT juntos, é o vd_servidor_principal)."""
+    import argparse
+    parser = argparse.ArgumentParser(
+        description="Servidor de rele do Virtux Desk (recriacao)")
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--porta", type=int, default=21117)
+    parser.add_argument("--prazo-pareamento", type=float,
+                        default=PRAZO_PAREAMENTO_PADRAO)
+    args = parser.parse_args()
+    rele = ServidorRele(prazo_pareamento=args.prazo_pareamento)
+    servidor = ServidorReleTcp(rele, host=args.host, porta=args.porta)
+    servidor.iniciar()
+    print(f"Servidor de rele ouvindo em {args.host}:{servidor.porta} "
+          f"(prazo de pareamento {args.prazo_pareamento}s)")
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        servidor.parar()
+
+
+if __name__ == "__main__":
+    main()
