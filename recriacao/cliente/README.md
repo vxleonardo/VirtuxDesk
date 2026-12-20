@@ -93,7 +93,10 @@ tcp.encerrar()
 
 - Decodificador de vídeo de verdade atrás da entrega de quadros e
   renderização/cursor/áudio na interface.
-- Cifragem de ponta a ponta (frente do transporte).
+- Cifragem de ponta a ponta: o canal cifrado ja existe no transporte
+  (`recriacao/transporte/vd_canal_cifrado.py`, aperto de mao +
+  mensagens lacradas, 23 verificacoes); falta ligar o transporte TCP
+  do cliente nele.
 
 ## Teste
 
