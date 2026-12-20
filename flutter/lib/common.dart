@@ -484,6 +484,16 @@ class MyTheme {
         borderRadius: BorderRadius.circular(8),
       ),
     ),
+    // Virtux Desk (ciclo): bottom sheets follow the vd language,
+    // light vd surface with rounded top corners, instead of the
+    // default white sheet, matching dialogs and menus.
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: vdSurface,
+      modalBackgroundColor: vdSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+    ),
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -650,6 +660,15 @@ class MyTheme {
       side: BorderSide(color: vdPetrolLight),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
+      ),
+    ),
+    // Virtux Desk (ciclo): bottom sheets stay readable on dark vd
+    // surfaces, dark vd surface with rounded top corners.
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: vdDarkSurface,
+      modalBackgroundColor: vdDarkSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
     ),
     scaffoldBackgroundColor: vdPetrolDeep,
