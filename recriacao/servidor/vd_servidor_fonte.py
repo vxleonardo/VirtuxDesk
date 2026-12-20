@@ -25,10 +25,12 @@ O que este modulo faz:
   nome dela fica em resumo(). Se todas falharem, a construcao levanta
   ErroFonte com os motivos por nome (sem dado sensivel) — falha
   fechada, nenhuma fonte fantasma;
-- fabrica padrao `fabrica_gdi_windows()`: importa o backend GDI de
-  forma tardia (sys.path da pasta irma captura/ quando preciso) e o
-  instancia; fora do Windows a ErroPlataforma do backend vira falha
-  dessa fabrica, nao da importacao deste modulo;
+- fabricas padrao, nesta ordem: `fabrica_dxgi_windows()` (o caminho
+  rapido, vd_captura_dxgi_windows) e `fabrica_gdi_windows()` (a
+  queda universal). Cada uma importa o backend de forma tardia
+  (sys.path da pasta irma captura/ quando preciso); fora do Windows
+  a ErroPlataforma do backend vira falha daquela fabrica e a
+  proxima e tentada, nao da importacao deste modulo;
 - recorte opcional (x, y, largura, altura): corta o quadro BGRA
   respeitando o stride, pra servir um monitor/regiao da tela virtual;
   recorte que nao intersecta o quadro e recusado na hora, e recorte
@@ -44,11 +46,11 @@ O que este modulo faz:
   backend ativo, dimensoes atuais (pelo backend, sem capturar) e
   fechada. Nenhum pixel, quadro ou segredo e guardado ou logado.
 
-O que ele NAO faz: nao captura por conta propria, nao implementa
-DXGI, nao codifica, nao publica e nao abre transporte.
+O que ele NAO faz: nao captura por conta propria, nao codifica,
+nao publica e nao abre transporte.
 
 Uso:
-    fonte = FonteCapturaReal()              # tenta o GDI real
+    fonte = FonteCapturaReal()              # DXGI primeiro, GDI de queda
     bomba = BombaQuadros(fonte, codificador, servidor.publicar_quadro)
     ...
     fonte.fechar()
@@ -59,6 +61,20 @@ import sys
 
 class ErroFonte(RuntimeError):
     """Falha fechada da fonte: sem backend, fechada ou quadro invalido."""
+
+
+def fabrica_dxgi_windows():
+    """Abre o backend DXGI real; importa de forma tardia e local."""
+    try:
+        from vd_captura_dxgi_windows import CapturaDXGIWindows
+    except ImportError:
+        import os
+        base = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "..", "captura")
+        if os.path.isdir(base) and base not in sys.path:
+            sys.path.insert(0, base)
+        from vd_captura_dxgi_windows import CapturaDXGIWindows
+    return CapturaDXGIWindows()
 
 
 def fabrica_gdi_windows():
@@ -144,7 +160,8 @@ class _QuadroSaida:
 class FonteCapturaReal:
     def __init__(self, fabricas=None, recorte=None):
         if fabricas is None:
-            fabricas = [("gdi_windows", fabrica_gdi_windows)]
+            fabricas = [("dxgi_windows", fabrica_dxgi_windows),
+                        ("gdi_windows", fabrica_gdi_windows)]
         fabricas = list(fabricas)
         if not fabricas:
             raise ValueError("ao menos uma fabrica e obrigatoria")
