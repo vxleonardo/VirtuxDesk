@@ -1519,3 +1519,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Novo `recriacao/transporte/vd_transporte_udp.py` (original): um datagrama carrega uma mensagem inteira, leitura em fio separado entregando com a origem, envio pro destino padrao ou explicito com `enviar_furo` pro par, datagrama invalido descartado e contado, teto do datagrama recusado no envio e presenca periodica opcional. Testado localmente: 13 verificacoes da logica passaram com soquetes falsos em memoria (neste ambiente o envio UDP real retorna EPERM; a prova com soquete UDP de verdade fica pra maquina do prestador). README do transporte atualizado (resta so WebRTC). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo d24650a60a0e28bafc32b9489650d312e9b1d369, README 1abb9cacddd337717718dba330ea7d9a446ff927.
 - Build: nenhum disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 02:32 — rodada (c) admin/assistente: janela de horario permitido
+
+- Pesquisa: TeamViewer Tensor, acesso condicional com opcao de horario (teamviewer.com, base de suporte): restringir ou liberar o acesso so em janelas de tempo definidas, ate 10 faixas por regra.
+- Novo `recriacao/assistente/vd_assistente_horario.py` (original, da ESPEC-04): politica local de quando o assistente pode ser usado, ate 10 janelas por dia da semana e faixa de hora (HH:MM, inicio diferente do fim, janela que cruza a meia-noite vale), ligar so com pelo menos uma janela, `pode_usar()` so de consulta com motivo simples e `proximo_inicio()`; politica no diretorio de dados do usuario, fora do repo, e o modulo nunca le a chave. Testado localmente: 22 verificacoes passaram.
+- Commits: codigo 0472693, README 0aeec76. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
