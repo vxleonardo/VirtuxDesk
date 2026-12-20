@@ -11,12 +11,12 @@ descritos na especificação.
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `lib/vd_tokens.dart` | `VdColors` (petróleo #012933, petróleo profundo #01222A, petróleo claro #0A3D4D, verde #ABDF2E, fundo #F5F4F0, texto #10242B, secundário #64748B, borda #D6DBDD, superfície escura #082F38, texto no escuro #F8FAFC, erro #DC4545, aviso #D99B24, fundo do banner #F3EDE2, accent #016A7E, verde do selo #5E940F), `VdRadius` (16 cards, 10 campos e botões, 18 diálogos), `VdSpacing`, `VdDurations` (hover 120 ms, menus 140/100 ms, switch 150 ms, aba 180 ms, modal 160 ms, tooltip 350 ms, pressionar 0,98), `VdType` (Manrope, TextTheme claro e escuro, algarismos tabulares pros IDs) e `VdTheme.light()` / `VdTheme.dark()` completos |
-| `lib/vd_sidebar.dart` | `VdSidebar`: barra petróleo fixa (232 px), logo no topo, itens Início, Dispositivos, Favoritos e Configurações (ativo com fundo petróleo claro e bolinha verde), rodapé com o status do serviço (`VdServiceStatus`: parado, conectando, pronto) |
-| `lib/vd_componentes.dart` | `VdCard` (branco arredondado com borda e sombra suave no claro, superfície escura no escuro), `VdSwitch` (trilha verde, com ou sem texto), `VdRadio` (anel com ponto verde, genérico), `VdBreadcrumb` (chevron entre itens, último é a página atual), `VdPrimaryButton` (verde com texto petróleo) e `VdSecondaryButton` (contorno), os dois com a microinteração de pressionar |
+| `lib/vd_tokens.dart` | `VdCores` (petróleo #012933, petróleo profundo #01222A, petróleo claro #0A3D4D, verde #ABDF2E, fundo #F5F4F0, texto #10242B, secundário #64748B, borda #D6DBDD, superfície escura #082F38, texto no escuro #F8FAFC, erro #DC4545, aviso #D99B24, fundo do banner #F3EDE2, accent #016A7E, verde do selo #5E940F), `VdRaios` (16 cards, 10 campos e botões, 18 diálogos), `VdEspacamentos`, `VdDuracoes` (hover 120 ms, menus 140/100 ms, switch 150 ms, aba 180 ms, modal 160 ms, tooltip 350 ms, pressionar 0,98), `VdTipografia` (Manrope, TextTheme claro e escuro, algarismos tabulares pros IDs) e `VdTema.light()` / `VdTema.dark()` completos |
+| `lib/vd_sidebar.dart` | `VdSidebar`: barra petróleo fixa (232 px), logo no topo, itens Início, Dispositivos, Favoritos e Configurações (ativo com fundo petróleo claro e bolinha verde), rodapé com o status do serviço (`VdStatusServico`: parado, conectando, pronto) |
+| `lib/vd_componentes.dart` | `VdCard` (branco arredondado com borda e sombra suave no claro, superfície escura no escuro), `VdSwitch` (trilha verde, com ou sem texto), `VdRadio` (anel com ponto verde, genérico), `VdBreadcrumb` (chevron entre itens, último é a página atual), `VdBotaoPrimario` (verde com texto petróleo) e `VdBotaoSecundario` (contorno), os dois com a microinteração de pressionar |
 | `lib/vd_dialogos.dart` | Passo 4: `VdDialogoAutenticacao` (senha e variantes, login do sistema, usuário e senha, 2FA com Confiar neste dispositivo e Lembrar senha), `VdDialogoSenhaIncorreta`, `VdDialogoLoginConta` (OIDC, erro de campo/servidor e aviso de servidor sem contas), `VdDialogoCodigoVerificacao`, `VdDialogoSair` e `VdDialogoCasca`; regras puras `vdCodigoDoisFatoresValido`, `vdPodeConectar` e `vdErroCampoLogin` |
-| `lib/vd_home.dart` | Passo 3: `VdNovaConexaoCard` (petróleo, ID com sugestões, Conectar só com ID válido e menu de tipos), `VdSeuDispositivoCard` (ID com copiar, senha temporária com olho/atualizar/atalho pra Segurança, aviso de serviço parado), `VdRecentesSection` (busca, lista/tabela, estado vazio), `VdBannerInstalacao`, `VdCartaoAjuda` e `VdHome` (ordem da ESPEC-05 §3.1 e modo somente entrada só com o cartão do dispositivo); regras puras `vdIdRemotoValido`, `vdFormatarIdExibicao` e `vdFiltrarRecentes` |
-| `lib/vd_moldura.dart` | Passo 2: `VdAppFrame` (sidebar compartilhada + cabeçalho com breadcrumb, título e status; modo somente entrada sem sidebar e centrado), `VdContentHeader`, `VdWindowTabsBar` com `VdWindowTab` e a regra pura `vdIndiceAposFecharAba`, e `VdPeerTabs` com `VdPeerTab` (Recentes, Favoritos, Descobertos, Catálogo de endereços, Grupos), contagens tabulares e `vdPeerTabParaSecaoSidebar` |
+| `lib/vd_home.dart` | Passo 3: `VdNovaConexaoCard` (petróleo, ID com sugestões, Conectar só com ID válido e menu de tipos), `VdSeuDispositivoCard` (ID com copiar, senha temporária com olho/atualizar/atalho pra Segurança, aviso de serviço parado), `VdSecaoRecentes` (busca, lista/tabela, estado vazio), `VdBannerInstalacao`, `VdCartaoAjuda` e `VdHome` (ordem da ESPEC-05 §3.1 e modo somente entrada só com o cartão do dispositivo); regras puras `vdIdRemotoValido`, `vdFormatarIdExibicao` e `vdFiltrarRecentes` |
+| `lib/vd_moldura.dart` | Passo 2: `VdAppFrame` (sidebar compartilhada + cabeçalho com breadcrumb, título e status; modo somente entrada sem sidebar e centrado), `VdCabecalhoConteudo`, `VdBarraAbasJanela` com `VdAbaJanela` e a regra pura `vdIndiceAposFecharAba`, e `VdAbasPar` com `VdAbaPar` (Recentes, Favoritos, Descobertos, Catálogo de endereços, Grupos), contagens tabulares e `vdAbaParParaSecaoSidebar` |
 | `lib/vd_configuracoes.dart` | Passo 5: `VdPaginaConfiguracoes` e `VdAbasConfiguracao` (7 abas na ordem da ESPEC-05, sublinhado lima, Impressora só no Windows), `VdCartaoConfiguracao` com trava de cadeado, `VdGradePermissoes` (13 permissões, perfis forçados fora do personalizado), `VdCartaoTema`, `VdSliderPorcentagem`, `VdConteudoConta` (estado real sem backend de contas) e `VdConteudoSobre` (impressão digital mascarada e atribuição Baseado no RustDesk); regras puras `vdAbasVisiveis`, `vdAbaBloqueada`, `vdPermissoesEfetivas`, `vdCodecsDisponiveis`, `vdResolverEstadoImpressora` e `vdMascararImpressaoDigital` |
 | `lib/vd_cm.dart` | Passo 7: `VdPainelClienteCm` e `VdJanelaCm` (CM em solicitação, conectado e chamada de voz, grade de permissões editável e estado vazio com ID próprio e estado do serviço); regras puras `vdRotuloAceite`, `vdFormatarDuracaoCm`, `vdPodeEditarPermissoesCm`, `vdAcoesCm`, `vdAoAceitarChamada` e `vdInicialCliente` |
 | `lib/vd_chat.dart` | Passo 8: `VdPainelChat` e `VdBolhaChat` (chat por sessão, lados e cores diferentes, envio por Enter ou botão só com texto), `VdBotaoChat` com contador de não lidas, `VdBotaoGravar` (REC com indicador visível e permissão) e `VdOpcoesGravacao` (automáticas de saída/entrada e local pelo núcleo); regras puras `vdReceberMensagem`, `vdPodeEnviarChat`, `vdPodeGravar`, `vdDeveGravarAutomatico` e `vdEstadoGravacaoInicial` |
@@ -31,14 +31,14 @@ descritos na especificação.
 import 'package:vd_interface/vd_interface.dart';
 
 MaterialApp(
-  theme: VdTheme.light(),
-  darkTheme: VdTheme.dark(),
+  theme: VdTema.light(),
+  darkTheme: VdTema.dark(),
   home: Row(
     children: [
       VdSidebar(
         selectedIndex: 0,
         onSelect: (i) {},
-        status: VdServiceStatus.ready,
+        status: VdStatusServico.pronto,
         logo: meuLogo,
       ),
       // conteúdo claro à direita
