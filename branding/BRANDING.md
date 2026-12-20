@@ -1708,3 +1708,6 @@ Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escal
 
 - Novo `recriacao/cliente/vd_cliente_renderizacao.py` (original, ESPEC-03 §3/§6): ultimo passo da cadeia do cliente — modos ajustar/original/esticar/inteiro (View Mode do AnyDesk, support.anydesk.com/display), destino calculado puro com faixas, quadro BGRA validado com segredo recusado, superficie injetavel com dry-run de metadados, cursor traduzido pra tela e `ponto_para_remoto()` (faixa devolve None). 28 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
 - Commits: codigo 32c0fce75bb5c6db212c08197256be44e2e5fe14, README cliente 4306c0799efe0771ba183629d209ee64d830d10e.
+
+## 20/12/2026 08:12 - ciclo (c): orcamento de creditos do assistente
+- Novo `recriacao/assistente/vd_assistente_orcamento.py` (original, ESPEC-04): teto mensal de creditos local do prestador inspirado nos creditos mensais de IA do TeamViewer (um credito por sessao), custo por sessao, sessao contada uma unica vez, virada automatica de mes, alerta aos 80%; uso fora do repo, sem chamar provedor e sem ler a chave. 15 verificacoes locais passaram.
