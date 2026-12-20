@@ -26,6 +26,15 @@ especificação; a implementação é nova.
   nonces sem repeticao, prazo, lacre autenticado por HMAC e impressao
   digital curta pra conferencia; a chave nunca aparece em visao/log.
 
+- **`vd_codificacao.py`** — a codificacao binaria das mensagens de
+  sinalizacao: registros etiqueta/valor com varint, zigzag pros
+  inteiros com sinal, campos delimitados por comprimento (texto
+  UTF-8, bytes, mensagem aninhada, lista empacotada), padroes
+  omitidos, campo desconhecido pulado na leitura e pacote invalido
+  recusado; esquemas das familias de presenca, identidade, travessia
+  de NAT e relay, e o envelope de escolha unica que carrega uma
+  mensagem por pacote.
+
 - **`vd_encontro.py`** — a máquina de estados do cliente de encontro
   (o lado do aparelho na conversa com o servidor de rendezvous):
   registro de chave (`RegisterPk`, com tratamento de UUID que não
@@ -74,7 +83,7 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   relay forçado, atalho de mesma rede, alvo offline, conflito de UUID
   com renovação e `request_pk` repetindo o registro de chave.
 
-45 verificações, todas passando. A cripto de sessao somou 15 verificações locais (vetores RFC 7748/5869, aperto completo entre os dois lados, lacre ida e volta, adulteracao recusada, vinculo ruim e ID trocado falhando fechado, chave fora da visao e descarte ao encerrar).
+45 verificações, todas passando. A codificacao binaria somou 36 verificações locais (ida e volta de todos os tipos e de todas as mensagens do envelope, padroes omitidos, campo desconhecido pulado, pacotes truncados/invalidos recusados). A cripto de sessao somou 15 verificações locais (vetores RFC 7748/5869, aperto completo entre os dois lados, lacre ida e volta, adulteracao recusada, vinculo ruim e ID trocado falhando fechado, chave fora da visao e descarte ao encerrar).
 
 ## O que falta
 
@@ -84,6 +93,3 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 - **UDP de verdade**: furo UDP e o caminho de dados por datagrama.
 - **WebRTC**: oferta/resposta SDP e candidatos ICE pela sinalização,
   como mais um corredor na corrida de transportes.
-- **Codificação das mensagens**: hoje as mensagens são dicionários;
-  falta o passo que as transforma nos esquemas binários da
-  especificação antes de enquadrar.
