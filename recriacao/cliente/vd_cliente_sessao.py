@@ -80,7 +80,7 @@ class ConfigCliente:
                  sistema=None, decodifica=None, prefere_codec="VP9",
                  quer_i444=False, permissoes=None,
                  timeout_resposta=30.0, relogio=None,
-                 ao_receber_quadro=None):
+                 ao_receber_quadro=None, codigo_2fa=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -97,6 +97,9 @@ class ConfigCliente:
         self.relogio = relogio or time.monotonic
         # ao_receber_quadro(quadro) -> None; padrão só conta.
         self.ao_receber_quadro = ao_receber_quadro
+        # codigo_2fa: texto do codigo ou callable() -> texto. O codigo
+        # nunca entra no historico nem na visao local.
+        self.codigo_2fa = codigo_2fa
 
 
 class ClienteSessao:
@@ -137,7 +140,7 @@ class ClienteSessao:
     def expirada(self):
         """Verdade se uma espera (desafio/login) passou do prazo."""
         if self.estado not in ("aguardando_desafio", "aguardando_login",
-                              "aguardando_aprovacao"):
+                              "aguardando_2fa", "aguardando_aprovacao"):
             return False
         if self._esperando_desde is None:
             return False
@@ -162,14 +165,17 @@ class ClienteSessao:
         if tipo == "erro":
             motivo = msg.get("motivo") or "erro_do_par"
             if self.estado in ("aguardando_desafio", "aguardando_login",
-                               "aguardando_aprovacao"):
+                               "aguardando_2fa", "aguardando_aprovacao"):
                 return self._fechar(motivo)
             return self._falhar(motivo)
         if self.estado == "aguardando_desafio":
             if tipo == "desafio":
                 return self._responder_desafio(msg)
             return self._falhar("desafio_esperado")
-        if self.estado in ("aguardando_login", "aguardando_aprovacao"):
+        if self.estado in ("aguardando_login", "aguardando_2fa",
+                           "aguardando_aprovacao"):
+            if tipo == "login_2fa":
+                return self._responder_2fa()
             if tipo == "login_pendente":
                 self.estado = "aguardando_aprovacao"
                 self._esperando_desde = self.config.relogio()
@@ -202,6 +208,17 @@ class ClienteSessao:
                  "quer_i444": cfg.quer_i444,
                  "permissoes": (list(cfg.permissoes)
                                 if cfg.permissoes is not None else None)}]
+
+    def _responder_2fa(self):
+        fonte = self.config.codigo_2fa
+        codigo = fonte() if callable(fonte) else fonte
+        codigo = str(codigo or "").strip()
+        if not codigo:
+            return self._fechar("codigo_2fa_nao_informado")
+        self.estado = "aguardando_2fa"
+        self._esperando_desde = self.config.relogio()
+        self._registrar("codigo_2fa_enviado")
+        return [{"tipo": "codigo_2fa", "codigo": codigo}]
 
     def _ativar(self, msg):
         codec = msg.get("codec")
