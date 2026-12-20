@@ -19,13 +19,21 @@ O que este servidor faz:
 - pareamento de relay: código curto de uso único, com prazo, que junta
   os dois lados de uma sessão quando a conexão direta não fecha.
 
-O que ele NÃO faz (próximos passos, ver README): não repassa o tráfego
-da sessão (relay de bytes), não fala UDP, não persiste em disco e ainda
+Persistência: com um caminho de dados (argumento --persistencia ou o
+parâmetro de mesmo nome), os vínculos ID -> uuid/chave são carregados
+na subida por vd_servidor_persistencia e salvos a cada registro novo e
+na varredura quando algo mudou. A trava uuid/chave sobrevive ao
+reinício; a presença, não: vínculo vencido volta conhecido, mas fora
+de presença, até o aparelho bater de novo. Sem caminho, o servidor
+roda só em memória, como antes.
+
+O que ele NÃO faz (próximos passos, ver README): não fala UDP e ainda
 não assina o vínculo ID + chave com a chave raiz do servidor.
 
 Uso:
     python3 vd_servidor_encontro.py [--host 0.0.0.0] [--porta 21116]
         [--ttl-presenca 45] [--ttl-relay 120]
+        [--persistencia caminho/encontro-vinculos.json]
 """
 
 import argparse
@@ -35,6 +43,11 @@ import secrets
 import string
 import time
 import uuid
+
+try:
+    from vd_servidor_persistencia import PersistenciaEncontro
+except ImportError:  # módulo vizinho indisponível: roda só em memória
+    PersistenciaEncontro = None
 
 # Alfabeto sem caracteres ambíguos (sem 0/O, 1/I/L) para o código de relay
 # ser ditado por telefone sem erro.
@@ -71,11 +84,103 @@ class CodigoRelay:
 
 
 class ServidorEncontro:
-    def __init__(self, ttl_presenca=45.0, ttl_relay=120.0):
+    def __init__(self, ttl_presenca=45.0, ttl_relay=120.0,
+                 persistencia=None, caminho_persistencia=None,
+                 intervalo_salvar=5.0):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
         self.codigos_relay = {}   # codigo -> CodigoRelay
+        # Persistência dos vínculos (opcional). `persistencia` aceita um
+        # objeto com salvar()/carregar() (o PersistenciaEncontro real ou
+        # um dublê de teste); `caminho_persistencia` cria o real.
+        if persistencia is None and caminho_persistencia is not None \
+                and PersistenciaEncontro is not None:
+            persistencia = PersistenciaEncontro(caminho_persistencia,
+                                                ttl_presenca=ttl_presenca)
+        self.persistencia = persistencia
+        self.intervalo_salvar = float(intervalo_salvar)
+        self.vinculos = {}          # id -> {"uuid":..., "chave_publica":...}
+        self._detalhe_vinculos = {}  # id -> registro persistível completo
+        self._persistencia_suja = False
+        self._ultimo_salvamento = 0.0
+        self.avisos_persistencia = []
+        self.ultimo_erro_persistencia = None
+        if self.persistencia is not None:
+            self.carregar_persistencia()
+
+    # ---------- persistência dos vínculos ----------
+
+    def carregar_persistencia(self):
+        """Carrega os vínculos salvos. Presença recente volta online pelo
+        tempo que falta; vínculo vencido volta só como trava conhecida."""
+        if self.persistencia is None:
+            return 0, []
+        registros, avisos = self.persistencia.carregar()
+        self.avisos_persistencia = list(avisos)
+        agora_wall = time.time()
+        agora_mono = time.monotonic()
+        for reg in registros:
+            rid = str(reg["id"])
+            self.vinculos[rid] = {"uuid": reg["uuid"],
+                                  "chave_publica": reg["chave_publica"]}
+            self._detalhe_vinculos[rid] = dict(reg)
+            endereco = reg.get("endereco")
+            end_tupla = (endereco["ip"], endereco["porta"]) \
+                if endereco else None
+            aparelho = Aparelho(rid, reg["chave_publica"], reg["uuid"],
+                                end_tupla)
+            # Desloca o relógio monotônico pelo tempo já passado: quem
+            # estava presente há pouco continua pelo resto do prazo;
+            # quem venceu nasce expirado e a varredura limpa a presença,
+            # mas o vínculo acima continua valendo como trava.
+            aparelho.ultimo_visto = agora_mono - max(
+                0.0, agora_wall - float(reg.get("visto_em", agora_wall)))
+            self.aparelhos[rid] = aparelho
+        return len(registros), avisos
+
+    def _registro_persistivel(self, aparelho):
+        decorrido = time.monotonic() - aparelho.ultimo_visto
+        return {
+            "id": aparelho.id,
+            "chave_publica": aparelho.chave_publica,
+            "uuid": aparelho.uuid_maquina,
+            "endereco": aparelho.endereco,
+            "visto_em": time.time() - max(0.0, decorrido),
+        }
+
+    def salvar_persistencia(self):
+        """Grava vínculos conhecidos + aparelhos atuais. Devolve quantos
+        registros foram. Erro de gravação fica registrado e não derruba
+        o atendimento: quem chama decide, o servidor continua de pé."""
+        if self.persistencia is None:
+            return 0
+        registros = {rid: dict(reg)
+                     for rid, reg in self._detalhe_vinculos.items()}
+        for aparelho in self.aparelhos.values():
+            reg = self._registro_persistivel(aparelho)
+            registros[aparelho.id] = reg
+            self._detalhe_vinculos[aparelho.id] = dict(reg)
+            self.vinculos[aparelho.id] = {
+                "uuid": aparelho.uuid_maquina,
+                "chave_publica": aparelho.chave_publica}
+        try:
+            total = self.persistencia.salvar(list(registros.values()))
+        except Exception as exc:  # disco cheio, permissão, segredo, etc.
+            self.ultimo_erro_persistencia = str(exc)
+            self._persistencia_suja = True
+            return 0
+        self.ultimo_erro_persistencia = None
+        self._persistencia_suja = False
+        self._ultimo_salvamento = time.monotonic()
+        return total
+
+    def _salvar_se_sujo(self):
+        if not self._persistencia_suja or self.persistencia is None:
+            return
+        if time.monotonic() - self._ultimo_salvamento < self.intervalo_salvar:
+            return
+        self.salvar_persistencia()
 
     # ---------- utilidades ----------
 
@@ -111,6 +216,7 @@ class ServidorEncontro:
             for codigo in [c for c, r in self.codigos_relay.items()
                            if agora > r.expira_em]:
                 del self.codigos_relay[codigo]
+            self._salvar_se_sujo()
 
     # ---------- operações do protocolo ----------
 
@@ -133,12 +239,31 @@ class ServidorEncontro:
                 return {"tipo": "registrado", "resultado": "chave_nao_confere"}
             aparelho = existente
         else:
+            # Sem presença viva, vale o vínculo persistido: a trava
+            # uuid/chave sobrevive ao reinício e ao fim da presença.
+            vinculo = self.vinculos.get(id_aparelho)
+            if vinculo is not None:
+                if vinculo.get("uuid") != uuid_maquina:
+                    return {"tipo": "registrado",
+                            "resultado": "uuid_nao_confere"}
+                if vinculo.get("chave_publica") != chave_publica:
+                    return {"tipo": "registrado",
+                            "resultado": "chave_nao_confere"}
             aparelho = Aparelho(id_aparelho, chave_publica, uuid_maquina,
                                 endereco)
             self.aparelhos[id_aparelho] = aparelho
         aparelho.endereco = endereco
         aparelho.ultimo_visto = time.monotonic()
         aparelho.escritor = escritor
+        self.vinculos[id_aparelho] = {"uuid": uuid_maquina,
+                                      "chave_publica": chave_publica}
+        self._detalhe_vinculos[id_aparelho] = \
+            self._registro_persistivel(aparelho)
+        self._persistencia_suja = True
+        # Registro novo (ou renovado) salva na hora: é o momento em que
+        # o vínculo nasce/muda, e esperar a varredura perderia a trava
+        # se o servidor caísse logo depois.
+        self.salvar_persistencia()
         return {"tipo": "registrado", "resultado": "ok",
                 "keep_alive": max(1, int(self.ttl_presenca // 3))}
 
@@ -343,10 +468,14 @@ async def main():
                         help="segundos sem batimento até a presença expirar")
     parser.add_argument("--ttl-relay", type=float, default=120.0,
                         help="segundos de validade do código de relay")
+    parser.add_argument("--persistencia", default=None,
+                        help="arquivo JSON dos vínculos ID/uuid/chave; "
+                             "sem ele, o servidor roda só em memória")
     args = parser.parse_args()
 
     servidor = ServidorEncontro(ttl_presenca=args.ttl_presenca,
-                                ttl_relay=args.ttl_relay)
+                                ttl_relay=args.ttl_relay,
+                                caminho_persistencia=args.persistencia)
     escuta = await asyncio.start_server(servidor.atender, args.host,
                                         args.porta, limit=65536)
     tarefa_varredura = asyncio.create_task(servidor.varredura())
@@ -354,10 +483,15 @@ async def main():
     print(f"Servidor de encontro ouvindo em {enderecos} "
           f"(presença expira em {args.ttl_presenca}s, "
           f"código de relay vale {args.ttl_relay}s)")
+    if args.persistencia:
+        print(f"Vínculos persistidos em {args.persistencia} "
+              f"({len(servidor.vinculos)} carregados, "
+              f"{len(servidor.avisos_persistencia)} avisos)")
     try:
         await escuta.serve_forever()
     finally:
         tarefa_varredura.cancel()
+        servidor.salvar_persistencia()
 
 
 if __name__ == "__main__":
