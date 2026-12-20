@@ -861,13 +861,35 @@ class _DialogVerificationCodeField extends State<DialogVerificationCodeField> {
       helperText: widget.helperText,
       keyboardType: widget.keyboardType,
       inputFormatters: widget.inputFormatters,
-      suffixIcon: IconButton(
-        icon: Icon(Icons.content_paste,
-            color: Theme.of(context).brightness == Brightness.dark
-                ? MyTheme.vdTextOnDark
-                : MyTheme.vdPetrol),
-        tooltip: translate('Paste'),
-        onPressed: _pasteCode,
+      suffixIcon: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: Icon(Icons.content_paste,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? MyTheme.vdTextOnDark
+                    : MyTheme.vdPetrol),
+            tooltip: translate('Paste'),
+            onPressed: _pasteCode,
+          ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: widget.controller,
+            builder: (context, value, _) {
+              if (value.text.isEmpty) return const SizedBox.shrink();
+              return IconButton(
+                icon: Icon(Icons.close,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? MyTheme.vdTextOnDark
+                        : MyTheme.vdPetrol),
+                tooltip: translate('Clear'),
+                onPressed: () {
+                  widget.controller.clear();
+                  _focusNode.requestFocus();
+                },
+              );
+            },
+          ),
+        ],
       ),
     );
   }
