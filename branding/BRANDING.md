@@ -1757,3 +1757,10 @@ Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escal
 ## Ciclo horario 20/12/2026 10:12 - rodada (c) admin/assistente
 
 Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04): trava local de sessoes simultaneas do assistente (1 a 4, padrao 1) com dono, batimento de 30 a 600 s e expiracao que libera a vaga, no diretorio de dados do usuario, fora do repo, sem ler a chave. Pesquisa: AnyDesk/TeamViewer tratam sessao simultanea como recurso contado, com uma conexao ativa nos planos de entrada (rustdesk.com/blog; spotsaas, 2026). 21 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+
+## Ciclo 20/12/2026 10:22 — rodada (d) recriação: backend DXGI da fonte
+
+- Pesquisa: Microsoft Learn, DXGI_ERROR (learn.microsoft.com): WAIT_TIMEOUT 0x887A0027 é a tela parada, ACCESS_LOST 0x887A0026 invalida a duplicação e ela precisa ser recriada, não repetida.
+- Mudança: novo `recriacao/captura/vd_captura_dxgi_windows.py` (original, ESPEC-03 §3/§6): política do Desktop Duplication com camada baixa injetável — timeout devolve o último quadro bom (sem quadro, `quadro_nao_pronto`), pitch da GPU compactado pro BGRA, acesso perdido recria uma vez e o segundo falha fechado, rotação recusada, quadro inválido recusado, fechar idempotente; a camada COM via ctypes nasce falhando fechado neste ambiente, prova com GPU de verdade fica pra máquina Windows do prestador. `vd_servidor_fonte.py` agora tenta DXGI antes do GDI. 21 verificações locais passaram. Nenhuma função/opção/chave/FFI do produto alterada; nenhuma alteração visual no fork (pausa do design).
+- Commits: código 4c75c56, fonte 5133ac0, README captura ca4849a, README servidor d9270b4.
+- Build: nenhum disparado (só segunda 21/12).
