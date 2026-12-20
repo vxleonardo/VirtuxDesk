@@ -281,8 +281,15 @@ transcricao, lacre autenticado com contador proprio por direcao
 (o servidor comeca em 2**31+1), pacote adulterado/repetido/fora
 de ordem recusado, prazo e nonce repetido recusados, chave nunca
 em visao/log (so a impressao curta). 29 verificacoes locais
-passaram. Falta ligar a troca na volta TCP/UDP do encontro;
-detalhes no README do servidor.
+passaram. A ligacao da troca nas voltas TCP/UDP do encontro foi
+feita no ciclo de 20/12/2026 20:22: o envelope comum mora em
+`vd_encontro_canal_volta.py` (`lacrar_mensagem`/`abrir_mensagem`:
+JSON lacrado em base64 no envelope {"tipo": "lacrado"}, segredo
+recusado antes de lacrar) e as duas voltas do servidor de encontro
+o usam — detalhes no README do servidor. 24 verificacoes locais
+passaram (envelope, TCP real em localhost com aviso ao alvo
+lacrado e recusas de claro/adulterado, UDP com transporte falso) e
+a regressao do modo em claro passou.
 
 ## O que falta
 
