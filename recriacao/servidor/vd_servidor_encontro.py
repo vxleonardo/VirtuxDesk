@@ -34,7 +34,8 @@ com o vínculo ID + uuid + chave pública e prazo. Sem assinador, a
 resposta é a de antes, sem o campo. Falha ao assinar não derruba o
 registro: fica em ultimo_erro_assinatura e o campo não sai.
 
-O que ele NÃO faz (próximos passos, ver README): não fala UDP.
+UDP: este núcleo é TCP; quem o atende por datagrama é
+vd_servidor_encontro_udp.py, na mesma porta, sem regra duplicada.
 
 Uso:
     python3 vd_servidor_encontro.py [--host 0.0.0.0] [--porta 21116]
