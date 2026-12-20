@@ -78,7 +78,9 @@ def gerar_prova(senha_hash, sal, desafio):
 
 class ConfigSessao:
     def __init__(self, senha_hash=None, exigir_senha=True,
-                 exigir_aprovacao=False, somente_ver=False,
+                 exigir_aprovacao=False, exigir_2fa=False,
+                 verificar_2fa=None, max_tentativas_2fa=3,
+                 somente_ver=False,
                  permissoes_padrao=None, monitores=None,
                  codecs_codificar=None, plataforma="windows",
                  max_sessoes=8, timeout_login=30.0,
@@ -87,6 +89,12 @@ class ConfigSessao:
         self.senha_hash = senha_hash
         self.exigir_senha = exigir_senha
         self.exigir_aprovacao = exigir_aprovacao
+        # 2FA no login: verificar_2fa(codigo) -> bool, injetavel (em
+        # producao, vd_dois_fatores.DoisFatores.verificar). Ligar sem
+        # verificador falha fechado: ninguem ativa sem o segundo fator.
+        self.exigir_2fa = bool(exigir_2fa)
+        self.verificar_2fa = verificar_2fa
+        self.max_tentativas_2fa = max(1, int(max_tentativas_2fa))
         self.somente_ver = somente_ver
         self.permissoes_padrao = list(
             permissoes_padrao if permissoes_padrao is not None
@@ -186,6 +194,8 @@ class Sessao:
         self._sal = None
         self._desafio = None
         self._pendente = None  # dados do login aguardando aprovação
+        self._pendente_2fa = None  # dados do login aguardando o codigo
+        self._tentativas_2fa = 0
         self.saida = []        # mensagens servidor -> controlador
 
     # ---------- saída e auditoria ----------
@@ -215,6 +225,12 @@ class Sessao:
             if tipo == "encerrar":
                 return self._encerrar("pedido_do_par")
             return self._erro("login_esperado")
+        if self.estado == "aguardando_2fa":
+            if tipo == "codigo_2fa":
+                return self._codigo_2fa(msg)
+            if tipo == "encerrar":
+                return self._encerrar("pedido_do_par")
+            return self._erro("aguardando_2fa")
         if self.estado == "aguardando_aprovacao":
             if tipo == "encerrar":
                 return self._encerrar("pedido_do_par")
@@ -272,6 +288,50 @@ class Sessao:
                                               msg.get("permissoes")),
         }
         self.servidor.freio.registrar_sucesso(self.endereco)
+        if cfg.exigir_2fa:
+            self._pendente_2fa = dados
+            self._tentativas_2fa = 0
+            self.estado = "aguardando_2fa"
+            self.servidor.auditar("login_2fa_pendente", sessao=self.id)
+            return [self._emitir({"tipo": "login_2fa",
+                                  "motivo": "codigo_necessario"})]
+        if cfg.exigir_aprovacao:
+            self._pendente = dados
+            self.estado = "aguardando_aprovacao"
+            self.servidor.auditar("login_pendente", sessao=self.id)
+            return [self._emitir({"tipo": "login_pendente",
+                                  "motivo": "aguardando_aprovacao"})]
+        return self._ativar(dados)
+
+    def _codigo_2fa(self, msg):
+        cfg = self.config
+        codigo = str(msg.get("codigo") or "").strip()
+        ok = False
+        if cfg.verificar_2fa is not None and codigo:
+            try:
+                resultado = cfg.verificar_2fa(codigo)
+                # Aceita bool simples ou o dict de vd_dois_fatores
+                # ({"ok": bool, ...}); qualquer outra forma falha fechado.
+                ok = (resultado.get("ok") is True
+                      if isinstance(resultado, dict)
+                      else resultado is True)
+            except Exception:
+                ok = False
+        if not ok:
+            self._tentativas_2fa += 1
+            self.servidor.auditar("login_2fa_recusado", sessao=self.id)
+            if self._tentativas_2fa >= cfg.max_tentativas_2fa:
+                self._pendente_2fa = None
+                out = [self._emitir({"tipo": "login_recusado",
+                                     "motivo": "codigo_2fa_invalido"})]
+                self._encerrar("codigo_2fa_invalido")
+                return out
+            restantes = cfg.max_tentativas_2fa - self._tentativas_2fa
+            return [self._emitir({"tipo": "login_2fa",
+                                  "motivo": "codigo_invalido",
+                                  "tentativas_restantes": restantes})]
+        dados, self._pendente_2fa = self._pendente_2fa, None
+        self.servidor.auditar("login_2fa_ok", sessao=self.id)
         if cfg.exigir_aprovacao:
             self._pendente = dados
             self.estado = "aguardando_aprovacao"
@@ -379,6 +439,7 @@ class Sessao:
         self.estado = "encerrada"
         self.servicos.clear()
         self._pendente = None
+        self._pendente_2fa = None
         self.servidor.auditar("sessao_encerrada", sessao=self.id,
                               motivo=motivo)
         self.servidor._remover(self)
