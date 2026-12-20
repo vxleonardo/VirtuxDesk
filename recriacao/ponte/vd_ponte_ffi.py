@@ -201,7 +201,7 @@ class PonteFFI:
             self._tarefas[tid] = {"estado": "erro", "resultado": None, "codigo": erro.codigo}
             self._registrar_auditoria(nome, args, False, erro.codigo)
             return tid
-        except Exception as erro:
+        except Exception:
             self._tarefas[tid] = {"estado": "erro", "resultado": None, "codigo": "erro_backend"}
             self._registrar_auditoria(nome, args, False, "erro_backend")
             return tid
