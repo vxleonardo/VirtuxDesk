@@ -1378,3 +1378,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/common.dart` — `sliderTheme` novo nos dois temas com tokens vd (claro: trilho ativo e polegar em petróleo sobre trilho vdBorder, overlay lima a 16% e indicador petróleo profundo; escuro: lima sobre petróleo claro, overlay lima a 20%), no lugar do tom padrão. Sem layout, opção, chave ou FFI alterados.
 - Commit: a1cc8b9352e482d7969a3eb71973bbe3f66190d5
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 22:22 — rodada (b) funcional
+- Pesquisa: guias 2026 de acesso remoto (tecxskill.com; git-homed.org): fluxo de suporte é ID, senha e código recebidos por mensagem; corrigir o código colado errado sem redigitar faz parte do fluxo.
+- Mudança: `flutter/lib/common/widgets/dialog.dart` — campo de código de verificação compartilhado (`DialogVerificationCodeField`, usado por 2FA e código de e-mail) ganhou botão Limpar (X, tooltip "Clear"), visível só com texto, ao lado do Colar que já tinha: limpa o controlador existente e devolve o foco. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
+- Commit: 1230d2bfeb9e293c956bb35d4b6341716cd55f66
+- Build: nenhum disparado (só segunda 21/12).
