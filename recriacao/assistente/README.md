@@ -138,3 +138,5 @@ Pra ligar no app do Virtux Desk:
 24. A avaliação (`vd_assistente_avaliacao.py`) já guarda os votos bom/ruim por resposta localmente, com motivo no voto ruim e resumo por modelo, sem segredo; falta a tela mostrar os botões de avaliar em cada resposta do painel e o `resumo_por_modelo()` na área do modelo.
 
 25. O custo (`vd_assistente_custo.py`) já guarda os preços cadastrados pelo prestador e o uso por pedido localmente, estima o custo do mês por modelo e responde `pode_pedir()`/`nivel()` contra o teto mensal, sem ler a chave e sem preço fixo no código; falta a tela editar preços e teto no painel, registrar o uso a cada resposta do provedor e mostrar o `resumo()`/`texto_simples()` na área do modelo.
+
+26. A retencao (`vd_assistente_retencao.py`) ja guarda o prazo local dos dados do assistente (padrao 30 dias, faixa 7 a 365, 0 = pra sempre) e apaga na varredura so os arquivos `assistente-*` vencidos, nunca a configuracao, a chave nem a propria politica, sem ler a chave; falta a tela editar o prazo no painel e chamar o `limpar()` na abertura.
