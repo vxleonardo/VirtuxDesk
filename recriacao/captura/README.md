@@ -111,6 +111,17 @@ rodada, fechando a frente.
   verificacoes locais passaram, incluindo interop com FonteSimulada
   e DetectorMudancas reais.
 - Conversão BGRA → YUV (I420/I444) e os codecs (VP8/VP9, AV1, H264/H265).
+- ~~Sincronização da área de transferência (ESPEC-03 §5)~~: feito
+  (ciclo de 20/12/2026 19:02, `vd_clipboard.py`): SincronizadorClipboard
+  simétrico pros dois lados — texto e imagem (BGRA ou PNG; os dois
+  formatos de imagem juntos ficam só com o primeiro), mensagem simples
+  ou múltipla, marcador de dono e impressão do conteúdo contra o laço
+  de eco, lista de arquivos por caminhos esvaziada no fim da sessão,
+  permissões de enviar/receber (somente leitura bloqueia o recebimento),
+  backend injetável falhando fechado e resumo só com contadores.
+  23 verificações locais passaram, incluindo ida e volta entre dois
+  sincronizadores sem eco. A leitura/escrita no clipboard do sistema
+  por plataforma fica pra prova na máquina real.
 - ~~Cursor como canal separado (forma e posição), fora do vídeo~~: feito (ciclo de 20/12/2026 18:52, `vd_captura_cursor.py`): CapturaCursorHost com fonte injetavel, forma nova uma unica vez, reuso por cursor_usar, posicao com sequencia propria e cursor_visivel; 22 verificacoes locais passaram, incluindo interop com o CursorRemoto real do cliente. A leitura do cursor do sistema por plataforma fica pra prova na maquina real.
 - ~~Um capturador por monitor com índice próprio~~: feito (ciclo de
   20/12/2026 18:22, `vd_captura_monitores.py`): GerenciadorCapturaMonitores
