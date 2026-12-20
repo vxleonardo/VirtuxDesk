@@ -1,8 +1,8 @@
 """Dois fatores (2FA) do Virtux Desk recriado (extra).
 
 Modulo original do projeto de recriacao do Virtux Desk. Nos programas
-de acesso remoto (RustDesk com TOTP nas sessoes de entrada, TeamViewer
-com TOTP na conta), a segunda etapa e um codigo de 6 digitos que muda
+de acesso remoto (TOTP nas sessoes de entrada ou na conta),
+a segunda etapa e um codigo de 6 digitos que muda
 a cada 30 segundos (TOTP, RFC 6238), gerado por um aplicativo
 autenticador a partir de um segredo combinado na ativacao. Aqui essa
 logica fica local, simples e sem rede:
