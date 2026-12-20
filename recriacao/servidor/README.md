@@ -247,8 +247,8 @@ degrau, sempre entre o mínimo (padrão 5) e o alvo (padrão 30, faixa
 1 a 60). Relógio injetável só pra frente, rótulo com cara de segredo
 recusado, só contadores no resumo — nenhum quadro ou pacote guardado.
 Validado localmente com 24 verificações antes de subir, incluindo
-interoperação com a `BombaQuadros` real. Falta: fonte GDI/DXGI na
-bomba e libvpx/FFmpeg atrás da fábrica do codificador.
+interoperação com a `BombaQuadros` real. Falta: libvpx/FFmpeg atrás da fábrica do codificador. A fonte de
+captura real na bomba foi ligada (ver a seção da fonte abaixo).
 
 ## Servidor de relé de tráfego (o nosso hbbr)
 
@@ -340,3 +340,22 @@ não sai. Validado localmente com 16 verificações (sem assinador
 intacto, emissão verificável, adulterado recusado, re-registro
 renova, recusado sem vínculo, assinador que falha sem derrubar).
 **Ligação no cliente (feita):** a chave pública da raiz vai embutida no cliente em `recriacao/transporte/vd_raiz_cliente.py` (`RaizCliente`): confere o vínculo recebido contra a raiz antes de confiar, falha fechada sem raiz embutida ou sem verificador, e expõe `conferir_bytes()` no contrato do aperto de mão do transporte. 21 verificações locais passaram.
+
+## Fonte de captura real da bomba de quadros
+
+Arquivo: `vd_servidor_fonte.py` (um arquivo só, sem dependências),
+escrito do zero a partir da ESPEC-03 §3/§6. Liga um backend de captura
+de verdade na `BombaQuadros`, que só aceitava fonte injetável: fábricas
+ordenadas e injetáveis (a primeira que abrir vale, nome no resumo;
+todas falhando levanta `ErroFonte` com os motivos por nome), fábrica
+padrão pro backend GDI real (`vd_captura_windows.CapturaGDIWindows`,
+import tardio; um backend DXGI futuro entra pela mesma fábrica, como
+nas referências atuais em que DXGI é o caminho rápido e GDI a queda),
+recorte opcional de monitor/região cortado na borda respeitando o
+stride, validação do quadro antes de entregar (inválido conta e
+levanta, pra bomba contar `captura_falhou`) e `fechar()` idempotente
+com gerenciador de contexto. Validado localmente com 17 verificações
+antes de subir, incluindo interoperação com a bomba, o detector de
+mudanças e a captura simulada reais; a prova com tela de verdade fica
+pra máquina Windows do prestador. Falta: backend DXGI atrás da mesma
+fábrica e libvpx/FFmpeg atrás da fábrica do codificador.
