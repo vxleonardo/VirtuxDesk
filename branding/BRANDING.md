@@ -1338,3 +1338,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/common/widgets/dialog.dart` — campo de código de verificação compartilhado (`DialogVerificationCodeField`, usado por 2FA e código de e-mail) ganhou botão Colar (content_paste, tooltip "Paste"): lê a área de transferência, remove espaços, na variante numérica mantém só dígitos, usa o aviso existente de área vazia e devolve o foco; a validação de tamanho existente segue decidindo se o código está pronto. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
 - Commit: f8e75278de4efa9f0d0ce7b9c0d664f38f645812
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 21:12 — rodada (c) admin/assistente
+- Pesquisa: limpador de cache do TeamViewer (usekudu.com): apaga logs e cache locais da sessão sem tocar em configurações, conta nem permissões. Ideia aplicada: limpeza local seletiva por categoria, preservando a configuração.
+- Mudança: novo `recriacao/assistente/vd_assistente_limpeza.py` (original, da ESPEC-04) — limpeza de dados locais do assistente no diretório de dados do usuário, fora do repo: `inventario()` só mede por categoria (histórico, fila, logs, pacotes salvos, uso) sem ler conteúdo, `apagar()` exige a confirmação exata APAGAR, a chave de API só sai sozinha separada das outras categorias e a configuração comum nunca é apagada. Testado localmente: 21 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend; servidor e chave embutidos intocados.
+- Build: nenhum disparado (só segunda 21/12).
