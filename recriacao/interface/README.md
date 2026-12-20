@@ -21,6 +21,7 @@ descritos na especificação.
 | `lib/vd_cm.dart` | Passo 7: `VdPainelClienteCm` e `VdJanelaCm` (CM em solicitação, conectado e chamada de voz, grade de permissões editável e estado vazio com ID próprio e estado do serviço); regras puras `vdRotuloAceite`, `vdFormatarDuracaoCm`, `vdPodeEditarPermissoesCm`, `vdAcoesCm`, `vdAoAceitarChamada` e `vdInicialCliente` |
 | `lib/vd_chat.dart` | Passo 8: `VdPainelChat` e `VdBolhaChat` (chat por sessão, lados e cores diferentes, envio por Enter ou botão só com texto), `VdBotaoChat` com contador de não lidas, `VdBotaoGravar` (REC com indicador visível e permissão) e `VdOpcoesGravacao` (automáticas de saída/entrada e local pelo núcleo); regras puras `vdReceberMensagem`, `vdPodeEnviarChat`, `vdPodeGravar`, `vdDeveGravarAutomatico` e `vdEstadoGravacaoInicial` |
 | `lib/vd_mobile.dart` | Passo 11: `VdHomeMobile` (abas Conexão/Compartilhar com rótulo por aba e aviso de nova versão), `VdConexaoMobile` (ID remoto e escanear QR), `VdDialogoAlertaGolpe` (Concordo preso à contagem, Não mostrar de novo), `VdCompartilharMobile` (serviço parado, cartão do dispositivo, permissões do Android, Parar serviço), `VdBarraSessaoMobile`, `VdMouseFlutuante`, `VdAjudaGestos`, `VdConfiguracoesMobile` (8 seções) e `VdArquivosMobile` (um painel por vez); regras puras `vdRotuloAbaMobile`, `vdIdDoQr`, `vdPodeConcordarAlerta`, `vdDeveMostrarAlertaGolpe`, `vdPodeCompartilharTela`, `vdMostraCredenciaisMobile` e `vdAlternarPainelArquivos` |
+| `lib/vd_auditoria.dart` | Passo 12: `VdPaginaAuditoria`, `VdLinhaAuditoria`, `VdSeloEstado` e `VdEstadoDeTela` (estados vazio, erro com Tentar novamente e espera de cada tela); regras puras `vdSuperficiesObrigatorias`, `vdEstadosObrigatorios`, `vdPendenciasAuditoria`, `vdProntaParaEntrega`, `vdResumoAuditoria` e `vdPorcentagemConforme` |
 | `lib/vd_interface.dart` | Arquivo único de exportação do pacote |
 | `pubspec.yaml` | Pacote `vd_interface`, sem dependências além do Flutter |
 
@@ -115,3 +116,11 @@ em lima e Executar sem instalar; estados instalando com progresso e
 concluído, e modo portátil com as funções reduzidas listadas; nome
 interno VirtuxDesk sem espaço). Depois, na ordem: mobile (11) e tema
 escuro completo com auditoria final tela a tela (12).
+
+Passo 12, tema escuro completo e auditoria final: FEITO em `lib/vd_auditoria.dart`
+(`VdPaginaAuditoria` com resumo e pendências em linguagem simples, uma linha por
+superfície obrigatória com os selos dos quatro estados e o tema escuro conferido,
+e `VdEstadoDeTela` com as caras de vazio, erro e espera que a auditoria confere em
+cada tela). Com o passo 12, a frente de interface da recriação está fechada: os 12
+passos da ESPEC-05 estão recriados. Falta só ligar os módulos recriados ao produto,
+decisão do Leozera como toda troca de módulo recriado.
