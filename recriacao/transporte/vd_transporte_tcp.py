@@ -2,7 +2,7 @@
 
 Codigo novo e original (metodo REA), a partir da ESPEC-RECRIACAO-02:
 o canal de sinalizacao com o servidor de encontro e um soquete TCP
-onde cada mensagem viaja enquadrada por vd_enquadramento.
+onde cada mensagem viaja enquadrada por vd_enquadramento_transporte.
 
 O que este modulo faz:
 - conecta com prazo, le em fio separado e entrega cada pacote completo
@@ -19,7 +19,7 @@ Somente biblioteca padrao.
 """
 from __future__ import annotations
 import json, socket, threading, time
-from vd_enquadramento import codificar, Decodificador
+from vd_enquadramento_transporte import codificar, Decodificador
 
 __all__ = ["ErroTransporte", "TransporteTcp", "ServidorEcoTcp"]
 
