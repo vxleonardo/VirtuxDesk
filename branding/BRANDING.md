@@ -1791,3 +1791,10 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Mudanca: novo `recriacao/cliente/vd_cliente_codec_real.py` (original, ESPEC-03 §3/§6): FabricaVideoReal atras do DecodificadorCliente (conversao I420->BGRA pura, comando FFmpeg por codec) e FabricaAudioReal atras do TocadorAudioCliente (libopus, ocultar em silencio), executor injetavel com padrao falhando fechado sem ffmpeg. 16 verificacoes locais passaram, incluindo interop com decodificador e tocador reais; prova com FFmpeg de verdade fica pra maquina do prestador. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo c218d5ae0cd4dbdf0e3da294bde29507bfd16e9f, README d0f7654714a0951f96ac831cb85d07dd9522d4bb.
 - Build: nenhum disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 11:12 — rodada (c) admin/assistente: integridade dos arquivos do assistente
+
+- Pesquisa: TeamViewer, politicas de seguranca (teamviewer.com): mudancas de configuracao protegidas por direitos de administrador; TeamViewer Tensor, log de eventos com retencao fixa de um ano (micronuage.ca, nov/2026). Ideia aplicada: o estado local do assistente ganha conferencia propria, ajustavel e local.
+- Mudanca: novo `recriacao/assistente/vd_assistente_integridade.py` (original, da ESPEC-04): manifesto sha256 dos arquivos de estado do assistente no diretorio de dados do usuario, fora do repo — `conferir()` so aponta mudado, sumido ou novo, sem corrigir nada sozinho, e nome com cara de segredo nunca entra no manifesto; o modulo nunca le a chave nem chama o provedor. 12 verificacoes locais passaram. README do assistente atualizado (item 53; o item chegou a sair como faxina por engano e foi corrigido na mesma rodada, porque limpeza e retencao ja existiam). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo 4dd48aa, README d837585.
+- Build: nenhum disparado (so segunda 21/12).
