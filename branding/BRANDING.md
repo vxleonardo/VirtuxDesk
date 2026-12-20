@@ -1834,3 +1834,9 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 ## Ciclo 20/12/2026 12:22 — ponte FFI: grupo util ligado (recriacao)
 
 - Novo `recriacao/ponte/vd_ponte_util.py`: BackendUtil com 10 funcoes util_* atras do inventario (versao, plataforma, verificacoes por sondas injetaveis com padrao fechado, traducao por catalogo injetavel, ambiente de lista fechada; acoes de instalar/servico por executor injetavel com dry-run padrao). 17 verificacoes locais passaram com a PonteFFI real. Frente da ponte FFI fechada nos 4 grupos; resta so a grade de permissoes editavel do CM, que depende de ajuste ao vivo no nucleo. Nenhum build disparado.
+
+## Ciclo 20/12/2026 12:32 — assistente: trava anti-repeticao (admin/assistente)
+
+- Novo `recriacao/assistente/vd_assistente_repeticao.py` (original, da ESPEC-04): impressao do pedido normalizado (sem caixa, acento nem pontuacao), teto de repeticoes iguais por sessao (padrao 3, faixa 2 a 10) que trava o pedido naquela sessao, ciclo de dois pedidos alternados seis vezes tambem trava, liberar so do prestador zerando aquele pedido, encerrar a sessao apaga o historico dela; estado em `assistente-repeticao.json` no diretorio de dados do usuario, fora do repo, segredo recusado e o modulo nunca le a chave nem chama o provedor. Fonte: guardrails anti-loop de agentes de IA (learnaiengineering.dev; bnxt.ai, 2026): deduplicacao em codigo, fora do modelo. 22 verificacoes locais passaram. README do assistente atualizado (item 57). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo 6a06030, README 6ac298a.
+- Build: nenhum disparado (so segunda 21/12).
