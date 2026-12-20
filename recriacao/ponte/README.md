@@ -141,15 +141,35 @@ biblioteca padrao).
   sincrono/assincrono, sondas, traducao, ambiente e dry-run.
   17 verificacoes passaram.
 
+
+## Backend ligado: descoberta LAN (grupo main)
+
+Arquivo: `vd_ponte_descoberta.py` (original, sem dependencias alem
+do nucleo de descoberta recriado).
+
+- `BackendDescoberta` liga a `DescobertaLan` real atras do
+  inventario: 6 funcoes `main_*` de descoberta (estado e pares
+  descobertos — sincronas; sondar, definir ligada, esquecer par e
+  limpar descobertos — assincronas).
+- Sem nucleo ligado, toda funcao falha fechada: a ponte nao
+  inventa aparelho nem finge lista pronta. So sai o que o nucleo
+  considera publico na rede local (identificador, nome,
+  plataforma, porta, versao e origem observada).
+- Identificador fora do formato (digitos, 6 a 12) e recusado antes
+  de tocar no nucleo; desligar delega ao nucleo, que para de
+  sondar e de responder.
+- Validado com o nucleo e o transporte falsos reais do modulo de
+  descoberta: sondagem por difusao pela ponte, anuncio registrado
+  aparecendo na lista, esquecer/limpar, desligada falhando fechada
+  e caminhos sincrono/assincrono trocados recusados. 23
+  verificacoes passaram.
+
 ## O que falta
 
-- A grade de permissões editável do painel
-  do CM segue pendente: depende de um método de ajuste ao vivo no
-  núcleo do servidor de sessão, que hoje define as permissões no
-  login a partir da configuração. Das funcoes main da especificacao, pares
-  recentes/favoritos/LAN, descoberta, proxy e servidor de API
-  seguem pendentes: dependem de nucleos que ainda nao existem
-  na recriacao.
+- Das funcoes main da especificacao, pares recentes/favoritos,
+  proxy e servidor de API seguem pendentes: dependem de nucleos
+  que ainda nao existem na recriacao. A grade de permissoes do CM
+  e a descoberta LAN ja foram ligadas (secoes acima).
 - Transporte de eventos em tempo real pra tela (hoje é fila local
   com cursor, igual ao padrão das outras pontes da recriação).
 - Geração dos vínculos Dart/Rust equivalentes quando a interface
