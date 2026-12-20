@@ -1695,3 +1695,7 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: FAQ de seguranca e privacidade da IA do TeamViewer (teamviewer.com): o Tia so usa contexto limitado do aparelho e capturas quando o usuario dispara, e nao coleta o que foi digitado, conteudo do usuario nem documentos pessoais. Ideia aplicada: contexto minimo, por categoria liberada e coleta sob pedido, com categorias que nunca entram.
 - Novo `recriacao/assistente/vd_assistente_contexto.py` (original, da ESPEC-04): politica no diretorio de dados do usuario, fora do repo — nenhuma categoria liberada por padrao (sistema, processos, servicos, registros, tela), coleta so de categoria liberada e so quando registrada na hora, proibidas fixas (teclas digitadas, documentos, area de transferencia), validade de 1 a 30 minutos por coleta (padrao 5), encerrar a sessao apaga as coletas dela e o modulo nunca le a chave. Testado localmente: 16 verificacoes passaram.
 - Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+
+## Ciclo 20/12/2026 07:42 — rodada (d) recriação: áudio do cliente
+
+- Novo `recriacao/cliente/vd_cliente_audio.py` (original, ESPEC-03): fila de jitter que reordena, descarta duplicado/atrasado, oculta buraco (backend ou silêncio de 20 ms), volume/mudo e backend injetável (OPUS sem fábrica falha fechado, CRU puro pra prova). 22 verificações locais passaram. Sem alteração visual no fork (pausa do design); nenhum build disparado.
