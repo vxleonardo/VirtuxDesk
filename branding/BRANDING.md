@@ -1764,3 +1764,10 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Mudança: novo `recriacao/captura/vd_captura_dxgi_windows.py` (original, ESPEC-03 §3/§6): política do Desktop Duplication com camada baixa injetável — timeout devolve o último quadro bom (sem quadro, `quadro_nao_pronto`), pitch da GPU compactado pro BGRA, acesso perdido recria uma vez e o segundo falha fechado, rotação recusada, quadro inválido recusado, fechar idempotente; a camada COM via ctypes nasce falhando fechado neste ambiente, prova com GPU de verdade fica pra máquina Windows do prestador. `vd_servidor_fonte.py` agora tenta DXGI antes do GDI. 21 verificações locais passaram. Nenhuma função/opção/chave/FFI do produto alterada; nenhuma alteração visual no fork (pausa do design).
 - Commits: código 4c75c56, fonte 5133ac0, README captura ca4849a, README servidor d9270b4.
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 20/12/2026 10:32 — rodada (c) admin/assistente: lista de aparelhos
+
+- Pesquisa: TeamViewer, Block and allowlist (teamviewer.com): aparelho bloqueado nao conecta e, no modo so permitidos, so quem esta na lista entra. Ideia aplicada por aparelho atendido, nao por conexao.
+- Mudanca: novo `recriacao/assistente/vd_assistente_aparelhos.py` (original, da ESPEC-04): lista local no diretorio de dados do usuario, fora do repo — modo aberto (padrao) ou restrito (so permitidos), bloqueio vence permissao, teto de 200 por lista, motivo/rotulo com cara de segredo recusados, `pode_agir()` so consulta e arquivo com campo de segredo ignorado; o modulo nunca le a chave nem chama o provedor. 21 verificacoes locais passaram. README do assistente atualizado (item 51). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo dd613ed, README 154ea98.
+- Build: nenhum disparado (so segunda 21/12).
