@@ -39,6 +39,7 @@ rodada, fechando a frente.
 | `vd_captura_windows.py` | Backend Windows via GDI (`BitBlt` + `GetDIBits`) só com `ctypes`: captura a tela virtual inteira em BGRA top-down, recria o bitmap se a resolução mudar e libera os recursos GDI na ordem certa. Guarda de plataforma: fora do Windows, instanciar levanta `ErroPlataforma` com mensagem clara. |
 | `vd_injecao.py` | Injeção de entrada, núcleo independente de plataforma: interface `Injetor`, `InjetorSimulado` e `ServicoEntrada` com permissão (somente ver/teclado), sincronia de modificadores e travas, vigia de teclas presas, soltar tudo no fim da sessão ou na queda, mouse relativo por conexão e conversão de coordenadas remoto→host com trava na borda. |
 | `vd_injecao_teclado.py` | Modos de teclado mapa/traduzido/legado com preferência guardada fora do repo (padrão + por aparelho), decisão por evento com queda pro mapa e `VigiaPeriodico` chamando o vigia do serviço. |
+| `vd_injecao_posix.py` | Backends macOS (CGEvent), Linux X11 (XTest), Wayland (uinput) e Android (acessibilidade) atras da mesma interface, camada baixa injetavel falhando fechado sem ela; Android recusa tecla fisica. |
 | `vd_injecao_windows.py` | Backend Windows via SendInput (`ctypes`): mouse absoluto normalizado 0–65535, relativo, botões, rolagem nos dois eixos, teclas por código virtual, texto como eventos Unicode e estado real de tecla/trava por `GetAsyncKeyState`/`GetKeyState`. Mesma guarda de plataforma da captura. |
 
 ## O que está provado (teste local com a fonte simulada)
@@ -99,10 +100,6 @@ rodada, fechando a frente.
 - Cursor como canal separado (forma e posição), fora do vídeo.
 - Um capturador por monitor com índice próprio (hoje o backend GDI
   captura a tela virtual inteira de uma vez).
-- Backends de injeção macOS (CGEvent), Linux X11 (XTest), Wayland
-  (uinput) e Android (acessibilidade), atrás da mesma interface.
-- Backends de injeção macOS (CGEvent), Linux X11 (XTest), Wayland
-  (uinput) e Android (acessibilidade), atrás da mesma interface.
 
 ## Modos de teclado e vigia — o que está provado (teste local)
 
@@ -118,3 +115,7 @@ rodada, fechando a frente.
 - `aplicar()` entrega ao `ServicoEntrada` real pelo caminho certo e o
   `VigiaPeriodico` solta tecla presa no laço com dormir injetável.
   Total desta frente: 22 verificações locais passaram.
+
+## Backends POSIX/Android — o que está provado
+
+- Novo `vd_injecao_posix.py`: guardas de plataforma, coordenadas presas na tela, camada baixa injetavel falhando fechado, tecla/estado, fabrica por plataforma e Android recusando tecla fisica. 35 verificacoes locais passaram, incluindo interop com o ServicoEntrada real. Prova nativa fica pra maquina de cada plataforma.
