@@ -1702,3 +1702,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 ## Ciclo 20/12/2026 07:52 - assistente: politica de captura
 
 Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escala, intervalo minimo, teto por pedido e borrar areas sensiveis, somente a janela da sessao; politica fora do repo, sem ler a chave e sem capturar de verdade. 15 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI alterada; nenhum build disparado; nenhuma alteracao visual (pausa do design).
+
+
+## Ciclo 20/12/2026 08:02 — rodada (d) recriação: renderização do cliente
+
+- Novo `recriacao/cliente/vd_cliente_renderizacao.py` (original, ESPEC-03 §3/§6): ultimo passo da cadeia do cliente — modos ajustar/original/esticar/inteiro (View Mode do AnyDesk, support.anydesk.com/display), destino calculado puro com faixas, quadro BGRA validado com segredo recusado, superficie injetavel com dry-run de metadados, cursor traduzido pra tela e `ponto_para_remoto()` (faixa devolve None). 28 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+- Commits: codigo 32c0fce75bb5c6db212c08197256be44e2e5fe14, README cliente 4306c0799efe0771ba183629d209ee64d830d10e.
