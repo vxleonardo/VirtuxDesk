@@ -155,9 +155,14 @@ antes de subir, com clientes TCP de verdade em localhost (login
 completo por sal+desafio, test_delay, quadro só do monitor atual,
 prova errada, JSON inválido, quadro partido, queda abrupta e
 servidor cheio).
-Falta: a cifragem de ponta a ponta neste canal (frente do
-`vd_cripto_sessao`) e o cliente TCP simétrico ligando o cliente de
-sessão recriado.
+Cifragem de ponta a ponta neste canal: feita (ciclo de 20/12/2026
+06:42): `fabrica_aperto=` devolve um `ApertoDeMao` novo por conexão
+e o aceite roda o `vd_canal_cifrado` antes da sessão; sem a fábrica,
+o canal segue em claro como antes. Validado junto com o cliente:
+16 verificações em localhost (login, quadro e test_delay lacrados,
+vínculo falso e id divergente recusados, servidor sem vínculo
+falhando fechado). Falta: captura/encoder de verdade atrás das
+injeções do núcleo.
 
 ## Servidor de relé de tráfego (o nosso hbbr)
 
