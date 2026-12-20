@@ -13,7 +13,7 @@ class VdCard extends StatelessWidget {
   const VdCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(VdSpacing.lg),
+    this.padding = const EdgeInsets.all(VdEspacamentos.g),
     this.color,
     this.dark = false,
   });
@@ -23,10 +23,10 @@ class VdCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? (dark ? VdColors.darkSurface : VdColors.surface),
-        borderRadius: VdRadius.cardAll,
+        color: color ?? (dark ? VdCores.superficieEscura : VdCores.superficie),
+        borderRadius: VdRaios.cartaoBordas,
         border: Border.all(
-          color: dark ? VdColors.petrolLight : VdColors.border,
+          color: dark ? VdCores.petroleoClaro : VdCores.borda,
         ),
         boxShadow: dark
             ? null
@@ -63,9 +63,9 @@ class VdSwitch extends StatelessWidget {
       value: value,
       onChanged: onChanged,
       activeThumbColor: Colors.white,
-      activeTrackColor: VdColors.lime,
+      activeTrackColor: VdCores.lima,
       inactiveThumbColor: Colors.white,
-      inactiveTrackColor: VdColors.border,
+      inactiveTrackColor: VdCores.borda,
       trackOutlineColor: WidgetStateProperty.all<Color>(Colors.transparent),
     );
     if (label == null) {
@@ -73,22 +73,22 @@ class VdSwitch extends StatelessWidget {
     }
     return InkWell(
       onTap: onChanged == null ? null : () => onChanged!(!value),
-      borderRadius: VdRadius.fieldAll,
+      borderRadius: VdRaios.campoBordas,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           control,
-          const SizedBox(width: VdSpacing.sm),
+          const SizedBox(width: VdEspacamentos.p),
           Flexible(
             child: Text(
               label!,
               style: TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: onChanged == null
-                    ? VdColors.textSecondary
-                    : VdColors.textDark,
+                    ? VdCores.textoSecundario
+                    : VdCores.textoEscuro,
               ),
             ),
           ),
@@ -120,7 +120,7 @@ class VdRadio<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget dot = AnimatedContainer(
-      duration: VdDurations.switchToggle,
+      duration: VdDuracoes.alternarChave,
       width: 20,
       height: 20,
       decoration: BoxDecoration(
@@ -128,19 +128,19 @@ class VdRadio<T> extends StatelessWidget {
         color: Colors.transparent,
         border: Border.all(
           color: _selected
-              ? VdColors.lime
-              : (_enabled ? VdColors.textSecondary : VdColors.border),
+              ? VdCores.lima
+              : (_enabled ? VdCores.textoSecundario : VdCores.borda),
           width: 2,
         ),
       ),
       child: Center(
         child: AnimatedContainer(
-          duration: VdDurations.switchToggle,
+          duration: VdDuracoes.alternarChave,
           width: _selected ? 10 : 0,
           height: _selected ? 10 : 0,
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            color: VdColors.lime,
+            color: VdCores.lima,
           ),
         ),
       ),
@@ -151,16 +151,16 @@ class VdRadio<T> extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               dot,
-              const SizedBox(width: VdSpacing.sm),
+              const SizedBox(width: VdEspacamentos.p),
               Flexible(
                 child: Text(
                   label!,
                   style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color:
-                        _enabled ? VdColors.textDark : VdColors.textSecondary,
+                        _enabled ? VdCores.textoEscuro : VdCores.textoSecundario,
                   ),
                 ),
               ),
@@ -168,7 +168,7 @@ class VdRadio<T> extends StatelessWidget {
           );
     return InkWell(
       onTap: _enabled ? () => onChanged!(value) : null,
-      borderRadius: VdRadius.fieldAll,
+      borderRadius: VdRaios.campoBordas,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: body,
@@ -197,7 +197,7 @@ class VdBreadcrumb extends StatelessWidget {
             child: Icon(
               Icons.chevron_right,
               size: 16,
-              color: VdColors.textSecondary,
+              color: VdCores.textoSecundario,
             ),
           ),
         );
@@ -205,10 +205,10 @@ class VdBreadcrumb extends StatelessWidget {
       final Widget text = Text(
         items[i],
         style: TextStyle(
-          fontFamily: VdType.fontFamily,
+          fontFamily: VdTipografia.familiaFonte,
           fontSize: 13,
           fontWeight: last ? FontWeight.w700 : FontWeight.w500,
-          color: last ? VdColors.textDark : VdColors.textSecondary,
+          color: last ? VdCores.textoEscuro : VdCores.textoSecundario,
         ),
       );
       if (!last && onTap != null) {
@@ -260,7 +260,7 @@ class _PressScaleState extends State<_PressScale> {
       onTapUp: enabled ? (_) => _setDown(false) : null,
       onTapCancel: enabled ? () => _setDown(false) : null,
       child: AnimatedScale(
-        scale: _down ? VdDurations.pressScale : 1,
+        scale: _down ? VdDuracoes.escalaToque : 1,
         duration: const Duration(milliseconds: 100),
         child: Opacity(opacity: enabled ? 1 : 0.55, child: widget.child),
       ),
@@ -269,12 +269,12 @@ class _PressScaleState extends State<_PressScale> {
 }
 
 /// Botão primário vd: fundo verde Virtux, texto petróleo profundo.
-class VdPrimaryButton extends StatelessWidget {
+class VdBotaoPrimario extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
 
-  const VdPrimaryButton({
+  const VdBotaoPrimario({
     super.key,
     required this.label,
     required this.onPressed,
@@ -289,23 +289,23 @@ class VdPrimaryButton extends StatelessWidget {
         height: 40,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         decoration: const BoxDecoration(
-          color: VdColors.lime,
-          borderRadius: VdRadius.fieldAll,
+          color: VdCores.lima,
+          borderRadius: VdRaios.campoBordas,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             if (icon != null) ...<Widget>[
-              Icon(icon, size: 18, color: VdColors.petrolDeep),
-              const SizedBox(width: VdSpacing.sm),
+              Icon(icon, size: 18, color: VdCores.petroleoProfundo),
+              const SizedBox(width: VdEspacamentos.p),
             ],
             Text(
               label,
               style: const TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: VdColors.petrolDeep,
+                color: VdCores.petroleoProfundo,
               ),
             ),
           ],
@@ -316,13 +316,13 @@ class VdPrimaryButton extends StatelessWidget {
 }
 
 /// Botão secundário vd: contorno, sem fundo.
-class VdSecondaryButton extends StatelessWidget {
+class VdBotaoSecundario extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool dark;
 
-  const VdSecondaryButton({
+  const VdBotaoSecundario({
     super.key,
     required this.label,
     required this.onPressed,
@@ -332,8 +332,8 @@ class VdSecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color foreground = dark ? VdColors.textOnDark : VdColors.textDark;
-    final Color border = dark ? VdColors.petrolLight : VdColors.border;
+    final Color foreground = dark ? VdCores.textoSobreEscuro : VdCores.textoEscuro;
+    final Color border = dark ? VdCores.petroleoClaro : VdCores.borda;
     return _PressScale(
       onTap: onPressed,
       child: Container(
@@ -341,7 +341,7 @@ class VdSecondaryButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 18),
         decoration: BoxDecoration(
           color: Colors.transparent,
-          borderRadius: VdRadius.fieldAll,
+          borderRadius: VdRaios.campoBordas,
           border: Border.all(color: border),
         ),
         child: Row(
@@ -349,12 +349,12 @@ class VdSecondaryButton extends StatelessWidget {
           children: <Widget>[
             if (icon != null) ...<Widget>[
               Icon(icon, size: 18, color: foreground),
-              const SizedBox(width: VdSpacing.sm),
+              const SizedBox(width: VdEspacamentos.p),
             ],
             Text(
               label,
               style: TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: foreground,
