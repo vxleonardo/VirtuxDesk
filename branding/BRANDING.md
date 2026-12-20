@@ -1384,3 +1384,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/common/widgets/dialog.dart` — campo de código de verificação compartilhado (`DialogVerificationCodeField`, usado por 2FA e código de e-mail) ganhou botão Limpar (X, tooltip "Clear"), visível só com texto, ao lado do Colar que já tinha: limpa o controlador existente e devolve o foco. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
 - Commit: 1230d2bfeb9e293c956bb35d4b6341716cd55f66
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 22:32 — rodada (c) admin/assistente
+- Pesquisa: TeamViewer, atualizações de produto (community.teamviewer.com): a Tia ganhou modos de troubleshooting definidos no admin — Advise (só conversa, padrão), Diagnose (leitura sem mexer) e Resolve (age na máquina), com as atividades registradas.
+- Mudança: novo `recriacao/assistente/vd_assistente_modos.py` (original, da ESPEC-04) — modos de trabalho do assistente: orientar (só conversa, padrão seguro), diagnosticar (lê a tela sem mexer) e resolver (age pelo caminho normal, com confirmação nas ações sem volta); `pode()` responde por ação com motivo simples, a escolha fica no diretório de dados do usuário fora do repo e o módulo nunca lê a chave. Testado localmente: 17 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
+- Commit: 02562fe419380835c04831b3216443787c095c5d
+- Build: nenhum disparado (só segunda 21/12).
