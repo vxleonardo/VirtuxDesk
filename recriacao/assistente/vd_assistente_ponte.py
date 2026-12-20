@@ -12,7 +12,15 @@ o assistente sem conhecer arquivos nem o controlador por dentro:
 - pedido por texto e pedido por voz já transcrito, os dois entrando
   pelo mesmo caminho do controlador; a voz é do prestador, em pt-BR,
   e só entra quando a voz está ligada na configuração;
-- parar imediato, delegado ao controlador.
+- parar imediato, delegado ao controlador;
+- disjuntor do provedor ligado: antes de cada pedido a ponte consulta
+  o disjuntor local e, com ele aberto, recusa na hora sem tocar no
+  controlador; no meio-aberto o pedido vira a sondagem única (sucesso
+  fecha, falha reabre). O resultado de uma chamada real ao provedor,
+  feita pela camada de execução, volta por
+  ``registrar_resultado_provedor``: o controlador desta ponte é
+  dry-run e não fala com o provedor, então o resultado dele não conta
+  como sucesso nem falha do provedor.
 
 Segurança: nenhum retorno desta ponte traz a chave de API. O estado
 vem da visão segura do painel (chave mascarada) e as linhas de log
@@ -24,6 +32,7 @@ from __future__ import annotations
 
 from vd_assistente import ControladorAssistente
 from vd_assistente_config import ConfigAssistente
+from vd_assistente_disjuntor import DisjuntorAssistente
 from vd_assistente_painel import IDIOMA_VOZ_PADRAO, PainelAssistente
 
 
@@ -35,12 +44,15 @@ class PontePainelApp:
         config: ConfigAssistente | None = None,
         painel: PainelAssistente | None = None,
         controle: ControladorAssistente | None = None,
+        disjuntor: DisjuntorAssistente | None = None,
     ) -> None:
         self.config = config or (painel.config if painel else ConfigAssistente.carregar())
         self.painel = painel or PainelAssistente(self.config)
         # Um controlador só, compartilhado com o painel, pra o estado
         # (rodando, pedido atual) ser o mesmo em todas as leituras.
         self.controle = controle or self.painel._controle
+        # Disjuntor no mesmo diretorio de dados da configuracao.
+        self.disjuntor = disjuntor or DisjuntorAssistente(self.config._diretorio)
 
     # ----- redação defensiva ----------------------------------------
 
@@ -79,6 +91,7 @@ class PontePainelApp:
                 "idioma": IDIOMA_VOZ_PADRAO if visao["voice_enabled"] else "",
             },
             "status": visao["status"],
+            "disjuntor": self.disjuntor.estado(),
         }
 
     # ----- log ao vivo por cursor -------------------------------------
@@ -124,14 +137,47 @@ class PontePainelApp:
 
     # ----- pedidos ------------------------------------------------------
 
+    # ----- disjuntor do provedor --------------------------------------
+
+    def registrar_resultado_provedor(self, sucesso: bool, detalhe: str | None = None) -> dict:
+        """Resultado de uma chamada real ao provedor, vindo da execução.
+
+        Quem chama o provedor de verdade (a camada de execução) avisa
+        por aqui; a ponte só delega ao disjuntor e devolve a situação.
+        O controlador dry-run desta ponte nunca passa por aqui.
+        """
+        if sucesso:
+            resultado = self.disjuntor.registrar_sucesso(detalhe)
+        else:
+            resultado = self.disjuntor.registrar_falha(detalhe)
+        return {"ok": bool(resultado.get("ok")), "disjuntor": resultado}
+
     def _enviar(self, pedido: str, origem: str) -> dict:
+        aval = self.disjuntor.avaliar()
+        if not aval.get("ok"):
+            return {
+                "ok": False,
+                "motivo": aval.get("motivo", "disjuntor_aberto"),
+                "origem": origem,
+                "estado": self.estado()["estado"],
+                "disjuntor": self.disjuntor.estado(),
+            }
+        sondagem = bool(aval.get("sondagem"))
+        if sondagem:
+            self.disjuntor.iniciar_sondagem()
         antes = len(self._todas_linhas())
         resultado = dict(self.controle.ativar(pedido))
+        if sondagem:
+            # A sondagem e do provedor: quem executou de verdade fecha
+            # ou reabre por registrar_resultado_provedor; aqui a
+            # sondagem fica marcada ate esse aviso chegar.
+            resultado["sondagem"] = True
         novas = self.acompanhar_log(antes)
         resultado["origem"] = origem
         resultado["linhas_log"] = novas["linhas"]
         resultado["cursor"] = novas["cursor"]
         resultado["estado"] = self.estado()["estado"]
+        resultado["disjuntor"] = self.disjuntor.estado()
         return resultado
 
     def enviar_pedido_texto(self, texto: str) -> dict:
