@@ -1,3 +1,5 @@
+- 20/12/2026 09:42 (ciclo horario, rodada d recriacao): ritmo de quadros do servidor de sessao na recriacao — `recriacao/servidor/vd_servidor_ritmo.py` novo e original (ESPEC-03): laco em volta da BombaQuadros que dorme so o resto do intervalo e adapta o FPS entre minimo e alvo pelo resultado de cada passo; 24 verificacoes locais passaram, incluindo interop com a bomba real. Commits 4f02a3d (codigo) e 988468f (README). Nenhum build disparado.
+
 # Virtux Desk — Branding
 - 20/12/2026 09:32 (ciclo horario, rodada c admin/assistente): troca segura de modelo do assistente na recriacao — `recriacao/assistente/vd_assistente_troca.py` novo e original (ESPEC-04): propor nao troca, pendente com prazo que vence sozinho, confirmar so com teste ok registrado depois da proposta, cancelar sem trocar e desfazer uma vez pro modelo anterior; estado fora do repo, sem ler a chave; 24 verificacoes locais passaram. Commits 79599de (codigo) e 07f3555 (README). Nenhum build disparado.
 
