@@ -1332,3 +1332,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/common.dart` — `chipTheme` novo nos dois temas com tokens vd (claro: superfície vd, borda vdBorder, selecionado em petróleo com marca lima; escuro: petróleo claro, selecionado lima), cantos de 8, no lugar do cinza padrão dos chips. Sem layout, opção, chave ou FFI alterados. Delimitadores balanceados conferidos e leitura de volta na master confirmou os 2 blocos.
 - Commit: d58b58186d78826d38b0a5f36558844040e6b45e
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 21:02 — rodada (b) funcional
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): fluxo de suporte centrado em copiar e colar texto/ID entre aparelhos, com área de transferência no centro do uso.
+- Mudança: `flutter/lib/common/widgets/dialog.dart` — campo de código de verificação compartilhado (`DialogVerificationCodeField`, usado por 2FA e código de e-mail) ganhou botão Colar (content_paste, tooltip "Paste"): lê a área de transferência, remove espaços, na variante numérica mantém só dígitos, usa o aviso existente de área vazia e devolve o foco; a validação de tamanho existente segue decidindo se o código está pronto. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
+- Commit: f8e75278de4efa9f0d0ce7b9c0d664f38f645812
+- Build: nenhum disparado (só segunda 21/12).
