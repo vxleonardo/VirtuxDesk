@@ -1574,3 +1574,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Commits: codigo neste ciclo, README do assistente atualizado (item 31). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
 
 - 20/12/2026 04:02 ciclo (d): assinatura do vinculo ID+chave pela raiz em `recriacao/servidor/vd_servidor_assinatura.py` (original, ESPEC-02 §6: mensagem canonica deterministica, assinar/verificar injetaveis com falha fechada, prazo padrao 7d teto 30d, adulteracao/expirado/id divergente recusados, impressao curta); 15 verificacoes locais. Commits: codigo 74aee5a, README 4aedfb4.
+
+## Ciclo 20/12/2026 04:12 — rodada (c) admin/assistente: fechamento da sessao
+
+- Pesquisa: checklist pos-sessao de suporte remoto (jeilyantigua.github.io, Remote Desktop Support Checklist; TeamViewer Tensor, auditability/event log em teamviewer.com): registrar notas e resolucao, confirmar a desconexao e revogar acesso temporario antes de dar o atendimento por encerrado.
+- Novo `recriacao/assistente/vd_assistente_fechamento.py` (original, da ESPEC-04): lista curta do fim da sessao (resumo, notas, pendencias, passagem como aviso, consentimento encerrado e desconexao), obrigatorios pendentes bloqueiam, `pode_fechar()` so de consulta, `fechar()` so com tudo obrigatorio feito, estado em `assistente-fechamento.json` no diretorio de dados do usuario, fora do repo, texto com cara de segredo recusado e o modulo nunca le a chave. Testado localmente: 21 verificacoes passaram.
+- Commits: codigo 0682d48, README b7f8757. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
