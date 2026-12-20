@@ -38,6 +38,7 @@ rodada, fechando a frente.
 | `vd_captura.py` | Núcleo: `Quadro`, interface `FonteQuadro`, `FonteSimulada` (quadros sintéticos determinísticos) e `DetectorMudancas` (grade + hash por bloco + estatísticas). |
 | `vd_captura_windows.py` | Backend Windows via GDI (`BitBlt` + `GetDIBits`) só com `ctypes`: captura a tela virtual inteira em BGRA top-down, recria o bitmap se a resolução mudar e libera os recursos GDI na ordem certa. Guarda de plataforma: fora do Windows, instanciar levanta `ErroPlataforma` com mensagem clara. |
 | `vd_injecao.py` | Injeção de entrada, núcleo independente de plataforma: interface `Injetor`, `InjetorSimulado` e `ServicoEntrada` com permissão (somente ver/teclado), sincronia de modificadores e travas, vigia de teclas presas, soltar tudo no fim da sessão ou na queda, mouse relativo por conexão e conversão de coordenadas remoto→host com trava na borda. |
+| `vd_injecao_teclado.py` | Modos de teclado mapa/traduzido/legado com preferência guardada fora do repo (padrão + por aparelho), decisão por evento com queda pro mapa e `VigiaPeriodico` chamando o vigia do serviço. |
 | `vd_injecao_windows.py` | Backend Windows via SendInput (`ctypes`): mouse absoluto normalizado 0–65535, relativo, botões, rolagem nos dois eixos, teclas por código virtual, texto como eventos Unicode e estado real de tecla/trava por `GetAsyncKeyState`/`GetKeyState`. Mesma guarda de plataforma da captura. |
 
 ## O que está provado (teste local com a fonte simulada)
@@ -100,6 +101,20 @@ rodada, fechando a frente.
   captura a tela virtual inteira de uma vez).
 - Backends de injeção macOS (CGEvent), Linux X11 (XTest), Wayland
   (uinput) e Android (acessibilidade), atrás da mesma interface.
-- Modos de teclado mapa/traduzido/legado como escolha do usuário no
-  serviço (hoje o evento já carrega código ou caractere, sem a
-  preferência guardada) e o laço que chama o vigia periodicamente.
+- Backends de injeção macOS (CGEvent), Linux X11 (XTest), Wayland
+  (uinput) e Android (acessibilidade), atrás da mesma interface.
+
+## Modos de teclado e vigia — o que está provado (teste local)
+
+- Arquivo novo `vd_injecao_teclado.py`: aliases map/translate/legacy
+  aceitos, modo desconhecido recusado, padrão mapa, modo por aparelho
+  vence o padrão e persiste no diretório de dados do usuário (fora do
+  repo); identificador com cara de segredo recusado e arquivo com
+  campo de segredo ignorado por inteiro.
+- Decisão por modo: mapa exige e usa o código físico; traduzido vira
+  texto só pra imprimível sem Ctrl/Alt/Meta e cai pro mapa nos demais
+  casos (soltar nunca vira texto); legado manda o caractere pra
+  consulta no host e especiais por código.
+- `aplicar()` entrega ao `ServicoEntrada` real pelo caminho certo e o
+  `VigiaPeriodico` solta tecla presa no laço com dormir injetável.
+  Total desta frente: 22 verificações locais passaram.
