@@ -233,6 +233,25 @@ Arquivo: `vd_pares.py` (original, sem dependencias).
 - Ligado na ponte pelo BackendPares (ver README da ponte).
   21 verificacoes locais passaram (nucleo + ponte reais).
 
+## Proxy de saida
+
+Arquivo: `vd_proxy.py` (original, sem dependencias).
+
+- ConfigProxy: tipos fechados socks5/http (documentacao publica
+  de rede dos programas de acesso remoto: Settings > Network >
+  Proxy), porta padrao por tipo (1080/8080) e explicita validada
+  (1 a 65535), endereco so hospedeiro com porta embutida separada,
+  destino() pro transporte ou None quando desligado e
+  url_mascarada() sem a senha.
+- A senha vive so na memoria do processo: o arquivo JSON com
+  versao, no diretorio de dados do usuario fora do repo, guarda
+  so os campos publicos (gravacao atomica, 0600); arquivo com
+  campo de segredo e ignorado na carga.
+- Testar e por sonda injetavel; sem sonda ou com a sonda
+  falhando, o teste falha fechado. Ligado na ponte pelo
+  BackendProxy (ver README da ponte). 33 verificacoes locais
+  passaram (nucleo + ponte reais).
+
 ## O que falta
 
 - ~~Descoberta na rede local~~: nucleo feito (ciclo de
