@@ -26,9 +26,16 @@ O que este modulo faz:
 - fechar() encerra todas as sessoes pelo nucleo, fecha as conexoes
   e para de escutar.
 
+Cifragem opcional (ciclo de 20/12/2026 06:42): quem chama pode passar
+fabrica_aperto=, um callable(endereco) que devolve um ApertoDeMao novo
+de vd_cripto_sessao (com o assinador do vinculo deste aparelho) pra
+cada conexao; ai o aceite faz o aperto pelo vd_canal_cifrado ANTES de
+qualquer mensagem de sessao, e dai em diante tudo viaja lacrado — o
+login e os quadros nunca aparecem em claro no fio. Aperto que falha
+encerra aquela conexao com o motivo aperto_falhou, sem tocar nas
+outras. Sem fabrica_aperto=, o comportamento e o de antes, em claro.
+
 O que este modulo NAO faz:
-- nao cifra o canal: a cifragem de ponta a ponta continua sendo a
-  frente do transporte (vd_cripto_sessao), ligada numa rodada futura;
 - nao captura tela nem codifica video: quem chama publicar_quadro()
   no ServidorSessao e o integrador, e os quadros saem por aqui;
 - nao decide nada de login, codec ou permissao: isso e do nucleo.
@@ -72,11 +79,15 @@ _AQUI = pathlib.Path(__file__).resolve().parent
 _enq = _carregar("vd_enquadramento", _AQUI / ".." / "fundacao" /
                  "vd_enquadramento.py", _AQUI / "vd_enquadramento.py")
 _ses = _carregar("vd_servidor_sessao", _AQUI / "vd_servidor_sessao.py")
+_canal = _carregar("vd_canal_cifrado", _AQUI / ".." / "transporte" /
+                   "vd_canal_cifrado.py")
 
 enquadrar = _enq.enquadrar
 LeitorQuadros = _enq.LeitorQuadros
 ErroQuadro = _enq.ErroQuadro
 ServidorSessao = _ses.ServidorSessao
+CanalCifrado = _canal.CanalCifrado
+ErroCanalCifrado = _canal.ErroCanalCifrado
 
 TETO_PACOTE_PADRAO = 4 * 1024 * 1024
 _INTERVALO_ENVIO_S = 0.02
@@ -86,12 +97,53 @@ class ErroSessaoTcp(ValueError):
     pass
 
 
+class _QuadrosTcp:
+    """Transporte de quadros pro CanalCifrado sobre o soquete aceito.
+
+    enviar() enquadra e manda; receber() junta pedacos partidos com o
+    LeitorQuadros e devolve um quadro por vez, ou None quando o
+    servidor esta parando ou o par some.
+    """
+
+    def __init__(self, soquete, teto_pacote, deve_parar):
+        self._soquete = soquete
+        self._teto = int(teto_pacote)
+        self._deve_parar = deve_parar
+        self._leitor = LeitorQuadros()
+        self._fila = []
+        self._trava = threading.Lock()
+
+    def enviar(self, corpo):
+        if len(corpo) > self._teto:
+            raise ErroCanalCifrado("pacote acima do teto do canal")
+        with self._trava:
+            self._soquete.sendall(enquadrar(bytes(corpo)))
+
+    def receber(self):
+        while not self._fila:
+            if self._deve_parar():
+                return None
+            try:
+                pedaco = self._soquete.recv(65536)
+            except socket.timeout:
+                continue
+            except OSError:
+                return None
+            if not pedaco:
+                return None
+            self._fila.extend(self._leitor.receber(pedaco))
+        pacote = self._fila.pop(0)
+        if len(pacote) > self._teto:
+            raise ErroCanalCifrado("pacote acima do teto do canal")
+        return pacote
+
+
 class ServidorSessaoTcp:
     """Sobe o ServidorSessao (nucleo) em TCP enquadrado."""
 
     def __init__(self, servidor=None, *, endereco="127.0.0.1", porta=0,
                  config=None, teto_pacote=TETO_PACOTE_PADRAO,
-                 backlog=16):
+                 backlog=16, fabrica_aperto=None):
         if servidor is not None and config is not None:
             raise ErroSessaoTcp("passe o servidor ou a config, nao os dois")
         if not endereco:
@@ -100,6 +152,9 @@ class ServidorSessaoTcp:
             raise ErroSessaoTcp("porta fora da faixa")
         if int(teto_pacote) <= 0:
             raise ErroSessaoTcp("teto do pacote deve ser positivo")
+        if fabrica_aperto is not None and not callable(fabrica_aperto):
+            raise ErroSessaoTcp("fabrica_aperto deve ser chamavel")
+        self.fabrica_aperto = fabrica_aperto
         self.servidor = servidor or ServidorSessao(config)
         self.endereco = endereco
         self.porta = int(porta)
@@ -196,19 +251,89 @@ class ServidorSessaoTcp:
             self._registrar_erro(endereco, "servidor_cheio")
             self._soltar(cli)
             return
+        def _encerrar_sessao():
+            if sessao.estado == "encerrada":
+                return
+            if sessao.estado == "aguardando_login":
+                sessao._encerrar("conexao_caiu")
+            else:
+                sessao.tratar({"tipo": "encerrar"})
+                if sessao.estado != "encerrada":
+                    sessao._encerrar("conexao_caiu")
+
+        canal = None
+        if self.fabrica_aperto is not None:
+            try:
+                aperto = self.fabrica_aperto(endereco)
+            except Exception:
+                aperto = None
+            if aperto is not None:
+                quadros = _QuadrosTcp(
+                    cli, self.teto_pacote,
+                    lambda: self._parar.is_set())
+                canal = CanalCifrado(aperto, quadros.enviar,
+                                     quadros.receber)
+                try:
+                    canal.aceitar()
+                except (ErroCanalCifrado, ValueError, OSError):
+                    canal = None
+            if canal is None:
+                self._registrar_erro(endereco, "aperto_falhou")
+                _encerrar_sessao()
+                self._soltar(cli)
+                return
         parar_envio = threading.Event()
 
         def _empurrar():
             while not parar_envio.is_set():
                 for msg in sessao.drenar_saida():
                     try:
-                        self._enviar(cli, trava_envio, msg)
-                    except OSError:
+                        if canal is not None:
+                            corpo = json.dumps(
+                                msg, ensure_ascii=False,
+                                separators=(",", ":")).encode("utf-8")
+                            with trava_envio:
+                                canal.enviar(corpo)
+                        else:
+                            self._enviar(cli, trava_envio, msg)
+                    except (OSError, ErroCanalCifrado, ValueError):
                         return
                 parar_envio.wait(_INTERVALO_ENVIO_S)
 
         fio_envio = threading.Thread(target=_empurrar, daemon=True)
         fio_envio.start()
+        if canal is not None:
+            try:
+                while not self._parar.is_set():
+                    try:
+                        dados = canal.receber()
+                    except ErroCanalCifrado:
+                        self._registrar_erro(endereco, "canal_invalido")
+                        break
+                    if dados is None:
+                        break
+                    if len(dados) > self.teto_pacote:
+                        self._registrar_erro(endereco,
+                                             "pacote_muito_grande")
+                        break
+                    try:
+                        msg = json.loads(dados.decode("utf-8"))
+                    except (ValueError, UnicodeDecodeError):
+                        msg = None
+                    if not isinstance(msg, dict) or "tipo" not in msg:
+                        self._registrar_erro(endereco,
+                                             "mensagem_invalida")
+                        break
+                    sessao.tratar(msg)
+                    if sessao.estado == "encerrada":
+                        parar_envio.wait(0.1)
+                        break
+            finally:
+                parar_envio.set()
+                _encerrar_sessao()
+                canal.fechar()
+                self._soltar(cli)
+            return
         leitor = LeitorQuadros()
         try:
             while not self._parar.is_set():
