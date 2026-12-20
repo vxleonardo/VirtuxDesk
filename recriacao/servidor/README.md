@@ -296,8 +296,9 @@ moldura de 4 bytes (tamanho em big-endian). Validado localmente com
 21 verificações antes de subir, incluindo dois clientes TCP de
 verdade em localhost trocando um pacote intacto pelo relé.
 ~~Falta: ligar o pareamento do servidor de encontro direto neste
-módulo~~: feito (ciclo de 20/12/2026 15:42, seção seguinte). Falta
-só o transporte UDP do relé.
+módulo~~: feito (ciclo de 20/12/2026 15:42, seção seguinte).
+~~Falta só o transporte UDP do relé~~: feito (ciclo de
+20/12/2026 16:02, seção própria abaixo).
 
 ## Ligação do pareamento do encontro ao relé
 
@@ -406,3 +407,24 @@ fabrica: `recriacao/captura/vd_captura_dxgi_windows.py`, e a fabrica
 padrao agora tenta DXGI antes do GDI; politica validada localmente
 com api falsa (21 verificacoes), camada COM real pendente de prova
 no Windows. Falta: libvpx/FFmpeg atrás da fábrica do codificador.
+
+## Transporte UDP do relé
+
+Arquivo: `vd_servidor_rele_udp.py` (um arquivo só, sem
+dependências), escrito do zero a partir desta pendência e da
+ESPEC-02. `ServidorReleUdp(rele, transporte=...)` é a volta por
+datagrama em torno do mesmo `ServidorRele`, sem regra duplicada: no
+desenho original o relé é TCP (21117) e o UDP 21116 é do encontro,
+então esta volta é uma extensão da recriação. Um datagrama carrega
+uma mensagem JSON: `apresentar` amarra a origem (IP, porta) ao lado
+da sessão e anexa o transporte (outra origem tentando o mesmo
+aparelho é recusada, não sequestra), `dados` com `dados_b64` só vale
+da origem amarrada e o pacote opaco sai como datagrama pro outro
+lado pelos contadores do núcleo, e `sair` encerra pros dois.
+Datagrama inválido, acima do teto ou com campo de segredo é contado
+e descartado sem derrubar os outros. Transporte de datagramas
+injetável; o padrão `SoqueteUdpReal` usa soquete UDP de verdade.
+Validado localmente com 13 verificações sobre o `ServidorRele`
+real (apresentação dos dois lados, pacote intacto de A pra B,
+sequestro recusado, sair encerrando); prova com UDP de verdade
+fica pra máquina do prestador (UDP bloqueado neste ambiente).
