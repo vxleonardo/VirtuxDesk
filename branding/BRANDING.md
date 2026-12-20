@@ -1726,3 +1726,10 @@ Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escal
 ## 20/12/2026 08:52 - ciclo (c): duracao maxima da sessao do assistente
 - Novo `recriacao/assistente/vd_assistente_duracao.py` (original, ESPEC-04): teto local de tempo corrido da sessao do assistente (15 a 2880 min, padrao 480, ligado por padrao), aviso de 1 a 60 min antes e encerramento consumido uma unica vez, inspirado no teto de duracao e no timeout configuravel do TeamViewer (teamviewer.com); diferente da inatividade, mede o relogio desde o inicio; estado fora do repo, sem ler a chave. 24 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
 - Commits: codigo 73cc9bb2478c02862720793369ec6ab34a6dc7be, README a4c977c61a807af03291130f46ed9331f5141483.
+
+## Ciclo 20/12/2026 09:02 — rodada (d) recriação: codificador do servidor
+
+- Pesquisa: Chromium Remoting/VPX e WebCodecs na prática (linkzy.dev): quadro-chave é decisão do emissor, delta sem chave anterior trava o receptor, e a troca de codec fecha e reabre o backend.
+- Mudança: novo `recriacao/servidor/vd_servidor_codificador.py` (original, ESPEC-03 §3/§6), atrás da captura do servidor de sessão: valida o bruto BGRA, decide chave (primeiro, intervalo, pedido, resolução e codec), pula quadro idêntico sem gastar sequência, backend injetável com falha fechada pra comprimido sem fábrica e backend cru CRU no formato do decodificador do cliente. 19 verificações locais passaram, incluindo interop com o decodificador real.
+- Commits: código 8e243f6011a887928f7a9f79481f696bfc95ee66, README 2dd60885d3d9b0e1c95104bde314cd62528458dd.
+- Build: nenhum disparado (só segunda 21/12). Nenhuma alteração visual (pausa do design).
