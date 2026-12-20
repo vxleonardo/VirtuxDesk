@@ -1580,3 +1580,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Pesquisa: checklist pos-sessao de suporte remoto (jeilyantigua.github.io, Remote Desktop Support Checklist; TeamViewer Tensor, auditability/event log em teamviewer.com): registrar notas e resolucao, confirmar a desconexao e revogar acesso temporario antes de dar o atendimento por encerrado.
 - Novo `recriacao/assistente/vd_assistente_fechamento.py` (original, da ESPEC-04): lista curta do fim da sessao (resumo, notas, pendencias, passagem como aviso, consentimento encerrado e desconexao), obrigatorios pendentes bloqueiam, `pode_fechar()` so de consulta, `fechar()` so com tudo obrigatorio feito, estado em `assistente-fechamento.json` no diretorio de dados do usuario, fora do repo, texto com cara de segredo recusado e o modulo nunca le a chave. Testado localmente: 21 verificacoes passaram.
 - Commits: codigo 0682d48, README b7f8757. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+
+## 20/12/2026 04:22 — ciclo (d) recriacao: assinatura ligada no registrar do encontro
+- Pesquisa: ESPEC-RECRIACAO-02 secao 6 (modelo de confianca do encontro): vinculo ID+chave assinado pela raiz vira prova, nao declaracao.
+- `vd_servidor_encontro.py`: ServidorEncontro aceita assinatura= ou assinar=/verificar=; registrar ok devolve vinculo_assinado, recusado nao emite, falha ao assinar fica em ultimo_erro_assinatura sem derrubar o registro e sem assinador a resposta e a de antes. Testado localmente: 16 verificacoes passaram.
+- Commits: codigo 6f2c74d, README 68d65da. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
