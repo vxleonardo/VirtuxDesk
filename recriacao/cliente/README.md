@@ -15,7 +15,8 @@ Arquivos: `vd_cliente_sessao.py` (o núcleo, sem dependências),
 `vd_cliente_sessao_tcp.py` (o transporte TCP real do núcleo),
 `vd_cliente_reconexao.py` (destino do encontro/relay e reconexão),
 `vd_cliente_decodificador.py` (vídeo), `vd_cliente_cursor.py`
-(cursor) e `vd_cliente_audio.py` (áudio).
+(cursor), `vd_cliente_audio.py` (áudio) e
+`vd_cliente_renderizacao.py` (renderização).
 
 ## O que faz
 
@@ -93,7 +94,19 @@ tcp.encerrar()
 
 ## O que falta
 
-- Renderização na interface.
+- Ligar bibliotecas reais de codec (libvpx/FFmpeg no vídeo,
+  libopus no áudio) atrás das fábricas injetáveis.
+- ~~Renderização na interface~~: feita (ciclo de 20/12/2026
+  08:02): `vd_cliente_renderizacao.py` decide onde e em que
+  tamanho o quadro bruto aparece — modos ajustar (proporção com
+  faixas), original (1:1 com recorte), esticar (preenche tudo) e
+  inteiro (maior fator inteiro), no espírito do View Mode do
+  AnyDesk; quadro validado (BGRA, pixels exatos, segredo
+  recusado), superfície injetável com padrão dry-run que só
+  registra metadados, cursor traduzido pro referencial da tela
+  e `ponto_para_remoto()` pro clique voltar certo (ponto na
+  faixa devolve None). A superfície real (Flutter/textura)
+  entra atrás da injeção na máquina do prestador.
 - ~~Áudio~~: feito (ciclo de 20/12/2026 07:42): `vd_cliente_audio.py`
   com fila de jitter que reordena pacotes fora de ordem, descarta
   duplicado/atrasado, oculta o buraco quando a fila passa da
@@ -188,3 +201,12 @@ jitter, OPUS sem fábrica falhando fechado e via fábrica injetável,
 volume 0 silenciando, mudo/desligado, taxa/canais/codec/hex
 inválidos, segredo recusado, troca de formato e drenagem final
 com buraco. 22 verificações passaram.
+
+Renderização validada localmente antes de subir: letterbox do
+ajustar, original com recorte e menor que a tela, esticar,
+inteiro 2x e fallback, dimensões/modo inválidos, dry-run,
+ponto de volta no centro, na faixa e fora, cursor
+traduzido/invisível, pixels divergentes, formato inválido,
+segredo recusado, superfície injetável, superfície que
+explode encerrando fechado e troca de modo/resize
+recalculando. 28 verificações passaram.
