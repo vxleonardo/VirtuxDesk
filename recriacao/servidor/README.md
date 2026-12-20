@@ -130,8 +130,22 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
   Assinador e verificador sao injetaveis (a ligacao com a chave de
   identidade real entra na montagem do programa). 29 verificacoes
   locais passaram, incluindo lacre nos dois sentidos e impressao
-  digital igual dos dois lados. Falta ligar a troca na volta
-  TCP/UDP do encontro.
+  digital igual dos dois lados. A troca foi ligada nas voltas
+  TCP/UDP no ciclo de 20/12/2026 20:22: o ServidorEncontro aceita
+  canal_assinar=/fabrica_canal=; na volta TCP cada conexao abre com
+  kx_parametros, a primeira linha tem que ser a kx_troca e dai em
+  diante tudo viaja no envelope lacrado de
+  `recriacao/transporte/vd_encontro_canal_volta.py`, inclusive os
+  avisos pelo escritor do aparelho (adaptador que lacra); na volta
+  UDP a troca e por origem (kx_pedir -> kx_parametros -> kx_troca
+  -> kx_pronto) e respostas e avisos saem lacrados. Claro fora da
+  troca recebe canal_obrigatorio e pacote lacrado invalido encerra
+  (TCP) ou e recusado (UDP); sem chave configurada, as duas voltas
+  seguem em claro como antes. 24 verificacoes locais passaram
+  (TCP real em localhost, UDP com transporte falso, regressao do
+  modo em claro nas duas voltas). Falta so a prova com a chave de
+  identidade real na montagem do programa e com aparelhos de
+  verdade na maquina do prestador.
 - ~~**Atalho de mesma rede** (endereço local quando os dois estão na
   mesma LAN)~~: feito (ciclo de 20/12/2026 20:02,
   `vd_servidor_rede_local.py` + ramos no `vd_servidor_encontro.py`):
