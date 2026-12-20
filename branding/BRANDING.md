@@ -1411,3 +1411,10 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/common.dart` — auditoria de consistência dos campos: no tema claro o `inputDecorationTheme` valia só pra `isDesktop`, enquanto no escuro valia pra desktop e web desktop; a web clara ficava sem o fluxo vd dos campos (preenchimento, borda vd e anel lima) e caia no padrão genérico. Condição igualada nos dois temas. Sem layout, opção, chave ou FFI alterados; nenhum botão novo.
 - Commit: 1e060551eb7dac4c8a9e743546715b4c98a447e5
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário 19/12/2026 23:12 — rodada (c) admin/assistente
+
+- Pesquisa: TeamViewer/AnyDesk e guias de IA em suporte remoto 2026: conteúdo da sessão só sai pro provedor com controle de privacidade e consentimento de quem atende.
+- Mudança: novo `recriacao/assistente/vd_assistente_privacidade.py` (original, da ESPEC-04) — portão de envio do assistente: acha CPF, cartão, chave de API e senha no texto, bloqueia (padrão) ou mascara pela política do painel, e exige o consentimento desta sessão, que acaba junto com ela; política no diretório de dados do usuário, fora do repo. 17 verificações locais passaram. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
+- Commit: e487b185a3d7ba0baf34ab8a11754cc82b1eeab9
+- Build: nenhum disparado (só segunda 21/12).
