@@ -133,8 +133,31 @@ validada e a lista de sessões pro gerenciador de conexões. Senha e
 prova nunca entram na auditoria. Validado localmente com 27
 verificações antes de subir (login, freio, aprovação, somente-ver,
 fallback de codec, quadros por monitor e limite de sessões).
-Falta: transporte TCP real ligando este núcleo, captura/encoder de
-verdade atrás das injeções, e a cifragem de ponta a ponta.
+Falta: captura/encoder de verdade atrás das injeções e a cifragem
+de ponta a ponta. O transporte TCP real deste núcleo mora em
+`vd_servidor_sessao_tcp.py` (seção seguinte).
+
+## Transporte TCP do servidor de sessão
+
+Arquivo: `vd_servidor_sessao_tcp.py` (escrito do zero a partir da
+ESPEC-01 §3.2 e da ESPEC-02 §5.2), a volta de rede do núcleo acima:
+escuta num endereço/porta, uma fio por conexão, cada mensagem
+enquadrada por `vd_enquadramento` com corpo JSON que o núcleo
+entende. A saída da sessão (respostas de `tratar()` e os quadros de
+`publicar_quadro()`) sai pela mesma conexão, na ordem de emissão,
+por uma fio de envio que drena a fila da sessão. Mensagem que não é
+JSON, não é objeto ou estoura o teto do pacote (padrão 4 MiB) recebe
+um erro simples e só aquela conexão fecha; servidor cheio recusa a
+conexão nova sem tocar nas abertas; quando o par some, a sessão é
+encerrada no núcleo com o motivo `conexao_caiu`, sem sessao fantasma
+na lista do gerenciador. Validado localmente com 17 verificações
+antes de subir, com clientes TCP de verdade em localhost (login
+completo por sal+desafio, test_delay, quadro só do monitor atual,
+prova errada, JSON inválido, quadro partido, queda abrupta e
+servidor cheio).
+Falta: a cifragem de ponta a ponta neste canal (frente do
+`vd_cripto_sessao`) e o cliente TCP simétrico ligando o cliente de
+sessão recriado.
 
 ## Servidor de relé de tráfego (o nosso hbbr)
 
