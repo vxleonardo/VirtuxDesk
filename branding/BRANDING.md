@@ -1771,3 +1771,9 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Mudanca: novo `recriacao/assistente/vd_assistente_aparelhos.py` (original, da ESPEC-04): lista local no diretorio de dados do usuario, fora do repo — modo aberto (padrao) ou restrito (so permitidos), bloqueio vence permissao, teto de 200 por lista, motivo/rotulo com cara de segredo recusados, `pode_agir()` so consulta e arquivo com campo de segredo ignorado; o modulo nunca le a chave nem chama o provedor. 21 verificacoes locais passaram. README do assistente atualizado (item 51). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo dd613ed, README 154ea98.
 - Build: nenhum disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 10:42 — rodada (d) recriação: backend libvpx/FFmpeg do codificador
+
+- Pesquisa: documentação do libvpx/FFmpeg (ffmpeg.org, lista ffmpeg-devel; webm/libvpx vpx_encoder.h): VP9 em tempo real usa deadline realtime, lag desligado e o quadro-chave forçado é o flag VPX_EFLAG_FORCE_KF.
+- Mudança: novo `recriacao/servidor/vd_servidor_codec_real.py` (original, ESPEC-03 §3/§6): FabricaCodecReal atrás do CodificadorServidor — conversão BGRA->I420 pura, comando FFmpeg por codec em tempo real, chave forçada reiniciando o processo, executor injetável com padrão falhando fechado sem ffmpeg. 30 verificações locais passaram, incluindo interop com o codificador real. Nenhuma função/opção/chave/FFI do produto alterada; nenhuma alteração visual no fork (pausa do design).
+- Build: nenhum disparado (só segunda 21/12).
