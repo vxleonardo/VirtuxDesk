@@ -18,6 +18,14 @@ O que este servidor faz:
   endereço público do outro;
 - pareamento de relay: código curto de uso único, com prazo, que junta
   os dois lados de uma sessão quando a conexão direta não fecha;
+- trava do relé nomeado (ESPEC-02 §4.4): quando o pedido de relay
+  nomeia um servidor de relay (campo "rele" no relay_criar), o
+  mediador só aceita se ele mesmo tiver oferecido aquele relé
+  recentemente — a regra mora em vd_servidor_rele_oferta.OfertasRele,
+  alimentada pelo parâmetro rele_sugerido= (ou ofertas_rele=) da
+  montagem; relé não oferecido, oferta vencida ou endereço inválido
+  recusa sem criar código nenhum. Pedido sem nomear relé segue como
+  antes;
 - atalho de mesma rede (ESPEC-02 §4.2 passo 6): quando o servidor
   observou o mesmo IP público nas conexões dos dois lados, em vez de
   coordenar o furo ele pede o endereço local do alvo
@@ -98,6 +106,11 @@ try:
 except ImportError:  # módulo vizinho indisponível: sem atalho de LAN
     AtalhoMesmaRede = None
 
+try:
+    from vd_servidor_rele_oferta import OfertasRele
+except ImportError:  # módulo vizinho indisponível: sem trava de oferta
+    OfertasRele = None
+
 
 def _carregar(nome, *caminhos):
     """Importa pelo nome; se falhar, carrega do caminho indicado.
@@ -161,10 +174,11 @@ class Aparelho:
 class CodigoRelay:
     """Um código de pareamento de relay aguardando o segundo lado."""
 
-    def __init__(self, criador_id, sessao, ttl):
+    def __init__(self, criador_id, sessao, ttl, rele=None):
         self.criador_id = criador_id
         self.sessao = sessao
         self.expira_em = time.monotonic() + ttl
+        self.rele = rele  # relé nomeado e validado na criação (ou None)
 
 
 class _EscritorCanal:
@@ -218,7 +232,8 @@ class ServidorEncontro:
                  persistencia=None, caminho_persistencia=None,
                  intervalo_salvar=5.0, assinatura=None, assinar=None,
                  verificar=None, teste_nat=None, rede_local=None,
-                 canal_assinar=None, fabrica_canal=None):
+                 canal_assinar=None, fabrica_canal=None,
+                 ofertas_rele=None, rele_sugerido=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -257,6 +272,18 @@ class ServidorEncontro:
         if rede_local is None and AtalhoMesmaRede is not None:
             rede_local = AtalhoMesmaRede()
         self.rede_local = rede_local
+        # Trava do relé nomeado (§4.4): instância injetável; sem ela,
+        # nasce uma vazia e a montagem oferece os relés dela com
+        # rele_sugerido= (um endereço ou uma lista). Sem módulo vizinho,
+        # fica None e nomear relé responde oferta indisponível.
+        if ofertas_rele is None and OfertasRele is not None:
+            ofertas_rele = OfertasRele()
+        self.ofertas_rele = ofertas_rele
+        if rele_sugerido is not None and self.ofertas_rele is not None:
+            if isinstance(rele_sugerido, (list, tuple)):
+                self.ofertas_rele.oferecer_varios(rele_sugerido)
+            else:
+                self.ofertas_rele.oferecer(rele_sugerido)
         # Canal cifrado com o aparelho (injetável): `canal_assinar` é
         # o assinador da chave de identidade do servidor sobre a
         # mensagem canônica da troca; `fabrica_canal` devolve um canal
@@ -606,7 +633,21 @@ class ServidorEncontro:
                     "resultado": "controlador_offline"}
         return {"tipo": "endereco_local_resposta", "resultado": "ok"}
 
-    def relay_criar(self, aparelho):
+    def relay_criar(self, aparelho, mensagem=None):
+        # Relé nomeado (§4.4): só entra se o mediador ofereceu esse
+        # relé há pouco; a recusa sai sem criar código nenhum.
+        rele = None
+        if mensagem is not None:
+            nomeado = mensagem.get("rele")
+            if nomeado is None:
+                nomeado = mensagem.get("relay")
+            if nomeado is not None:
+                if self.ofertas_rele is None:
+                    return {"tipo": "relay_resposta",
+                            "resultado": "oferta_rele_indisponivel"}
+                ok, motivo, rele = self.ofertas_rele.validar(nomeado)
+                if not ok:
+                    return {"tipo": "relay_resposta", "resultado": motivo}
         codigo = "".join(secrets.choice(ALFABETO_CODIGO)
                          for _ in range(TAMANHO_CODIGO_RELAY))
         while codigo in self.codigos_relay:
@@ -614,10 +655,13 @@ class ServidorEncontro:
                              for _ in range(TAMANHO_CODIGO_RELAY))
         sessao = uuid.uuid4().hex
         self.codigos_relay[codigo] = CodigoRelay(aparelho.id, sessao,
-                                                 self.ttl_relay)
-        return {"tipo": "relay_codigo", "codigo": codigo,
-                "sessao": sessao,
-                "expira_em_segundos": int(self.ttl_relay)}
+                                                 self.ttl_relay, rele)
+        resposta = {"tipo": "relay_codigo", "codigo": codigo,
+                    "sessao": sessao,
+                    "expira_em_segundos": int(self.ttl_relay)}
+        if rele is not None:
+            resposta["rele"] = rele
+        return resposta
 
     async def relay_entrar(self, aparelho, mensagem):
         """O segundo lado apresenta o código: pareia ou recusa.
@@ -651,6 +695,9 @@ class ServidorEncontro:
             "par": criador.id,
             "chave_publica_par": criador.chave_publica,
         }
+        if registro.rele is not None:
+            pareado_criador["rele"] = registro.rele
+            pareado_segundo["rele"] = registro.rele
         await self.enviar(criador.escritor, pareado_criador)
         return pareado_segundo
 
@@ -770,7 +817,7 @@ class ServidorEncontro:
                         escritor,
                         self.testar_nat(aparelho, mensagem, endereco))
                 elif tipo == "relay_criar":
-                    await self.enviar(escritor, self.relay_criar(aparelho))
+                    await self.enviar(escritor, self.relay_criar(aparelho, mensagem))
                 elif tipo == "relay_entrar":
                     await self.enviar(escritor,
                                       await self.relay_entrar(aparelho,
