@@ -18,6 +18,14 @@ especificação; a implementação é nova.
   os pacotes que forem completando. Este mesmo enquadramento é a peça
   que faltava na frente de fundação comum da fila de recriação.
 
+- **`vd_cripto_sessao.py`** — o aperto de mao seguro que roda sobre
+  o transporte escolhido antes da sessao: vinculo ID+chave assinado
+  conferido por verificador injetavel (falha fechada), pares efemeros
+  X25519 (RFC 7748, vetor oficial conferido), chave de sessao por
+  HKDF-SHA256 (RFC 5869) sobre o segredo e a transcricao do aperto,
+  nonces sem repeticao, prazo, lacre autenticado por HMAC e impressao
+  digital curta pra conferencia; a chave nunca aparece em visao/log.
+
 - **`vd_encontro.py`** — a máquina de estados do cliente de encontro
   (o lado do aparelho na conversa com o servidor de rendezvous):
   registro de chave (`RegisterPk`, com tratamento de UUID que não
@@ -66,13 +74,10 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   relay forçado, atalho de mesma rede, alvo offline, conflito de UUID
   com renovação e `request_pk` repetindo o registro de chave.
 
-45 verificações, todas passando.
+45 verificações, todas passando. A cripto de sessao somou 15 verificações locais (vetores RFC 7748/5869, aperto completo entre os dois lados, lacre ida e volta, adulteracao recusada, vinculo ruim e ID trocado falhando fechado, chave fora da visao e descarte ao encerrar).
 
 ## O que falta
 
-- **Cripto de sessão**: o aperto de mão seguro (vínculo ID+chave
-  assinado, chave de sessão selada, troca de chaves efêmeras) que roda
-  sobre o transporte escolhido antes da sessão começar.
 - **Transporte real**: soquetes TCP/UDP com o enquadramento, temporizadores
   de keep-alive e reconexão automática do mediador (hoje o cliente só
   expõe `sinalizacao_caiu()` para quem vigia a conexão chamar).
