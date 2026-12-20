@@ -1716,3 +1716,6 @@ Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escal
 
 - Novo `recriacao/transporte/vd_encontro_nat.py` (original, ESPEC-02 + RFC 5780): classifica o mapeamento comparando o endereco publico visto por dois servidores de IPs distintos a partir do mesmo soquete — cone/assimetrico, simetrico (por endereco ou endereco_e_porta) ou desconhecido com falha fechada; previsao de furo entre dois tipos; `TesteNat` com sondagem injetavel, cache de 300 s e falhas contadas. 24 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
 - Commits: codigo ca658f205b94c95fb5d1947762e0cd335699220f, README transporte 70adf0443745547e3556b56fdf3edf9ab1e90e89.
+
+## 20/12/2026 08:32 - ciclo (c): pausas do prestador no assistente
+- Novo `recriacao/assistente/vd_assistente_pausas.py` (original, ESPEC-04): pausa temporaria de pedidos novos do assistente (5 a 480 min, padrao 30, motivo opcional, prorrogar/encerrar, vence sozinha), inspirada em negar sessoes de entrada e no modo foco/nao perturbar; parar nunca e bloqueado; estado fora do repo, sem ler a chave. 18 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
