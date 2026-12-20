@@ -265,6 +265,25 @@ Arquivo: `vd_proxy.py` (original, sem dependencias).
   BackendProxy (ver README da ponte). 33 verificacoes locais
   passaram (nucleo + ponte reais).
 
+## Canal cifrado do encontro
+
+Arquivo: `vd_encontro_canal.py` (original, ESPEC-02 secoes 4.1 e
+5.1). Troca de chaves que cifra o canal entre o aparelho e o
+servidor de encontro quando ha chave de servidor configurada:
+`CanalEncontroServidor` oferece `kx_parametros` (versao, efemera
+X25519 e nonce, com assinatura injetavel sobre a mensagem
+canonica) e `CanalEncontroAparelho` so responde com a `kx_troca`
+se a assinatura conferir pelo verificador injetavel amarrado a
+chave do servidor conhecida; sem assinador o servidor nao
+oferece cifragem e sem verificador o aparelho falha fechado.
+Chave derivada por HKDF-SHA256 sobre o segredo efemero e a
+transcricao, lacre autenticado com contador proprio por direcao
+(o servidor comeca em 2**31+1), pacote adulterado/repetido/fora
+de ordem recusado, prazo e nonce repetido recusados, chave nunca
+em visao/log (so a impressao curta). 29 verificacoes locais
+passaram. Falta ligar a troca na volta TCP/UDP do encontro;
+detalhes no README do servidor.
+
 ## O que falta
 
 - ~~Descoberta na rede local~~: nucleo feito (ciclo de
