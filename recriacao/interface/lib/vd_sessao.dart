@@ -61,8 +61,8 @@ String? vdRotuloSelo(VdSegurancaConexao seguranca) {
 /// Cor do selo: lima quando segura, vdWarn quando insegura.
 Color? vdCorSelo(VdSegurancaConexao seguranca) {
   return switch (seguranca) {
-    VdSegurancaConexao.segura => VdColors.lime,
-    VdSegurancaConexao.insegura => VdColors.warn,
+    VdSegurancaConexao.segura => VdCores.lima,
+    VdSegurancaConexao.insegura => VdCores.aviso,
     VdSegurancaConexao.desconhecida => null,
   };
 }
@@ -116,7 +116,7 @@ class VdJanelaSessao extends StatelessWidget {
       VdEstadoAreaRemota.ativa => areaRemota,
     };
     return ColoredBox(
-      color: VdColors.darkSurface,
+      color: VdCores.superficieEscura,
       child: Column(
         children: <Widget>[
           if (!telaCheia)
@@ -162,7 +162,7 @@ class VdBarraAbasSessao extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: VdColors.petrolDeep,
+      color: VdCores.petroleoProfundo,
       child: Row(
         children: <Widget>[
           for (int i = 0; i < abas.length; i++)
@@ -170,14 +170,14 @@ class VdBarraAbasSessao extends StatelessWidget {
               onTap: () => onSelecionar?.call(i),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: VdSpacing.md,
-                  vertical: VdSpacing.sm,
+                  horizontal: VdEspacamentos.m,
+                  vertical: VdEspacamentos.p,
                 ),
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
                       color: i == abaAtiva
-                          ? VdColors.lime
+                          ? VdCores.lima
                           : Colors.transparent,
                       width: 2,
                     ),
@@ -195,21 +195,21 @@ class VdBarraAbasSessao extends StatelessWidget {
                           color: vdCorSelo(abas[i].seguranca),
                         ),
                       ),
-                    const SizedBox(width: VdSpacing.xs),
+                    const SizedBox(width: VdEspacamentos.pp),
                     Text(
                       abas[i].nomeDispositivo,
                       style: const TextStyle(
-                        fontFamily: VdType.fontFamily,
-                        color: VdColors.textOnDark,
+                        fontFamily: VdTipografia.familiaFonte,
+                        color: VdCores.textoSobreEscuro,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     if (abas[i].naoLidasChat > 0) ...<Widget>[
-                      const SizedBox(width: VdSpacing.xs),
+                      const SizedBox(width: VdEspacamentos.pp),
                       CircleAvatar(
                         radius: 8,
-                        backgroundColor: VdColors.error,
+                        backgroundColor: VdCores.erro,
                         child: Text(
                           '${abas[i].naoLidasChat}',
                           style: const TextStyle(
@@ -223,7 +223,7 @@ class VdBarraAbasSessao extends StatelessWidget {
                       IconButton(
                         iconSize: 14,
                         icon: const Icon(Icons.close,
-                            color: VdColors.textOnDark),
+                            color: VdCores.textoSobreEscuro),
                         onPressed: () => onFechar!.call(i),
                       ),
                   ],
@@ -249,7 +249,7 @@ class VdSeloConexao extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Icon(Icons.shield, size: 14, color: vdCorSelo(seguranca)),
-        const SizedBox(width: VdSpacing.xs),
+        const SizedBox(width: VdEspacamentos.pp),
         Text(rotulo),
       ],
     );
@@ -355,10 +355,10 @@ class VdBarraSessao extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!estado.visivel) return const SizedBox.shrink();
     return Container(
-      margin: const EdgeInsets.all(VdSpacing.sm),
+      margin: const EdgeInsets.all(VdEspacamentos.p),
       decoration: BoxDecoration(
-        color: VdColors.darkSurface,
-        borderRadius: VdRadius.cardAll,
+        color: VdCores.superficieEscura,
+        borderRadius: VdRaios.cartaoBordas,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -372,10 +372,10 @@ class VdBarraSessao extends StatelessWidget {
                     icon: Icon(
                       botao.icone,
                       color: botao == VdBotaoBarra.fechar
-                          ? VdColors.error
+                          ? VdCores.erro
                           : botao == VdBotaoBarra.gravar && gravando
-                              ? VdColors.error
-                              : VdColors.textOnDark,
+                              ? VdCores.erro
+                              : VdCores.textoSobreEscuro,
                     ),
                     onPressed: () => onBotao?.call(botao),
                   ),
@@ -385,7 +385,7 @@ class VdBarraSessao extends StatelessWidget {
                       top: 2,
                       child: CircleAvatar(
                         radius: 7,
-                        backgroundColor: VdColors.error,
+                        backgroundColor: VdCores.erro,
                         child: Text(
                           '$naoLidasChat',
                           style: const TextStyle(
@@ -403,7 +403,7 @@ class VdBarraSessao extends StatelessWidget {
                         'REC',
                         style: TextStyle(
                           fontSize: 8,
-                          color: VdColors.error,
+                          color: VdCores.erro,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -511,11 +511,11 @@ String vdRotuloCaptura(DateTime? ultimaCaptura, DateTime agora) {
 }
 
 /// Estilos e escolhas do menu de exibição (§3.10).
-enum VdEstiloVisualizacao { original, adaptada, personalizada }
+enum VdEstiloVisualizacaoSessao { original, adaptada, personalizada }
 
-enum VdEstiloRolagem { automatica, barra, bordas }
+enum VdEstiloRolagemSessao { automatica, barra, bordas }
 
-enum VdQualidadeImagem { baixa, equilibrada, alta, personalizada }
+enum VdQualidadeImagemSessao { baixa, equilibrada, alta, personalizada }
 
 enum VdCodecVideo { automatico, vp8, vp9, av1, h264, h265 }
 
@@ -529,11 +529,11 @@ List<VdCodecVideo> vdCodecsOferecidos(Set<VdCodecVideo> suportados) {
 
 /// Estado do menu de exibição, sempre vindo da sessão real.
 class VdEstadoExibicao {
-  final VdEstiloVisualizacao estilo;
+  final VdEstiloVisualizacaoSessao estilo;
   final double escalaPersonalizada;
-  final VdEstiloRolagem rolagem;
+  final VdEstiloRolagemSessao rolagem;
   final double espessuraBorda;
-  final VdQualidadeImagem qualidade;
+  final VdQualidadeImagemSessao qualidade;
   final VdCodecVideo codec;
   final bool mostrarCursorRemoto;
   final bool seguirCursorRemoto;
@@ -548,11 +548,11 @@ class VdEstadoExibicao {
   final bool privacidadeSuportada;
 
   const VdEstadoExibicao({
-    this.estilo = VdEstiloVisualizacao.adaptada,
+    this.estilo = VdEstiloVisualizacaoSessao.adaptada,
     this.escalaPersonalizada = 1,
-    this.rolagem = VdEstiloRolagem.automatica,
+    this.rolagem = VdEstiloRolagemSessao.automatica,
     this.espessuraBorda = 8,
-    this.qualidade = VdQualidadeImagem.equilibrada,
+    this.qualidade = VdQualidadeImagemSessao.equilibrada,
     this.codec = VdCodecVideo.automatico,
     this.mostrarCursorRemoto = true,
     this.seguirCursorRemoto = false,
@@ -571,7 +571,7 @@ class VdEstadoExibicao {
 /// O controle de escala só abre no estilo personalizado e o
 /// modo privacidade só entra quando o outro lado suporta.
 bool vdMostrarControleEscala(VdEstadoExibicao e) {
-  return e.estilo == VdEstiloVisualizacao.personalizada;
+  return e.estilo == VdEstiloVisualizacaoSessao.personalizada;
 }
 
 bool vdPrivacidadeDisponivel(VdEstadoExibicao e) => e.privacidadeSuportada;
@@ -615,20 +615,20 @@ class VdPainelAssistenteSessao extends StatelessWidget {
               labelText: 'Pedido pro assistente',
             ),
           ),
-          const SizedBox(height: VdSpacing.sm),
+          const SizedBox(height: VdEspacamentos.p),
           Row(
             children: <Widget>[
               ElevatedButton(onPressed: onAtivar, child: const Text('Ativar')),
-              const SizedBox(width: VdSpacing.sm),
+              const SizedBox(width: VdEspacamentos.p),
               OutlinedButton(onPressed: onParar, child: const Text('Parar')),
-              const SizedBox(width: VdSpacing.sm),
+              const SizedBox(width: VdEspacamentos.p),
               TextButton(
                 onPressed: onEnviarPedido,
                 child: const Text('Enviar pedido'),
               ),
             ],
           ),
-          const SizedBox(height: VdSpacing.sm),
+          const SizedBox(height: VdEspacamentos.p),
           Container(
             constraints: const BoxConstraints(maxHeight: 160),
             child: ListView(
