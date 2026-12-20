@@ -116,7 +116,22 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
   verificações locais passaram, incluindo interoperação por TCP real
   com o ServidorEncontro. Falta só a prova com NAT de verdade na
   máquina do prestador.
-- **Canal cifrado** entre aparelho e servidor.
+- ~~**Canal cifrado** entre aparelho e servidor~~: feito (ciclo de
+  20/12/2026 20:12, `recriacao/transporte/vd_encontro_canal.py`):
+  troca de chaves do canal de sinalizacao com o encontro — o
+  servidor oferece os parametros (`kx_parametros`: versao, efemera
+  X25519 e nonce, tudo assinado pela chave de identidade dele) e o
+  aparelho so segue se a assinatura conferir contra a chave do
+  servidor que ele ja conhece; a chave do canal sai de HKDF-SHA256
+  sobre o segredo efemero e a transcricao, e cada mensagem viaja
+  lacrada com contador proprio por direcao (adulterado, repetido ou
+  fora de ordem recusado). Sem chave de servidor configurada, nao
+  ha troca e o encontro segue em claro, como a ESPEC-02 preve.
+  Assinador e verificador sao injetaveis (a ligacao com a chave de
+  identidade real entra na montagem do programa). 29 verificacoes
+  locais passaram, incluindo lacre nos dois sentidos e impressao
+  digital igual dos dois lados. Falta ligar a troca na volta
+  TCP/UDP do encontro.
 - ~~**Atalho de mesma rede** (endereço local quando os dois estão na
   mesma LAN)~~: feito (ciclo de 20/12/2026 20:02,
   `vd_servidor_rede_local.py` + ramos no `vd_servidor_encontro.py`):
