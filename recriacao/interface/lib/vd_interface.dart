@@ -17,3 +17,4 @@ export 'vd_chat.dart';
 export 'vd_secundarias.dart';
 export 'vd_instalador.dart';
 export 'vd_mobile.dart';
+export 'vd_auditoria.dart';
