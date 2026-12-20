@@ -1423,3 +1423,10 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 
 - Novo `recriacao/interface/lib/vd_mobile.dart` (original, da ESPEC-05 §4): home mobile com abas inferiores e rótulo por aba, conexão com leitura de QR, alerta de golpe com contagem regressiva, compartilhar tela com permissões do Android, barra da sessão mobile, mouse flutuante, ajuda de gestos, configurações em 8 seções e arquivos com um painel por vez. Tokens vd também no mobile, como manda a especificação.
 - Nenhuma função, opção, chave ou FFI do produto alterada; nenhum build disparado (só segunda 21/12).
+
+## Ciclo horário 19/12/2026 23:32 — rodada (c) admin/assistente
+
+- Pesquisa: TeamViewer, comentários/notas de sessão (manual e base de suporte): o prestador escreve durante a sessão e revisa e salva no fim, e as notas entram no relatório da conexão.
+- Mudança: novo `recriacao/assistente/vd_assistente_notas.py` (original, da ESPEC-04) — notas de sessão do assistente no diretório de dados do usuário, fora do repo: adicionar com teto de 500 caracteres e recusa de texto com cara de segredo, listar por sessão, texto simples da sessão pro chamado, limpar só aquela sessão e resumo com totais. Testado localmente: 15 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
+- Nota: rodadas (a) visual e (b) consistência suspensas por ordem do Leozera às 23:32 (design vai mudar por inteiro com referências novas); o ciclo segue só com (c) e (d).
+- Build: nenhum disparado (só segunda 21/12).
