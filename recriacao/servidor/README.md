@@ -117,8 +117,19 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
   com o ServidorEncontro. Falta só a prova com NAT de verdade na
   máquina do prestador.
 - **Canal cifrado** entre aparelho e servidor.
-- **Atalho de mesma rede** (endereço local quando os dois estão na
-  mesma LAN).
+- ~~**Atalho de mesma rede** (endereço local quando os dois estão na
+  mesma LAN)~~: feito (ciclo de 20/12/2026 20:02,
+  `vd_servidor_rede_local.py` + ramos no `vd_servidor_encontro.py`):
+  mesmo IP público observado nas conexões dos dois lados dispara
+  `pedir_endereco_local` ao alvo em vez do furo; a resposta
+  `endereco_local` só vale com pedido vivo do par e endereço mesmo
+  local (RFC 1918, loopback ou link-local, em lista explícita —
+  endereço público declarado como local é recusado) e o controlador
+  recebe o `furo_resposta` do atalho com `mesma_rede`,
+  `endereco_local` e a chave pública do alvo. 19 verificações locais
+  passaram, incluindo interoperação por TCP real com o
+  ServidorEncontro. Sem resposta no prazo, o caminho normal de
+  furo/relay segue valendo pra quem chama.
 
 ## Encontro por UDP
 
@@ -480,3 +491,24 @@ de espectador com cara de segredo é recusado. Validado localmente
 com 10 verificações sobre controlador, ritmo e codificador reais
 (FPS inicial 15 aplicado, subida com atraso bom até o alvo, taxa
 aplicada em destino real e pendência honesta sem destino).
+
+## Atalho de mesma rede (FetchLocalAddr/LocalAddr)
+
+Arquivo: `vd_servidor_rede_local.py` (um arquivo só, sem
+dependências), escrito do zero a partir da ESPEC-02 §4.2 passo 6.
+`AtalhoMesmaRede` guarda os pedidos de endereço local: detecção pelo
+IP público observado pelo servidor nas duas conexões de sinalização
+(o mesmo IP nos dois lados = mesmo NAT/casa; sem observação, sem
+atalho), pedido com identificador e prazo curto (padrão 15 s) e
+resposta validada — pedido vivo do par, identificador conferindo e
+endereço em rede local de verdade (lista explícita RFC 1918,
+127/8, 169.254/16 e locais v6; a lista é explícita porque o
+`is_private` da biblioteca também aceita faixas de documentação,
+que não são LAN). Campo com cara de segredo recusa sem consumir o
+pedido, e o `resumo()` só tem contadores. No `ServidorEncontro`, o
+`pedir_furo` na mesma rede manda `pedir_endereco_local` ao alvo (se
+o canal cair nesse envio, esquece o pedido e cai pro furo normal) e
+o tipo `endereco_local` fecha o atalho entregando o `furo_resposta`
+ao controlador. Validado localmente com 19 verificações, incluindo
+o fluxo completo por TCP real em localhost; a prova com dois
+aparelhos na mesma LAN de verdade fica pra rede do prestador.
