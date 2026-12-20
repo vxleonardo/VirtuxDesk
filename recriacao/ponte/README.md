@@ -179,12 +179,31 @@ nucleo `vd_pares` do transporte).
   backend sem nucleo falha fechado. 21 verificacoes locais no total
   (nucleo + ponte) passaram.
 
+## Backend ligado: proxy (grupo main)
+
+Arquivo: `vd_ponte_proxy.py` (original, sem dependencias alem do
+nucleo `vd_proxy` do transporte).
+
+- BackendProxy com 7 funcoes main_* atras da PonteFFI: estado e
+  visao sincronas; definir proxy, definir/limpar senha, limpar
+  tudo e testar assincronas.
+- Sem nucleo ligado, falha fechado. A senha so entra pela funcao
+  propria, fica so na memoria do nucleo e nunca volta nas
+  respostas (so tem_senha); passar senha junto de
+  main_definir_proxy e recusado antes de tocar no nucleo.
+- O teste delega a sonda injetavel do nucleo; sem sonda, falha
+  fechado (sem_sonda), nunca um ok inventado.
+- Validado com ConfigProxy e PonteFFI reais: definir pela ponte
+  com porta padrao do tipo, senha fora da auditoria da ponte,
+  caminhos trocados recusados e backend sem nucleo fechado.
+  33 verificacoes locais no total (nucleo + ponte) passaram.
+
 ## O que falta
 
-- Das funcoes main da especificacao, proxy e servidor de API
-  seguem pendentes: dependem de nucleos que ainda nao existem na
-  recriacao. Pares recentes/favoritos foram ligados (secao acima). A grade de permissoes do CM
-  e a descoberta LAN ja foram ligadas (secoes acima).
+- Das funcoes main da especificacao, resta so o servidor de API:
+  depende de um nucleo que ainda nao existe na recriacao. Pares
+  recentes/favoritos, a descoberta LAN e o proxy foram ligados
+  (secoes acima). A grade de permissoes do CM ja foi ligada.
 - Transporte de eventos em tempo real pra tela (hoje é fila local
   com cursor, igual ao padrão das outras pontes da recriação).
 - Geração dos vínculos Dart/Rust equivalentes quando a interface
