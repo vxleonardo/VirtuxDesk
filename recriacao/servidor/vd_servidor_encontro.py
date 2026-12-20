@@ -17,7 +17,13 @@ O que este servidor faz:
   confirmação dele e libera os dois lados ao mesmo tempo, cada um com o
   endereço público do outro;
 - pareamento de relay: código curto de uso único, com prazo, que junta
-  os dois lados de uma sessão quando a conexão direta não fecha.
+  os dois lados de uma sessão quando a conexão direta não fecha;
+- teste de NAT assistido (ESPEC-02 §3.4): o aparelho pede com
+  {"tipo": "testar_nat", "sonda": ..., "destino": ...} e recebe em
+  `nat_resposta` o endereço público observado NESTA conexão (nunca o
+  declarado), com a classificação cone/simétrico quando já há
+  observações de destinos distintos — a regra mora em
+  vd_servidor_nat.TesteNatServidor.
 
 Persistência: com um caminho de dados (argumento --persistencia ou o
 parâmetro de mesmo nome), os vínculos ID -> uuid/chave são carregados
@@ -60,6 +66,11 @@ try:
 except ImportError:  # módulo vizinho indisponível: registro sem assinatura
     AssinaturaVinculo = None
 
+try:
+    from vd_servidor_nat import TesteNatServidor
+except ImportError:  # módulo vizinho indisponível: sem teste de NAT
+    TesteNatServidor = None
+
 # Alfabeto sem caracteres ambíguos (sem 0/O, 1/I/L) para o código de relay
 # ser ditado por telefone sem erro.
 ALFABETO_CODIGO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -98,7 +109,7 @@ class ServidorEncontro:
     def __init__(self, ttl_presenca=45.0, ttl_relay=120.0,
                  persistencia=None, caminho_persistencia=None,
                  intervalo_salvar=5.0, assinatura=None, assinar=None,
-                 verificar=None):
+                 verificar=None, teste_nat=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -127,6 +138,11 @@ class ServidorEncontro:
                                            verificar=verificar)
         self.assinatura = assinatura
         self.ultimo_erro_assinatura = None
+        # Teste de NAT assistido (injetável; sem o módulo vizinho, o
+        # pedido testar_nat responde indisponível, nunca inventa tipo).
+        if teste_nat is None and TesteNatServidor is not None:
+            teste_nat = TesteNatServidor()
+        self.teste_nat = teste_nat
         if self.persistencia is not None:
             self.carregar_persistencia()
 
@@ -385,6 +401,18 @@ class ServidorEncontro:
         await self.enviar(alvo.escritor, confirmacao)
         return None  # a resposta ao alvo é a própria confirmação acima
 
+    def testar_nat(self, aparelho, mensagem, endereco):
+        """Teste de NAT assistido: público é o observado na conexão.
+
+        Delega ao TesteNatServidor com o endereço que ESTA conexão
+        apresentou ao servidor (o peername), nunca um endereço que a
+        mensagem declare. Sem o módulo, responde indisponível.
+        """
+        if self.teste_nat is None:
+            return {"tipo": "nat_resposta", "resultado": "indisponivel"}
+        return self.teste_nat.registrar_pedido(aparelho.id, mensagem,
+                                               endereco)
+
     def relay_criar(self, aparelho):
         codigo = "".join(secrets.choice(ALFABETO_CODIGO)
                          for _ in range(TAMANHO_CODIGO_RELAY))
@@ -483,6 +511,10 @@ class ServidorEncontro:
                     resposta = await self.furo_enviado(aparelho, mensagem)
                     if resposta is not None:
                         await self.enviar(escritor, resposta)
+                elif tipo == "testar_nat":
+                    await self.enviar(
+                        escritor,
+                        self.testar_nat(aparelho, mensagem, endereco))
                 elif tipo == "relay_criar":
                     await self.enviar(escritor, self.relay_criar(aparelho))
                 elif tipo == "relay_entrar":
