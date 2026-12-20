@@ -494,6 +494,17 @@ class MyTheme {
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
     ),
+    // Virtux Desk (ciclo): sliders follow the vd language, petrol
+    // track and thumb on the vd border track with a lime overlay,
+    // instead of the default accent, matching switches and radios.
+    sliderTheme: SliderThemeData(
+      activeTrackColor: vdPetrol,
+      inactiveTrackColor: vdBorder,
+      thumbColor: vdPetrol,
+      overlayColor: vdLime.withOpacity(0.16),
+      valueIndicatorColor: vdPetrolDeep,
+      valueIndicatorTextStyle: TextStyle(color: vdTextOnDark, fontSize: 12),
+    ),
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -670,6 +681,17 @@ class MyTheme {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
+    ),
+    // Virtux Desk (ciclo): sliders follow the vd language, lime
+    // track and thumb on the light petrol track with a lime overlay,
+    // instead of the default accent, matching switches and radios.
+    sliderTheme: SliderThemeData(
+      activeTrackColor: vdLime,
+      inactiveTrackColor: vdPetrolLight,
+      thumbColor: vdLime,
+      overlayColor: vdLime.withOpacity(0.20),
+      valueIndicatorColor: vdPetrolLight,
+      valueIndicatorTextStyle: TextStyle(color: vdTextOnDark, fontSize: 12),
     ),
     scaffoldBackgroundColor: vdPetrolDeep,
     canvasColor: vdDarkSurface,
