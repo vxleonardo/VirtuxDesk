@@ -100,8 +100,14 @@ rodada, fechando a frente.
   de qualidade (FPS adaptativo da ESPEC-03).
 - Conversão BGRA → YUV (I420/I444) e os codecs (VP8/VP9, AV1, H264/H265).
 - Cursor como canal separado (forma e posição), fora do vídeo.
-- Um capturador por monitor com índice próprio (hoje o backend GDI
-  captura a tela virtual inteira de uma vez).
+- ~~Um capturador por monitor com índice próprio~~: feito (ciclo de
+  20/12/2026 18:22, `vd_captura_monitores.py`): GerenciadorCapturaMonitores
+  com enumeracao e fabrica de fonte injetaveis, fonte aberta sob demanda
+  por indice e reutilizada, selecao do monitor atual (padrao o principal),
+  ponto cai no monitor certo, monitor que some ou muda de tamanho tem a
+  fonte fechada, sem fabrica falha fechado e segredo recusado;
+  21 verificacoes locais passaram, incluindo interop com FonteSimulada
+  e DetectorMudancas reais.
 
 ## Modos de teclado e vigia — o que está provado (teste local)
 
