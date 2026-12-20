@@ -112,11 +112,29 @@ servidor de sessao recriado).
   todas e caminhos sincrono/assincrono trocados recusados. 23
   verificacoes passaram.
 
+## Backend ligado: grupo util
+
+Arquivo: `vd_ponte_util.py` (original, sem dependencias alem da
+biblioteca padrao).
+
+- `BackendUtil` fecha o ultimo grupo do inventario: 10 funcoes
+  `util_*` (versao, plataforma, verificar, traduzir e ambiente —
+  sincronas; instalar, desinstalar, iniciar/parar/reiniciar
+  servico — assincronas).
+- Verificacoes (`instalado`, `servico_rodando`, `administrador`,
+  `portatil`) sao sondas injetaveis; sem sonda, valem False
+  (falha fechada), e a plataforma sai do sistema real.
+- Acoes de servico/instalacao passam por um executor injetavel;
+  o padrao e dry-run, que so registra o pedido. Traducao usa
+  catalogo injetavel e nao inventa texto; `util_ambiente` so
+  responde nomes de uma lista fechada e recusa segredo.
+- Validado com a `PonteFFI` real: inventario, caminhos
+  sincrono/assincrono, sondas, traducao, ambiente e dry-run.
+  17 verificacoes passaram.
+
 ## O que falta
 
-- Ligar o grupo restante (util) atrás do inventário,
-  conferindo função a função. Os grupos session, main e cm já
-  estão ligados (acima). A grade de permissões editável do painel
+- A grade de permissões editável do painel
   do CM segue pendente: depende de um método de ajuste ao vivo no
   núcleo do servidor de sessão, que hoje define as permissões no
   login a partir da configuração. Das funcoes main da especificacao, pares
