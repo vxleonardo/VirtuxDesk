@@ -1361,3 +1361,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/common/widgets/dialog.dart` — `DialogTextField` ganhou a opção `showPasteButton` (botão Colar, content_paste, tooltip "Paste", combinando com um suffixIcon existente quando houver) e os dois campos de usuário dos diálogos de conexão (login do sistema e elevação/UAC) nasceram com ela ligada: lê a área de transferência, usa o aviso existente de área vazia, cursor no fim e foco de volta ao campo. Senha e código de verificação seguem com o Colar próprio que já tinham. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
 - Commit: a873086defb14697125f812dfdd7602972203b45
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 21:52 — rodada (c) admin/assistente
+- Pesquisa: comparativos 2026 de acesso remoto (teamviewer.com; statpit.com): gravação de sessão com trilha de auditoria exportável pra revisão e pro chamado.
+- Mudança: novo `recriacao/assistente/vd_assistente_exportacao.py` (original, da ESPEC-04) — exportação de auditoria do assistente: recorte do histórico local por período e por tipo em CSV ou JSON pronto pra anexar ao chamado, chave recusada se aparecer no texto final; `salvar()` grava `assistente-auditoria.csv`/`assistente-auditoria.json` no diretório de dados do usuário, fora do repo. Testado localmente: 16 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
+- Commit: 9e0ce442150569414981ffa7a3b8d35bca0e255a
+- Build: nenhum disparado (só segunda 21/12).
