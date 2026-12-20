@@ -1777,3 +1777,10 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Pesquisa: documentação do libvpx/FFmpeg (ffmpeg.org, lista ffmpeg-devel; webm/libvpx vpx_encoder.h): VP9 em tempo real usa deadline realtime, lag desligado e o quadro-chave forçado é o flag VPX_EFLAG_FORCE_KF.
 - Mudança: novo `recriacao/servidor/vd_servidor_codec_real.py` (original, ESPEC-03 §3/§6): FabricaCodecReal atrás do CodificadorServidor — conversão BGRA->I420 pura, comando FFmpeg por codec em tempo real, chave forçada reiniciando o processo, executor injetável com padrão falhando fechado sem ffmpeg. 30 verificações locais passaram, incluindo interop com o codificador real. Nenhuma função/opção/chave/FFI do produto alterada; nenhuma alteração visual no fork (pausa do design).
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 20/12/2026 10:52 — rodada (c) admin/assistente: foco da sessao
+
+- Pesquisa: TeamViewer Tia Troubleshooting (teamviewer.com, set/2026): o assistente trabalha a partir do problema declarado da sessao, investiga aquela causa e valida aquele resultado, com o especialista aprovando.
+- Mudanca: novo `recriacao/assistente/vd_assistente_foco.py` (original, da ESPEC-04): objetivo declarado por sessao no diretorio de dados do usuario, fora do repo — 1 a 12 termos, pedido so entra dentro do foco, ampliar e explicito, sem foco nada entra, segredo recusado e o modulo nunca le a chave nem chama o provedor. 19 verificacoes locais passaram. README do assistente atualizado (item 52). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo de6fdb8, README d2ef6c5.
+- Build: nenhum disparado (so segunda 21/12).
