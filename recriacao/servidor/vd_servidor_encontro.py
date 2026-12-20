@@ -18,6 +18,13 @@ O que este servidor faz:
   endereço público do outro;
 - pareamento de relay: código curto de uso único, com prazo, que junta
   os dois lados de uma sessão quando a conexão direta não fecha;
+- atalho de mesma rede (ESPEC-02 §4.2 passo 6): quando o servidor
+  observou o mesmo IP público nas conexões dos dois lados, em vez de
+  coordenar o furo ele pede o endereço local do alvo
+  ({"tipo": "pedir_endereco_local"}) e, na resposta dele
+  ({"tipo": "endereco_local"}), entrega ao controlador um
+  furo_resposta com mesma_rede e endereco_local — a regra mora em
+  vd_servidor_rede_local.AtalhoMesmaRede;
 - teste de NAT assistido (ESPEC-02 §3.4): o aparelho pede com
   {"tipo": "testar_nat", "sonda": ..., "destino": ...} e recebe em
   `nat_resposta` o endereço público observado NESTA conexão (nunca o
@@ -71,6 +78,11 @@ try:
 except ImportError:  # módulo vizinho indisponível: sem teste de NAT
     TesteNatServidor = None
 
+try:
+    from vd_servidor_rede_local import AtalhoMesmaRede
+except ImportError:  # módulo vizinho indisponível: sem atalho de LAN
+    AtalhoMesmaRede = None
+
 # Alfabeto sem caracteres ambíguos (sem 0/O, 1/I/L) para o código de relay
 # ser ditado por telefone sem erro.
 ALFABETO_CODIGO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -109,7 +121,7 @@ class ServidorEncontro:
     def __init__(self, ttl_presenca=45.0, ttl_relay=120.0,
                  persistencia=None, caminho_persistencia=None,
                  intervalo_salvar=5.0, assinatura=None, assinar=None,
-                 verificar=None, teste_nat=None):
+                 verificar=None, teste_nat=None, rede_local=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -143,6 +155,11 @@ class ServidorEncontro:
         if teste_nat is None and TesteNatServidor is not None:
             teste_nat = TesteNatServidor()
         self.teste_nat = teste_nat
+        # Atalho de mesma rede (injetável; sem o módulo vizinho, o
+        # pedir_furo segue o caminho do furo, como antes).
+        if rede_local is None and AtalhoMesmaRede is not None:
+            rede_local = AtalhoMesmaRede()
+        self.rede_local = rede_local
         if self.persistencia is not None:
             self.carregar_persistencia()
 
@@ -359,6 +376,24 @@ class ServidorEncontro:
         if alvo.escritor is None:
             return {"tipo": "furo_resposta", "resultado": "alvo_sem_canal",
                     "alvo": alvo_id}
+        # Mesma rede local (mesmo IP público observado nos dois
+        # lados): nada de furo — pede o endereço local do alvo e o
+        # controlador espera a resposta pelo endereco_local.
+        if self.rede_local is not None and self.rede_local.mesma_rede(
+                solicitante.endereco, alvo.endereco):
+            pedido = self.rede_local.registrar_pedido(solicitante.id,
+                                                      alvo_id)
+            aviso_local = {
+                "tipo": "pedir_endereco_local",
+                "de": solicitante.id,
+                "pedido": pedido,
+                "tipo_conexao": mensagem.get("tipo_conexao", "sessao"),
+            }
+            if await self.enviar(alvo.escritor, aviso_local):
+                return {"tipo": "furo_a_caminho", "alvo": alvo_id,
+                        "mesma_rede": True}
+            # Canal caiu no meio: esquece o pedido e cai pro furo.
+            self.rede_local.esquecer(alvo_id)
         aviso = {
             "tipo": "furo",
             "de": solicitante.id,
@@ -412,6 +447,39 @@ class ServidorEncontro:
             return {"tipo": "nat_resposta", "resultado": "indisponivel"}
         return self.teste_nat.registrar_pedido(aparelho.id, mensagem,
                                                endereco)
+
+    async def endereco_local(self, alvo, mensagem):
+        """O alvo responde com o endereço local dele.
+
+        Valida pelo AtalhoMesmaRede (pedido vivo do par, endereço
+        mesmo local) e entrega ao controlador o furo_resposta do
+        atalho, com a chave pública do alvo, como no furo normal.
+        """
+        if self.rede_local is None:
+            return {"tipo": "endereco_local_resposta",
+                    "resultado": "indisponivel"}
+        resultado = self.rede_local.responder(alvo.id, mensagem)
+        if resultado.get("resultado") != "ok":
+            return {"tipo": "endereco_local_resposta",
+                    "resultado": "recusado",
+                    "motivo": resultado.get("motivo")}
+        controlador = self.aparelho_online(resultado["controlador"])
+        if controlador is None or controlador.escritor is None:
+            return {"tipo": "endereco_local_resposta",
+                    "resultado": "controlador_offline"}
+        resposta = {
+            "tipo": "furo_resposta",
+            "resultado": "ok",
+            "alvo": alvo.id,
+            "mesma_rede": True,
+            "endereco_local": resultado["endereco_local"],
+            "chave_publica": alvo.chave_publica,
+            "agora": time.time(),
+        }
+        if not await self.enviar(controlador.escritor, resposta):
+            return {"tipo": "endereco_local_resposta",
+                    "resultado": "controlador_offline"}
+        return {"tipo": "endereco_local_resposta", "resultado": "ok"}
 
     def relay_criar(self, aparelho):
         codigo = "".join(secrets.choice(ALFABETO_CODIGO)
@@ -511,6 +579,10 @@ class ServidorEncontro:
                     resposta = await self.furo_enviado(aparelho, mensagem)
                     if resposta is not None:
                         await self.enviar(escritor, resposta)
+                elif tipo == "endereco_local":
+                    await self.enviar(
+                        escritor,
+                        await self.endereco_local(aparelho, mensagem))
                 elif tipo == "testar_nat":
                     await self.enviar(
                         escritor,
