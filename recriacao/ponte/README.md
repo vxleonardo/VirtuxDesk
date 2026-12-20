@@ -198,12 +198,29 @@ nucleo `vd_proxy` do transporte).
   caminhos trocados recusados e backend sem nucleo fechado.
   33 verificacoes locais no total (nucleo + ponte) passaram.
 
+## Backend ligado: servidor de API (grupo main)
+
+Arquivo: `vd_ponte_api.py` (original, sem dependencias alem do
+nucleo `vd_servidor_api` do transporte).
+
+- BackendApi com 9 funcoes main_* atras da PonteFFI: estado e
+  visao sincronas; definir, definir/limpar token, iniciar, parar,
+  limpar e testar assincronas.
+- Sem nucleo ligado, falha fechado. O token so entra pela funcao
+  propria, fica so na memoria do nucleo e nunca volta nas
+  respostas (so tem_token); passar token junto de
+  main_definir_api e recusado antes de tocar no nucleo.
+- Iniciar/testar delegam ao executor/sonda injetaveis do nucleo;
+  sem eles, falha fechada, nunca um ok inventado.
+- Validado com ServidorApi e PonteFFI reais: 21 verificacoes
+  locais no total (nucleo + ponte) passaram.
+
 ## O que falta
 
-- Das funcoes main da especificacao, resta so o servidor de API:
-  depende de um nucleo que ainda nao existe na recriacao. Pares
-  recentes/favoritos, a descoberta LAN e o proxy foram ligados
-  (secoes acima). A grade de permissoes do CM ja foi ligada.
+- Das funcoes main da especificacao, nao resta nenhuma: pares
+  recentes/favoritos, descoberta LAN, proxy e servidor de API
+  foram ligados (secoes acima). A grade de permissoes do CM ja
+  foi ligada.
 - Transporte de eventos em tempo real pra tela (hoje é fila local
   com cursor, igual ao padrão das outras pontes da recriação).
 - Geração dos vínculos Dart/Rust equivalentes quando a interface
