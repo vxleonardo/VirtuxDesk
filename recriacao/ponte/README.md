@@ -45,10 +45,31 @@ sid = ponte.abrir_sessao(objeto_real_da_sessao)
 tarefa = ponte.chamar_async("session_login", {"sessao": sid, "senha": "..."})
 ```
 
+## Backend ligado: grupo session
+
+Arquivo: `vd_ponte_sessao.py` (original, sem dependências além do
+cliente de sessão recriado).
+
+- `BackendSessao` liga o `ClienteSessao` real atrás do inventário:
+  11 funções `session_*` (iniciar, receber, estado, encerrar,
+  assinar/cancelar serviço, trocar monitor, test_delay, enviar
+  entrada/clipboard/arquivo). Só `session_estado` é síncrona.
+- Cada sessão da ponte guarda o cliente real e a função `entregar`,
+  que leva as mensagens de saída pro transporte. A senha e a prova
+  ficam dentro do cliente e nunca passam pela ponte.
+- Toda função devolve a visão local segura do cliente, que é o que
+  a interface mostra.
+- Validado com os núcleos reais dos dois lados: login completo
+  através da ponte contra o `ServidorSessao` recriado, codec
+  negociado, serviços, test_delay com atraso medido, troca de
+  monitor, clipboard, encerramento falhando fechado depois e senha
+  errada recusada. 19 verificações passaram.
+
 ## O que falta
 
-- Ligar o backend real (cliente/servidor de sessão recriados) atrás
-  do inventário, grupo por grupo, conferindo função a função.
+- Ligar os grupos restantes (main, cm, util) atrás do inventário,
+  conferindo função a função. O grupo session já está ligado
+  (acima).
 - Transporte de eventos em tempo real pra tela (hoje é fila local
   com cursor, igual ao padrão das outras pontes da recriação).
 - Geração dos vínculos Dart/Rust equivalentes quando a interface
