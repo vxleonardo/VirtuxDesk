@@ -9,7 +9,7 @@ import 'vd_tokens.dart';
 /// Junta as peças que toda tela desktop compartilha: a sidebar
 /// petróleo à esquerda, o cabeçalho do conteúdo com breadcrumb,
 /// título e linha de status do serviço, e a área de conteúdo clara
-/// à direita. No modo somente entrada (incoming-only) a sidebar some
+/// à direita. No modo somente entrada a sidebar some
 /// e o conteúdo fica centrado, como pede a especificação da home.
 ///
 /// Código novo, escrito a partir da especificação. Nenhuma função,
@@ -356,7 +356,7 @@ class VdAbasPar extends StatelessWidget {
 ///
 /// Com sidebar: sidebar compartilhada à esquerda e, à direita, o
 /// cabeçalho do conteúdo sobre a área clara. Sem sidebar
-/// ([incomingOnly]): layout simples e centrado, centrado no cartão
+/// ([somenteEntrada]): layout simples e centrado, centrado no cartão
 /// do próprio dispositivo, como a home de quem só recebe conexão.
 class VdAppFrame extends StatelessWidget {
   final int selectedIndex;
@@ -366,7 +366,7 @@ class VdAppFrame extends StatelessWidget {
   final List<String> breadcrumb;
   final String title;
   final Widget child;
-  final bool incomingOnly;
+  final bool somenteEntrada;
   final Widget? headerTrailing;
   final ValueChanged<int>? onBreadcrumbTap;
 
@@ -379,7 +379,7 @@ class VdAppFrame extends StatelessWidget {
     required this.breadcrumb,
     required this.title,
     required this.child,
-    this.incomingOnly = false,
+    this.somenteEntrada = false,
     this.headerTrailing,
     this.onBreadcrumbTap,
   });
@@ -402,7 +402,7 @@ class VdAppFrame extends StatelessWidget {
         ],
       ),
     );
-    if (incomingOnly) {
+    if (somenteEntrada) {
       return ColoredBox(
         color: VdCores.fundoConteudo,
         child: Center(
