@@ -91,8 +91,14 @@ tcp.encerrar()
 
 ## O que falta
 
-- Decodificador de vídeo de verdade atrás da entrega de quadros e
-  renderização/cursor/áudio na interface.
+- Renderização/cursor/áudio na interface.
+- ~~Decodificador de vídeo de verdade atrás da entrega de quadros~~:
+  feito (ciclo de 20/12/2026 07:02): `vd_cliente_decodificador.py`
+  valida o pacote, exige quadro-chave, detecta buraco/fora de ordem,
+  troca de codec fechando o backend antigo, backend injetável por
+  codec (comprimido sem fábrica falha fechado) e backend cru puro
+  `CRU` pra prova local; ligar com `como_callback()` no
+  `ao_receber_quadro` do cliente.
 - ~~Cifragem de ponta a ponta~~: feita (ciclo de 20/12/2026 06:42):
   `ClienteSessaoTcp` aceita `aperto=` + `id_esperado=` e faz o aperto
   do `vd_canal_cifrado` antes do `iniciar()`; o servidor aceita
@@ -143,3 +149,11 @@ aperto, id diferente do pedido recusado, servidor sem vínculo
 falhando fechado com `aperto_falhou` registrado, modo em claro
 intacto sem os parâmetros e validações dos construtores.
 16 verificações passaram.
+
+Decodificador validado localmente antes de subir: quadro cru de
+ponta a ponta, delta sem chave, buraco de sequência voltando a
+exigir chave, fora de ordem e carimbo retrocedendo, pacote vazio/
+divergente/acima do teto, dimensão e chroma inválidos, codec
+desconhecido, VP9 sem backend falhando fechado, fábrica injetável
+com troca de codec, backend que explode e callback do cliente.
+23 verificações passaram.
