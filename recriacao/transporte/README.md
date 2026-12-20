@@ -306,3 +306,12 @@ Arquivo: `vd_servidor_api.py` (original, sem dependencias).
 - Quem serve HTTP e executor injetavel; sem executor, iniciar
   falha fechado (sem_executor). Validado localmente: 21
   verificacoes no total (nucleo + ponte) passaram.
+- Executor HTTP real feito (ciclo de 20/12/2026 17:22,
+  `vd_servidor_api_http.py`): ThreadingHTTPServer da biblioteca
+  padrao atras do contrato do nucleo, rotas de leitura
+  /saude (publica), /estado e /visao, token em X-API-Key ou
+  Bearer conferido pelo autorizar() delegado e nunca devolvido,
+  estado com segredo nao servido, fabrica e cliente de sonda
+  injetaveis. 18 verificacoes locais passaram, incluindo HTTP
+  de verdade em localhost; falta so a prova na maquina do
+  prestador junto do app.
