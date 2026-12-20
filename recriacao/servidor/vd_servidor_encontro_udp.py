@@ -25,7 +25,19 @@ Como funciona:
   sem derrubar o atendimento dos outros;
 - mensagem de quem não registrou recebe `nao_registrado`, igual ao
   TCP; a presença continua valendo pelo prazo do núcleo, e a
-  varredura dele segue rodando ao lado.
+  varredura dele segue rodando ao lado;
+- canal cifrado (ESPEC-02 §4.1 passo 3 e §5.1): quando o núcleo foi
+  montado com a troca de chaves (canal_assinar= ou fabrica_canal= no
+  ServidorEncontro), a volta UDP exige a troca por origem: o aparelho
+  manda {"tipo": "kx_pedir"}, recebe os kx_parametros assinados,
+  responde {"tipo": "kx_troca"} e, daí em diante, manda e recebe só
+  o envelope lacrado de vd_encontro_canal_volta — respostas diretas
+  e avisos pelo escritor do aparelho saem lacrados. Datagrama em
+  claro fora da troca recebe canal_obrigatorio e pacote lacrado
+  inválido é recusado, sem derrubar os outros. O canal é por origem:
+  aparelho que muda de origem (NAT que trocou a porta) refaz a
+  troca. Sem chave configurada no núcleo, a volta é a de antes, em
+  claro.
 
 O que ele NÃO faz: não é o furo em si (quem fura são os aparelhos,
 com o endereço que o encontro devolve) e não substitui o TCP — os
@@ -39,12 +51,44 @@ Uso:
 
 import argparse
 import asyncio
+import importlib.util
 import json
+import pathlib
 
 try:
     from vd_servidor_encontro import ServidorEncontro
 except ImportError:  # pragma: no cover - executado fora da pasta
     ServidorEncontro = None
+
+
+def _carregar(nome, *caminhos):
+    """Importa pelo nome; se falhar, carrega do caminho indicado.
+
+    Devolve None quando o módulo não existe: sem o envelope lacrado,
+    a volta UDP roda em claro (o núcleo também não oferece canal
+    nesse caso, porque carrega o mesmo módulo).
+    """
+    try:
+        return __import__(nome)
+    except ImportError:
+        pass
+    for caminho in caminhos:
+        if caminho.is_file():
+            spec = importlib.util.spec_from_file_location(nome, caminho)
+            modulo = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(modulo)
+            return modulo
+    return None
+
+
+_AQUI = pathlib.Path(__file__).resolve().parent
+_mod_volta = _carregar(
+    "vd_encontro_canal_volta", _AQUI / "vd_encontro_canal_volta.py",
+    _AQUI / ".." / "transporte" / "vd_encontro_canal_volta.py")
+lacrar_mensagem = getattr(_mod_volta, "lacrar_mensagem", None) \
+    if _mod_volta is not None else None
+abrir_mensagem = getattr(_mod_volta, "abrir_mensagem", None) \
+    if _mod_volta is not None else None
 
 TETO_DATAGRAMA = 16384
 
@@ -56,10 +100,14 @@ class EscritorUdp:
     datagrama pra origem atual do aparelho, via transporte injetado.
     """
 
-    def __init__(self, transporte, endereco):
+    def __init__(self, transporte, endereco, vedar=None):
         self._transporte = transporte
         self.endereco = endereco
         self._fechado = False
+        # vedar(bytes) -> bytes | None: lacra a linha antes de virar
+        # datagrama quando o canal da origem está estabelecido;
+        # None derruba o envio (nada sai em claro no lugar).
+        self.vedar = vedar
 
     def is_closing(self):
         return self._fechado or self._transporte is None
@@ -68,7 +116,13 @@ class EscritorUdp:
         if self.is_closing():
             return
         try:
-            self._transporte.sendto(dados.rstrip(b"\n"), self.endereco)
+            corpo = bytes(dados).rstrip(b"\n")
+            if self.vedar is not None:
+                corpo = self.vedar(corpo)
+                if corpo is None:
+                    self._fechado = True
+                    return
+            self._transporte.sendto(corpo, self.endereco)
         except (OSError, ValueError):
             self._fechado = True
 
@@ -90,6 +144,7 @@ class ProtocoloEncontroUdp(asyncio.DatagramProtocol):
         self.transporte = None
         self.por_origem = {}   # (ip, porta) -> id do aparelho
         self.escritores = {}   # id -> EscritorUdp
+        self.canais = {}       # (ip, porta) -> canal cifrado da origem
         self.invalidos = 0
         self.acima_do_teto = 0
         self.recebidos = 0
@@ -107,9 +162,24 @@ class ProtocoloEncontroUdp(asyncio.DatagramProtocol):
 
     # ---------- envio ----------
 
-    def _responder(self, endereco, mensagem):
+    def _canal_pronto(self, endereco):
+        canal = self.canais.get(endereco)
+        if canal is None or lacrar_mensagem is None or abrir_mensagem is None:
+            return None
+        if canal.estado.value != "estabelecida":
+            return None
+        return canal
+
+    def _responder(self, endereco, mensagem, claro=False):
         if self.transporte is None:
             return False
+        if not claro:
+            canal = self._canal_pronto(endereco)
+            if canal is not None:
+                try:
+                    mensagem = lacrar_mensagem(canal, mensagem)
+                except ValueError:
+                    return False
         try:
             dados = json.dumps(mensagem).encode("utf-8")
             self.transporte.sendto(dados, endereco)
@@ -117,12 +187,28 @@ class ProtocoloEncontroUdp(asyncio.DatagramProtocol):
         except (OSError, ValueError):
             return False
 
+    def _vedar_de(self, escritor):
+        """Monta o lacre dos avisos que saem pelo escritor do aparelho."""
+        def vedar(corpo):
+            canal = self._canal_pronto(escritor.endereco)
+            if canal is None:
+                # Sem canal pronto: em claro só quando o núcleo não
+                # oferece cifragem; oferecendo, o aviso não sai.
+                if self.nucleo.oferece_canal_cifrado:
+                    return None
+                return corpo
+            mensagem = json.loads(corpo.decode("utf-8"))
+            envelope = lacrar_mensagem(canal, mensagem)
+            return json.dumps(envelope).encode("utf-8")
+        return vedar
+
     def _escritor_de(self, id_aparelho, endereco):
         # Escritor NOVO a cada datagrama de registro: o núcleo só
         # atribui o escritor ao aparelho quando o registro passa na
         # validação, então uma tentativa recusada vinda de outra
         # origem não sequestra o endereço de avisos do dono do ID.
         escritor = EscritorUdp(self.transporte, endereco)
+        escritor.vedar = self._vedar_de(escritor)
         self.escritores[id_aparelho] = escritor
         return escritor
 
@@ -153,6 +239,68 @@ class ProtocoloEncontroUdp(asyncio.DatagramProtocol):
         nucleo = self.nucleo
         tipo = mensagem.get("tipo")
         id_conhecido = self.por_origem.get(endereco)
+        # ---------- canal cifrado (troca por origem) ----------
+        if tipo == "kx_pedir":
+            if not nucleo.oferece_canal_cifrado \
+                    or lacrar_mensagem is None or abrir_mensagem is None:
+                self._responder(endereco,
+                                {"tipo": "erro",
+                                 "motivo": "canal_nao_oferecido"}, claro=True)
+                return
+            canal = nucleo.criar_canal()
+            try:
+                parametros = canal.parametros() if canal is not None else None
+            except ValueError:
+                parametros = None
+            if parametros is None:
+                self._responder(endereco,
+                                {"tipo": "erro",
+                                 "motivo": "canal_nao_oferecido"}, claro=True)
+                return
+            anterior = self.canais.pop(endereco, None)
+            if anterior is not None:
+                anterior.encerrar()
+            self.canais[endereco] = canal
+            self._responder(endereco, parametros, claro=True)
+            return
+        if tipo == "kx_troca":
+            canal = self.canais.get(endereco)
+            if canal is None:
+                self._responder(endereco,
+                                {"tipo": "erro",
+                                 "motivo": "canal_obrigatorio"}, claro=True)
+                return
+            try:
+                canal.receber_troca(mensagem)
+            except ValueError:
+                self.canais.pop(endereco, None)
+                canal.encerrar()
+                self._responder(endereco,
+                                {"tipo": "erro",
+                                 "motivo": "troca_falhou"}, claro=True)
+                return
+            self._responder(endereco, {"tipo": "kx_pronto"}, claro=True)
+            return
+        if nucleo.oferece_canal_cifrado:
+            canal = self._canal_pronto(endereco)
+            if canal is None or tipo != "lacrado":
+                self._responder(endereco,
+                                {"tipo": "erro",
+                                 "motivo": "canal_obrigatorio"}, claro=True)
+                return
+            try:
+                mensagem = abrir_mensagem(canal, mensagem)
+            except ValueError:
+                self._responder(endereco,
+                                {"tipo": "erro",
+                                 "motivo": "pacote_lacrado_invalido"})
+                return
+            tipo = mensagem.get("tipo")
+        elif tipo == "lacrado":
+            self._responder(endereco,
+                            {"tipo": "erro",
+                             "motivo": "canal_nao_oferecido"}, claro=True)
+            return
         if tipo == "registrar":
             id_aparelho = str(mensagem.get("id", ""))
             escritor = self._escritor_de(id_aparelho, endereco)
@@ -205,6 +353,9 @@ class ProtocoloEncontroUdp(asyncio.DatagramProtocol):
             aparelho.escritor = None
             self.escritores.pop(id_conhecido, None)
             self.por_origem.pop(endereco, None)
+            canal = self.canais.pop(endereco, None)
+            if canal is not None:
+                canal.encerrar()
         else:
             self._responder(endereco, {"tipo": "erro",
                                        "motivo": "tipo_desconhecido"})
