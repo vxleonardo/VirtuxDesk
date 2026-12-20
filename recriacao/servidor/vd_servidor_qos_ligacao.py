@@ -14,9 +14,10 @@ Esta peça fecha o circuito, sem fingir destino que não existe:
   no resumo, nunca escondido.
 - Taxa de bits vai pro codificador SOMENTE se ele expuser
   `definir_taxa(taxa_bps)` ou `definir_parametros(parametros)`;
-  o codificador atual não expõe nenhum dos dois, então a taxa fica
-  registrada como pendente de destino no resumo — visível, não
-  aplicada em silêncio.
+  o `CodificadorServidor` expõe os dois (ciclo de 20/12/2026 20:42)
+  e repassa pro backend real, então a taxa é aplicada de verdade;
+  um codificador sem esse destino segue registrado como pendente
+  no resumo — visível, nunca aplicado em silêncio.
 - `registrar_atraso()` alimenta a sonda a partir do test_delay da
   sessão e `ciclo()` avalia e aplica de uma vez.
 
