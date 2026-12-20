@@ -12,8 +12,10 @@ interno da recriação, com mensagens em dict. Não é compatível com o
 protocolo original de propósito.
 
 Arquivos: `vd_cliente_sessao.py` (o núcleo, sem dependências),
-`vd_cliente_sessao_tcp.py` (o transporte TCP real do núcleo) e
-`vd_cliente_reconexao.py` (destino do encontro/relay e reconexão).
+`vd_cliente_sessao_tcp.py` (o transporte TCP real do núcleo),
+`vd_cliente_reconexao.py` (destino do encontro/relay e reconexão),
+`vd_cliente_decodificador.py` (vídeo), `vd_cliente_cursor.py`
+(cursor) e `vd_cliente_audio.py` (áudio).
 
 ## O que faz
 
@@ -91,7 +93,17 @@ tcp.encerrar()
 
 ## O que falta
 
-- Renderização/áudio na interface.
+- Renderização na interface.
+- ~~Áudio~~: feito (ciclo de 20/12/2026 07:42): `vd_cliente_audio.py`
+  com fila de jitter que reordena pacotes fora de ordem, descarta
+  duplicado/atrasado, oculta o buraco quando a fila passa da
+  profundidade alvo (padrão 3) usando `ocultar()` do backend ou
+  silêncio de 20 ms, volume 0..100 aplicado no PCM, mudo/desligado
+  descartando sem decodificar, troca de codec/taxa/canais fechando o
+  backend antigo e backend injetável por codec (OPUS sem fábrica
+  falha fechado; backend cru puro `CRU` pra prova local). Quem toca
+  de verdade é o callback `ao_entregar`; ligar libopus entra atrás
+  da fábrica na máquina do prestador.
 - ~~Cursor remoto~~: feito (ciclo de 20/12/2026 07:22): `vd_cliente_cursor.py`
   valida forma (pixels BGRA ou nome do sistema, hotspot dentro) e guarda
   em cache LRU por id (padrao 32), posicao com sequencia propria
@@ -169,3 +181,10 @@ nome, hotspot/dados invalidos, cache LRU expulsando a mais antiga,
 usar forma ausente, posicao com sequencia repetida/negativa,
 visibilidade, troca de monitor prendendo na borda, segredo recusado
 e callback. 21 verificacoes passaram.
+
+Áudio validado localmente antes de subir: entrega em ordem,
+reordenação, duplicado/atrasado, buraco ocultado pela fila de
+jitter, OPUS sem fábrica falhando fechado e via fábrica injetável,
+volume 0 silenciando, mudo/desligado, taxa/canais/codec/hex
+inválidos, segredo recusado, troca de formato e drenagem final
+com buraco. 22 verificações passaram.
