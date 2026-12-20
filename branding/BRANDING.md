@@ -1,4 +1,5 @@
 # Virtux Desk — Branding
+- 20/12/2026 09:22 (ciclo horário, rodada d recriação): bomba de quadros do servidor de sessão na recriação — `recriacao/servidor/vd_servidor_pipeline.py` novo e original (ESPEC-03 §3/§6): fonte de captura injetável, stride normalizado, detector de mudanças pulando tela parada, codificador e publicação pras sessões injetáveis; 19 verificações locais passaram com os módulos reais. Commits a0d2553 (código) e 8834ffa (README). Nenhum build disparado.
 
 Produto: **Virtux Desk**, software de acesso remoto da **Virtux Tech**, baseado no fork do RustDesk (`vxleonardo/rustdesk`).
 
