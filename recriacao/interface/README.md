@@ -19,6 +19,7 @@ descritos na especificação.
 | `lib/vd_moldura.dart` | Passo 2: `VdAppFrame` (sidebar compartilhada + cabeçalho com breadcrumb, título e status; modo somente entrada sem sidebar e centrado), `VdContentHeader`, `VdWindowTabsBar` com `VdWindowTab` e a regra pura `vdIndiceAposFecharAba`, e `VdPeerTabs` com `VdPeerTab` (Recentes, Favoritos, Descobertos, Catálogo de endereços, Grupos), contagens tabulares e `vdPeerTabParaSecaoSidebar` |
 | `lib/vd_configuracoes.dart` | Passo 5: `VdPaginaConfiguracoes` e `VdAbasConfiguracao` (7 abas na ordem da ESPEC-05, sublinhado lima, Impressora só no Windows), `VdCartaoConfiguracao` com trava de cadeado, `VdGradePermissoes` (13 permissões, perfis forçados fora do personalizado), `VdCartaoTema`, `VdSliderPorcentagem`, `VdConteudoConta` (estado real sem backend de contas) e `VdConteudoSobre` (impressão digital mascarada e atribuição Baseado no RustDesk); regras puras `vdAbasVisiveis`, `vdAbaBloqueada`, `vdPermissoesEfetivas`, `vdCodecsDisponiveis`, `vdResolverEstadoImpressora` e `vdMascararImpressaoDigital` |
 | `lib/vd_cm.dart` | Passo 7: `VdPainelClienteCm` e `VdJanelaCm` (CM em solicitação, conectado e chamada de voz, grade de permissões editável e estado vazio com ID próprio e estado do serviço); regras puras `vdRotuloAceite`, `vdFormatarDuracaoCm`, `vdPodeEditarPermissoesCm`, `vdAcoesCm`, `vdAoAceitarChamada` e `vdInicialCliente` |
+| `lib/vd_chat.dart` | Passo 8: `VdPainelChat` e `VdBolhaChat` (chat por sessão, lados e cores diferentes, envio por Enter ou botão só com texto), `VdBotaoChat` com contador de não lidas, `VdBotaoGravar` (REC com indicador visível e permissão) e `VdOpcoesGravacao` (automáticas de saída/entrada e local pelo núcleo); regras puras `vdReceberMensagem`, `vdPodeEnviarChat`, `vdPodeGravar`, `vdDeveGravarAutomatico` e `vdEstadoGravacaoInicial` |
 | `lib/vd_interface.dart` | Arquivo único de exportação do pacote |
 | `pubspec.yaml` | Pacote `vd_interface`, sem dependências além do Flutter |
 
@@ -82,6 +83,12 @@ Passo 7, CM nos três estados: FEITO em `lib/vd_cm.dart`
 editável, aceite com elevação quando possível, conectado com duração,
 chat, elevar e desconectar, e chamada de voz no mesmo painel com
 aceite separado do acesso; `VdJanelaCm` com estado vazio mostrando o
-próprio ID e o estado do serviço). Depois, na ordem: chat e gravação
-(8), janelas secundárias (9), instalador (10), mobile (11) e tema
-escuro completo com auditoria final tela a tela (12).
+próprio ID e o estado do serviço). Depois, na ordem: janelas secundárias
+(9), instalador (10), mobile (11) e tema escuro completo com
+auditoria final tela a tela (12).
+
+Passo 8, chat e gravação: FEITO em `lib/vd_chat.dart`
+(`VdPainelChat` por sessão com não lidas que zeram ao abrir,
+`VdBotaoGravar` REC com indicador e `VdOpcoesGravacao`). Depois,
+na ordem: janelas secundárias (9), instalador (10), mobile (11) e
+tema escuro completo com auditoria final tela a tela (12).
