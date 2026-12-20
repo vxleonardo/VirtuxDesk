@@ -111,6 +111,20 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 
 45 verificações, todas passando. A codificacao binaria somou 36 verificações locais (ida e volta de todos os tipos e de todas as mensagens do envelope, padroes omitidos, campo desconhecido pulado, pacotes truncados/invalidos recusados). A cripto de sessao somou 15 verificações locais (vetores RFC 7748/5869, aperto completo entre os dois lados, lacre ida e volta, adulteracao recusada, vinculo ruim e ID trocado falhando fechado, chave fora da visao e descarte ao encerrar).
 
+- **`vd_descoberta_lan.py`** — a descoberta de aparelhos na
+  rede local (ciclo de 20/12/2026 14:42): quem procura manda uma
+  sondagem por difusao e quem aceita ser descoberto responde com
+  o anuncio publico (identificador, nome, plataforma, porta e
+  versao). Descoberta desligada nao responde nem sonda; o proprio
+  aparelho nunca entra na propria lista; resposta repetida
+  atualiza a mesma entrada e entrada nao renovada vence pelo
+  prazo (padrao 120 s); transporte injetavel com falha fechada
+  sem ele e qualquer campo com cara de segredo recusado. 32
+  verificacoes locais passaram com transporte falso em memoria;
+  a prova por difusao UDP de verdade fica pra maquina do
+  prestador. E este nucleo que faltava pras funcoes de
+  descoberta da ponte.
+
 - **`vd_transporte_udp.py`** — o transporte UDP real: um datagrama
   carrega uma mensagem inteira (sem enquadramento de fluxo), leitura
   em fio separado entregando a mensagem com a origem, envio pro
@@ -191,6 +205,11 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   codificação mensagem<->bytes injetável (vd_codificacao em produção).
 
 ## O que falta
+
+- ~~Descoberta na rede local~~: nucleo feito (ciclo de
+  20/12/2026 14:42, `vd_descoberta_lan.py`); falta ligar o
+  transporte UDP de difusao de verdade atras da injecao e a
+  prova na rede do prestador.
 
 - ~~Teste de NAT do encontro~~: feito (ciclo de 20/12/2026
   08:22, `vd_encontro_nat.py`); sondagem UDP real atras da
