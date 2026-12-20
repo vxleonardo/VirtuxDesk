@@ -219,6 +219,20 @@ incluindo sondagem e anuncio de ponta a ponta entre dois
 nucleos reais; prova por difusao de verdade fica pra rede do
 prestador (UDP bloqueado neste ambiente).
 
+## Catalogo de pares recentes e favoritos
+
+Arquivo: `vd_pares.py` (original, sem dependencias).
+
+- CatalogoPares: recentes ordenados pelo ultimo uso com teto
+  (padrao 50, favoritos fora da poda), apelido/grupo/plataforma
+  validados, busca por identificador/apelido/grupo, esquecer e
+  limpar recentes mantendo favoritos.
+- Arquivo JSON com versao no diretorio de dados do usuario, fora
+  do repo: gravacao atomica, permissao 0600, campo com cara de
+  segredo recusa a gravacao e arquivo com segredo e ignorado.
+- Ligado na ponte pelo BackendPares (ver README da ponte).
+  21 verificacoes locais passaram (nucleo + ponte reais).
+
 ## O que falta
 
 - ~~Descoberta na rede local~~: nucleo feito (ciclo de
