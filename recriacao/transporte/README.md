@@ -8,15 +8,22 @@ especificação; a implementação é nova.
 
 ## O que tem aqui
 
-- **`vd_enquadramento.py`** — o codec de enquadramento de pacotes:
+- **`vd_enquadramento_transporte.py`** — o codec de enquadramento de pacotes:
   cabeçalho de comprimento variável de 1 a 4 bytes (os dois bits baixos
   do primeiro byte dizem o tamanho do cabeçalho; o comprimento do pacote
   é o valor do cabeçalho deslocado de 2 bits; teto de 2^30 − 1 bytes).
   `codificar(pacote)` enquadra escolhendo o menor cabeçalho, e a classe
   `Decodificador` lê o fluxo de forma incremental: aceita pedaços
   arbitrários, inclusive cabeçalho ou pacote partidos no meio, e devolve
-  os pacotes que forem completando. Este mesmo enquadramento é a peça
-  que faltava na frente de fundação comum da fila de recriação.
+  os pacotes que forem completando. O formato de fio é o mesmo do
+  enquadramento da fundação (`recriacao/fundacao/vd_enquadramento.py`,
+  API `enquadrar`/`LeitorQuadros`): os dois codificam e decodificam um
+  ao outro. Até 20/12/2026 este módulo também se chamava
+  `vd_enquadramento.py`; o nome compartilhado fazia a ordem das pastas
+  no caminho de importação decidir qual API carregava, e o canal cifrado
+  e as sessões TCP quebravam quando achavam este módulo primeiro. O nome
+  `vd_enquadramento` ficou só com a fundação e este virou
+  `vd_enquadramento_transporte`.
 
 - **`vd_cripto_sessao.py`** — o aperto de mao seguro que roda sobre
   o transporte escolhido antes da sessao: vinculo ID+chave assinado
@@ -84,7 +91,7 @@ especificação; a implementação é nova.
 - **Servidor de encontro** (`recriacao/servidor/`): é o outro lado
   desta conversa. As mensagens que o cliente manda são as que o
   servidor espera, e vice-versa; o transporte real entre os dois é um
-  soquete TCP enquadrado por `vd_enquadramento` (sinalização) mais o
+  soquete TCP enquadrado por `vd_enquadramento_transporte` (sinalização) mais o
   canal UDP de presença.
 - **Transporte real**: fica atrás da interface `TransporteEncontro`
   (um método, `enviar`). Quem lê da rede entrega as respostas com
@@ -104,6 +111,12 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   cabeçalho nas fronteiras (63/64/16383/16384), pacote partido byte a
   byte, vários pacotes num pedaço só, cabeçalho no limite máximo e
   recusa ao codificar acima do limite;
+- nome do enquadramento (20/12/2026): 21 verificações em cada ordem de
+  importação (transporte antes da fundação e o inverso) — canal cifrado
+  e transporte TCP importando juntos nas duas ordens, interoperação
+  byte a byte entre `codificar`/`Decodificador` e
+  `enquadrar`/`LeitorQuadros` em 7 tamanhos e teto recusado dos dois
+  lados;
 - encontro: registro completo até ONLINE, NAT cone e NAT simétrico,
   caminho direto com sucesso, direto que falha e cai para o relay,
   relay forçado, atalho de mesma rede, alvo offline, conflito de UUID
