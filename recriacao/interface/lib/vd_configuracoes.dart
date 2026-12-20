@@ -289,14 +289,14 @@ class VdAbasConfiguracao extends StatelessWidget {
               onTap: () => aoMudar(aba),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: VdSpacing.md,
-                  vertical: VdSpacing.sm,
+                  horizontal: VdEspacamentos.m,
+                  vertical: VdEspacamentos.p,
                 ),
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
                       color: aba == atual
-                          ? VdColors.lime
+                          ? VdCores.lima
                           : Colors.transparent,
                       width: 2,
                     ),
@@ -305,13 +305,13 @@ class VdAbasConfiguracao extends StatelessWidget {
                 child: Text(
                   aba.rotulo,
                   style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 14,
                     fontWeight:
                         aba == atual ? FontWeight.w700 : FontWeight.w500,
                     color: aba == atual
-                        ? (dark ? VdColors.textOnDark : VdColors.textDark)
-                        : VdColors.textSecondary,
+                        ? (dark ? VdCores.textoSobreEscuro : VdCores.textoEscuro)
+                        : VdCores.textoSecundario,
                   ),
                 ),
               ),
@@ -355,10 +355,10 @@ class VdCartaoConfiguracao extends StatelessWidget {
                 child: Text(
                   titulo,
                   style: TextStyle(
-                    fontFamily: VdType.fontFamily,
+                    fontFamily: VdTipografia.familiaFonte,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: dark ? VdColors.textOnDark : VdColors.textDark,
+                    color: dark ? VdCores.textoSobreEscuro : VdCores.textoEscuro,
                   ),
                 ),
               ),
@@ -366,29 +366,29 @@ class VdCartaoConfiguracao extends StatelessWidget {
             ],
           ),
           if (bloqueado) ...<Widget>[
-            const SizedBox(height: VdSpacing.md),
+            const SizedBox(height: VdEspacamentos.m),
             Container(
-              padding: const EdgeInsets.all(VdSpacing.md),
+              padding: const EdgeInsets.all(VdEspacamentos.m),
               decoration: BoxDecoration(
-                color: VdColors.bannerBg,
-                borderRadius: VdRadius.fieldAll,
+                color: VdCores.fundoBanner,
+                borderRadius: VdRaios.campoBordas,
               ),
               child: Row(
                 children: <Widget>[
                   const Icon(Icons.lock_outline,
-                      size: 18, color: VdColors.textDark),
-                  const SizedBox(width: VdSpacing.sm),
+                      size: 18, color: VdCores.textoEscuro),
+                  const SizedBox(width: VdEspacamentos.p),
                   Expanded(
                     child: Text(
                       'Configurações bloqueadas neste aparelho.',
                       style: const TextStyle(
-                        fontFamily: VdType.fontFamily,
+                        fontFamily: VdTipografia.familiaFonte,
                         fontSize: 13,
-                        color: VdColors.textDark,
+                        color: VdCores.textoEscuro,
                       ),
                     ),
                   ),
-                  VdSecondaryButton(
+                  VdBotaoSecundario(
                     label: textoDesbloquear,
                     onPressed: aoDesbloquear,
                   ),
@@ -396,7 +396,7 @@ class VdCartaoConfiguracao extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: VdSpacing.md),
+          const SizedBox(height: VdEspacamentos.m),
           Opacity(opacity: bloqueado ? 0.55 : 1, child: child),
         ],
       ),
@@ -432,8 +432,8 @@ class VdGradePermissoes extends StatelessWidget {
     final List<VdPermissaoDef> visiveis =
         vdPermissoesVisiveis(windows: windows);
     return Wrap(
-      spacing: VdSpacing.lg,
-      runSpacing: VdSpacing.sm,
+      spacing: VdEspacamentos.g,
+      runSpacing: VdEspacamentos.p,
       children: <Widget>[
         for (final VdPermissaoDef p in visiveis)
           SizedBox(
@@ -464,21 +464,21 @@ class VdCartaoTema extends StatelessWidget {
 
   Widget _miniatura(VdTemaEscolha tema) {
     final Color fundo = switch (tema) {
-      VdTemaEscolha.claro => VdColors.contentBg,
-      VdTemaEscolha.escuro => VdColors.petrol,
-      VdTemaEscolha.sistema => VdColors.contentBg,
+      VdTemaEscolha.claro => VdCores.fundoConteudo,
+      VdTemaEscolha.escuro => VdCores.petroleo,
+      VdTemaEscolha.sistema => VdCores.fundoConteudo,
     };
     final Color barra = switch (tema) {
-      VdTemaEscolha.claro => VdColors.petrol,
-      VdTemaEscolha.escuro => VdColors.petrolDeep,
-      VdTemaEscolha.sistema => VdColors.petrol,
+      VdTemaEscolha.claro => VdCores.petroleo,
+      VdTemaEscolha.escuro => VdCores.petroleoProfundo,
+      VdTemaEscolha.sistema => VdCores.petroleo,
     };
     return Container(
       height: 56,
       decoration: BoxDecoration(
         color: fundo,
-        borderRadius: VdRadius.fieldAll,
-        border: Border.all(color: VdColors.border),
+        borderRadius: VdRaios.campoBordas,
+        border: Border.all(color: VdCores.borda),
       ),
       child: Row(
         children: <Widget>[
@@ -487,13 +487,13 @@ class VdCartaoTema extends StatelessWidget {
             decoration: BoxDecoration(
               color: barra,
               borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(VdRadius.field),
-                bottomLeft: Radius.circular(VdRadius.field),
+                topLeft: Radius.circular(VdRaios.campo),
+                bottomLeft: Radius.circular(VdRaios.campo),
               ),
             ),
           ),
           if (tema == VdTemaEscolha.sistema)
-            Expanded(child: Container(color: VdColors.petrol))
+            Expanded(child: Container(color: VdCores.petroleo))
           else
             const Expanded(child: SizedBox()),
         ],
@@ -508,32 +508,32 @@ class VdCartaoTema extends StatelessWidget {
         for (final VdTemaEscolha tema in VdTemaEscolha.values)
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(right: VdSpacing.sm),
+              padding: const EdgeInsets.only(right: VdEspacamentos.p),
               child: InkWell(
                 onTap: () => aoMudar(tema),
-                borderRadius: VdRadius.fieldAll,
+                borderRadius: VdRaios.campoBordas,
                 child: Container(
-                  padding: const EdgeInsets.all(VdSpacing.sm),
+                  padding: const EdgeInsets.all(VdEspacamentos.p),
                   decoration: BoxDecoration(
-                    borderRadius: VdRadius.fieldAll,
+                    borderRadius: VdRaios.campoBordas,
                     border: Border.all(
                       color: tema == escolha
-                          ? VdColors.lime
-                          : VdColors.border,
+                          ? VdCores.lima
+                          : VdCores.borda,
                       width: tema == escolha ? 2 : 1,
                     ),
                   ),
                   child: Column(
                     children: <Widget>[
                       _miniatura(tema),
-                      const SizedBox(height: VdSpacing.sm),
+                      const SizedBox(height: VdEspacamentos.p),
                       Text(
                         tema.rotulo,
                         style: const TextStyle(
-                          fontFamily: VdType.fontFamily,
+                          fontFamily: VdTipografia.familiaFonte,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: VdColors.textDark,
+                          color: VdCores.textoEscuro,
                         ),
                       ),
                     ],
@@ -567,10 +567,10 @@ class VdLinhaNavegacaoConfig extends StatelessWidget {
       title: Text(
         titulo,
         style: const TextStyle(
-          fontFamily: VdType.fontFamily,
+          fontFamily: VdTipografia.familiaFonte,
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: VdColors.textDark,
+          color: VdCores.textoEscuro,
         ),
       ),
       subtitle: detalhe == null
@@ -578,13 +578,13 @@ class VdLinhaNavegacaoConfig extends StatelessWidget {
           : Text(
               detalhe!,
               style: const TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 12,
-                color: VdColors.textSecondary,
+                color: VdCores.textoSecundario,
               ),
             ),
       trailing: const Icon(Icons.chevron_right,
-          size: 20, color: VdColors.textSecondary),
+          size: 20, color: VdCores.textoSecundario),
       onTap: aoTocar,
     );
   }
@@ -610,7 +610,7 @@ class VdSliderPorcentagem extends StatelessWidget {
             value: seguro,
             min: 0,
             max: 200,
-            activeColor: VdColors.lime,
+            activeColor: VdCores.lima,
             onChanged: aoMudar,
           ),
         ),
@@ -620,11 +620,11 @@ class VdSliderPorcentagem extends StatelessWidget {
             '${seguro.round()}%',
             textAlign: TextAlign.right,
             style: const TextStyle(
-              fontFamily: VdType.fontFamily,
+              fontFamily: VdTipografia.familiaFonte,
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: VdColors.textDark,
-              fontFeatures: VdType.tabularFigures,
+              color: VdCores.textoEscuro,
+              fontFeatures: VdTipografia.algarismosTabulares,
             ),
           ),
         ),
@@ -659,34 +659,34 @@ class VdConteudoConta extends StatelessWidget {
           const Text(
             'Não conectado',
             style: TextStyle(
-              fontFamily: VdType.fontFamily,
+              fontFamily: VdTipografia.familiaFonte,
               fontSize: 14,
-              color: VdColors.textDark,
+              color: VdCores.textoEscuro,
             ),
           ),
-          const SizedBox(height: VdSpacing.sm),
+          const SizedBox(height: VdEspacamentos.p),
           const Text(
             'O servidor atual não tem contas. Entrar só funciona '
             'com um servidor que ofereça esse serviço.',
             style: TextStyle(
-              fontFamily: VdType.fontFamily,
+              fontFamily: VdTipografia.familiaFonte,
               fontSize: 12,
-              color: VdColors.textSecondary,
+              color: VdCores.textoSecundario,
             ),
           ),
-          const SizedBox(height: VdSpacing.md),
-          VdPrimaryButton(label: 'Entrar', onPressed: aoEntrar),
+          const SizedBox(height: VdEspacamentos.m),
+          VdBotaoPrimario(label: 'Entrar', onPressed: aoEntrar),
         ],
       );
     }
     return Row(
       children: <Widget>[
         const CircleAvatar(
-          backgroundColor: VdColors.petrol,
-          foregroundColor: VdColors.textOnDark,
+          backgroundColor: VdCores.petroleo,
+          foregroundColor: VdCores.textoSobreEscuro,
           child: Icon(Icons.person_outline, size: 20),
         ),
-        const SizedBox(width: VdSpacing.md),
+        const SizedBox(width: VdEspacamentos.m),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -694,24 +694,24 @@ class VdConteudoConta extends StatelessWidget {
               Text(
                 nomeExibicao ?? usuario!,
                 style: const TextStyle(
-                  fontFamily: VdType.fontFamily,
+                  fontFamily: VdTipografia.familiaFonte,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
-                  color: VdColors.textDark,
+                  color: VdCores.textoEscuro,
                 ),
               ),
               Text(
                 usuario!,
                 style: const TextStyle(
-                  fontFamily: VdType.fontFamily,
+                  fontFamily: VdTipografia.familiaFonte,
                   fontSize: 12,
-                  color: VdColors.textSecondary,
+                  color: VdCores.textoSecundario,
                 ),
               ),
             ],
           ),
         ),
-        VdSecondaryButton(label: 'Sair', onPressed: aoSair),
+        VdBotaoSecundario(label: 'Sair', onPressed: aoSair),
       ],
     );
   }
@@ -739,7 +739,7 @@ class VdConteudoSobre extends StatelessWidget {
 
   Widget _linha(String rotulo, String valor, {Widget? acao}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: VdSpacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: VdEspacamentos.pp),
       child: Row(
         children: <Widget>[
           SizedBox(
@@ -747,9 +747,9 @@ class VdConteudoSobre extends StatelessWidget {
             child: Text(
               rotulo,
               style: const TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 13,
-                color: VdColors.textSecondary,
+                color: VdCores.textoSecundario,
               ),
             ),
           ),
@@ -757,11 +757,11 @@ class VdConteudoSobre extends StatelessWidget {
             child: Text(
               valor,
               style: const TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: VdColors.textDark,
-                fontFeatures: VdType.tabularFigures,
+                color: VdCores.textoEscuro,
+                fontFeatures: VdTipografia.algarismosTabulares,
               ),
             ),
           ),
@@ -779,13 +779,13 @@ class VdConteudoSobre extends StatelessWidget {
         const Text(
           'Virtux Desk',
           style: TextStyle(
-            fontFamily: VdType.fontFamily,
+            fontFamily: VdTipografia.familiaFonte,
             fontSize: 22,
             fontWeight: FontWeight.w800,
-            color: VdColors.petrol,
+            color: VdCores.petroleo,
           ),
         ),
-        const SizedBox(height: VdSpacing.md),
+        const SizedBox(height: VdEspacamentos.m),
         _linha('Versão', versao),
         _linha('Data da build', dataBuild),
         _linha(
@@ -798,7 +798,7 @@ class VdConteudoSobre extends StatelessWidget {
           ),
         ),
         _linha('ID do dispositivo', idDispositivo),
-        const SizedBox(height: VdSpacing.md),
+        const SizedBox(height: VdEspacamentos.m),
         Row(
           children: <Widget>[
             TextButton(
@@ -811,13 +811,13 @@ class VdConteudoSobre extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: VdSpacing.lg),
+        const SizedBox(height: VdEspacamentos.g),
         const Text(
           'Baseado no RustDesk',
           style: TextStyle(
-            fontFamily: VdType.fontFamily,
+            fontFamily: VdTipografia.familiaFonte,
             fontSize: 12,
-            color: VdColors.textSecondary,
+            color: VdCores.textoSecundario,
           ),
         ),
       ],
@@ -853,7 +853,7 @@ class VdPaginaConfiguracoes extends StatelessWidget {
         const Divider(height: 1),
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(VdSpacing.lg),
+            padding: const EdgeInsets.all(VdEspacamentos.g),
             child: conteudo,
           ),
         ),
