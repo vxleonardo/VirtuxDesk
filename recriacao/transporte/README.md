@@ -85,11 +85,19 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 
 45 verificações, todas passando. A codificacao binaria somou 36 verificações locais (ida e volta de todos os tipos e de todas as mensagens do envelope, padroes omitidos, campo desconhecido pulado, pacotes truncados/invalidos recusados). A cripto de sessao somou 15 verificações locais (vetores RFC 7748/5869, aperto completo entre os dois lados, lacre ida e volta, adulteracao recusada, vinculo ruim e ID trocado falhando fechado, chave fora da visao e descarte ao encerrar).
 
+- **`vd_transporte_tcp.py`** — o transporte TCP real: soquete com prazo,
+  leitura em fio separado entregando pacotes completos ao destino,
+  `enviar()` seguro entre fios, vigia de keep-alive que chama
+  `sinalizacao_caiu()` e reconexão automática com espera crescente;
+  codificação mensagem<->bytes injetável (vd_codificacao em produção).
+
 ## O que falta
 
-- **Transporte real**: soquetes TCP/UDP com o enquadramento, temporizadores
-  de keep-alive e reconexão automática do mediador (hoje o cliente só
-  expõe `sinalizacao_caiu()` para quem vigia a conexão chamar).
+- **Transporte real**: falta o canal UDP (presença/furo); o TCP de
+  sinalização, a vigia de keep-alive e a reconexão já estão em
+  `vd_transporte_tcp.py`.
 - **UDP de verdade**: furo UDP e o caminho de dados por datagrama.
 - **WebRTC**: oferta/resposta SDP e candidatos ICE pela sinalização,
   como mais um corredor na corrida de transportes.
+
+O transporte TCP somou 6 verificações locais com soquetes reais em localhost (eco ida e volta, rajada de 20 pacotes, endereço inválido recusado, fechar e vigia chamando sinalizacao_caiu).
