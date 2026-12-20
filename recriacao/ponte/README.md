@@ -86,11 +86,40 @@ fundacao recriada).
   verificacoes passaram.
 
 
+## Backend ligado: grupo cm
+
+Arquivo: `vd_ponte_cm.py` (original, sem dependencias alem do
+servidor de sessao recriado).
+
+- `BackendCM` liga o `ServidorSessao` real atras do inventario:
+  8 funcoes `cm_*` (listar, estado, detalhe e auditoria —
+  sincronas; aprovar, recusar, encerrar e encerrar todas —
+  assincronas).
+- A conexao atendida e enderecada pelo identificador que a propria
+  visao do CM publica; identificador desconhecido ou ja encerrado
+  falha fechado, e a visao nasce sem segredos no nucleo.
+- Aceitar a conexao e aceitar o acesso sao coisas separadas:
+  aprovar so vale pra quem esta em aguardando_aprovacao (usa o
+  `aprovar()` do nucleo); fora desse estado nada e inventado e a
+  visao real volta. As respostas pro par saem pela funcao
+  `entregar(sessao, mensagens)` injetavel.
+- Motivo de recusa/encerramento com cara de segredo e recusado
+  antes de tocar na sessao; a auditoria sai limitada (1 a 200
+  linhas) e por construcao do nucleo nao carrega senha nem prova.
+- Validado com o nucleo real: conexao conduzida ate
+  aguardando_aprovacao, aprovacao ativando com login_ok entregue,
+  recusa encerrando, encerrar em estados diferentes, encerrar
+  todas e caminhos sincrono/assincrono trocados recusados. 23
+  verificacoes passaram.
+
 ## O que falta
 
-- Ligar os grupos restantes (cm, util) atrás do inventário,
-  conferindo função a função. Os grupos session e main já estão
-  ligados (acima). Das funcoes main da especificacao, pares
+- Ligar o grupo restante (util) atrás do inventário,
+  conferindo função a função. Os grupos session, main e cm já
+  estão ligados (acima). A grade de permissões editável do painel
+  do CM segue pendente: depende de um método de ajuste ao vivo no
+  núcleo do servidor de sessão, que hoje define as permissões no
+  login a partir da configuração. Das funcoes main da especificacao, pares
   recentes/favoritos/LAN, descoberta, proxy e servidor de API
   seguem pendentes: dependem de nucleos que ainda nao existem
   na recriacao.
