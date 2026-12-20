@@ -37,6 +37,7 @@ rodada, fechando a frente.
 | --- | --- |
 | `vd_captura.py` | Núcleo: `Quadro`, interface `FonteQuadro`, `FonteSimulada` (quadros sintéticos determinísticos) e `DetectorMudancas` (grade + hash por bloco + estatísticas). |
 | `vd_captura_windows.py` | Backend Windows via GDI (`BitBlt` + `GetDIBits`) só com `ctypes`: captura a tela virtual inteira em BGRA top-down, recria o bitmap se a resolução mudar e libera os recursos GDI na ordem certa. Guarda de plataforma: fora do Windows, instanciar levanta `ErroPlataforma` com mensagem clara. |
+| `vd_captura_ritmo.py` | Laco de captura com 'tente de novo' e ritmo adaptativo: sinal de quadro nao pronto (None ou excecao `quadro_nao_pronto`) com espera crescente ate o teto, FPS que desce com a tela parada e volta ao alvo com mudanca relevante, dormir e relogio injetaveis. |
 | `vd_injecao.py` | Injeção de entrada, núcleo independente de plataforma: interface `Injetor`, `InjetorSimulado` e `ServicoEntrada` com permissão (somente ver/teclado), sincronia de modificadores e travas, vigia de teclas presas, soltar tudo no fim da sessão ou na queda, mouse relativo por conexão e conversão de coordenadas remoto→host com trava na borda. |
 | `vd_injecao_teclado.py` | Modos de teclado mapa/traduzido/legado com preferência guardada fora do repo (padrão + por aparelho), decisão por evento com queda pro mapa e `VigiaPeriodico` chamando o vigia do serviço. |
 | `vd_injecao_posix.py` | Backends macOS (CGEvent), Linux X11 (XTest), Wayland (uinput) e Android (acessibilidade) atras da mesma interface, camada baixa injetavel falhando fechado sem ela; Android recusa tecla fisica. |
@@ -95,9 +96,19 @@ rodada, fechando a frente.
 - ~~Backends macOS (Quartz) e Linux (X11; Wayland via portal/PipeWire)~~:
   feitos (ciclo de 20/12/2026 18:02, `vd_captura_posix.py`); falta so a
   prova nativa na maquina de cada plataforma.
-- Tratamento de "tente de novo" (WouldBlock) no laço de captura, para
+- ~~Tratamento de "tente de novo" (WouldBlock) no laço de captura, para
   não gastar CPU com a tela parada, e ritmo de captura pelo relógio
-  de qualidade (FPS adaptativo da ESPEC-03).
+  de qualidade (FPS adaptativo da ESPEC-03)~~: feito (ciclo de
+  20/12/2026 18:42, `vd_captura_ritmo.py`): LacoCaptura em volta de
+  qualquer FonteQuadro, nao pronto por retorno None ou excecao com
+  motivo/texto `quadro_nao_pronto` (o WAIT_TIMEOUT do DXGI), espera
+  crescente que dobra ate o teto e zera com quadro novo, erro de
+  verdade conta e sobe de novo, FPS adaptativo pelo DetectorMudancas
+  (identico conta pra sequencia de tela parada e desce por degrau ate
+  o minimo; fracao alterada relevante volta direto ao alvo), dormir
+  so o resto do intervalo com relogio e dormir injetaveis; 21
+  verificacoes locais passaram, incluindo interop com FonteSimulada
+  e DetectorMudancas reais.
 - Conversão BGRA → YUV (I420/I444) e os codecs (VP8/VP9, AV1, H264/H265).
 - Cursor como canal separado (forma e posição), fora do vídeo.
 - ~~Um capturador por monitor com índice próprio~~: feito (ciclo de
