@@ -505,6 +505,13 @@ class MyTheme {
       valueIndicatorColor: vdPetrolDeep,
       valueIndicatorTextStyle: TextStyle(color: vdTextOnDark, fontSize: 12),
     ),
+    // Virtux Desk (ciclo): cards follow the vd language, light vd
+    // surface with a soft petrol shadow, instead of the grey card
+    // tone, matching dialogs, chips and bottom sheets.
+    cardTheme: CardTheme(
+      color: vdSurface,
+      shadowColor: vdPetrol.withOpacity(0.18),
+    ),
     scaffoldBackgroundColor: Colors.white,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
@@ -692,6 +699,13 @@ class MyTheme {
       overlayColor: vdLime.withOpacity(0.20),
       valueIndicatorColor: vdPetrolLight,
       valueIndicatorTextStyle: TextStyle(color: vdTextOnDark, fontSize: 12),
+    ),
+    // Virtux Desk (ciclo): cards stay on the dark vd surface with
+    // a deep petrol shadow on dark themes, instead of the default
+    // card tone, matching dialogs, chips and bottom sheets.
+    cardTheme: CardTheme(
+      color: vdDarkSurface,
+      shadowColor: vdPetrolDeep.withOpacity(0.55),
     ),
     scaffoldBackgroundColor: vdPetrolDeep,
     canvasColor: vdDarkSurface,
