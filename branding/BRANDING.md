@@ -1806,3 +1806,8 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Novo `recriacao/assistente/vd_assistente_idioma.py` (original, ESPEC-04 + TeamViewer Session Insights, teamviewer.com: idioma padrao dos resumos de IA trocavel nas Admin settings): pt-BR de padrao, en e es aceitos com aliases, outro idioma recusado com a lista, seguir o sistema explicito resolvido na consulta e caindo pro padrao, troca so conta ao mudar, segredo recusado e arquivo com campo de segredo ignorado. 18 verificacoes locais passaram. README do assistente atualizado (item 54). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo 12c5bd43d80b40267052d4aef733b82e00196d0b, README 0e865b23a3e45ab0a9602c47d2767632691366ee.
 - Build: nenhum disparado (so segunda 21/12).
+
+## Rodada manual 20/12/2026 11:38 - recriacao: grupo session da ponte FFI ligado
+- Novo `recriacao/ponte/vd_ponte_sessao.py` (original, ESPEC-01 secao 6): BackendSessao liga o ClienteSessao recriado atras do inventario da ponte, 11 funcoes session_* (iniciar, receber, estado sincrona, encerrar, assinar/cancelar servico, trocar monitor, test_delay, enviar entrada/clipboard/arquivo); cada sessao guarda o cliente real e a funcao entregar pro transporte; senha e prova nunca passam pela ponte; toda funcao devolve a visao local segura. 19 verificacoes locais passaram, incluindo login completo atraves da ponte contra o ServidorSessao real e senha errada recusada. README da ponte atualizado. Grupos main, cm e util seguem pendentes. Nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo+README 6f021bbe466691c01634c9527b5f1830318fe863.
+- Build: nenhum disparado (so segunda 21/12).
