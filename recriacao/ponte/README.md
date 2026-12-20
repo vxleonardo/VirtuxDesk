@@ -92,9 +92,9 @@ Arquivo: `vd_ponte_cm.py` (original, sem dependencias alem do
 servidor de sessao recriado).
 
 - `BackendCM` liga o `ServidorSessao` real atras do inventario:
-  8 funcoes `cm_*` (listar, estado, detalhe e auditoria —
-  sincronas; aprovar, recusar, encerrar e encerrar todas —
-  assincronas).
+  9 funcoes `cm_*` (listar, estado, detalhe e auditoria —
+  sincronas; aprovar, recusar, definir permissoes, encerrar e
+  encerrar todas — assincronas).
 - A conexao atendida e enderecada pelo identificador que a propria
   visao do CM publica; identificador desconhecido ou ja encerrado
   falha fechado, e a visao nasce sem segredos no nucleo.
@@ -111,6 +111,15 @@ servidor de sessao recriado).
   recusa encerrando, encerrar em estados diferentes, encerrar
   todas e caminhos sincrono/assincrono trocados recusados. 23
   verificacoes passaram.
+- Grade de permissoes editavel: `cm_definir_permissoes` delega ao
+  `definir_permissoes()` do nucleo (teto concedido no login; em
+  aguardando_aprovacao edita o pendente, na ativa vale na hora e
+  o aviso `permissoes_atualizadas` sai pela `entregar`). Com isso
+  a ponte fecha a ultima pendencia prevista: os 4 grupos ligados
+  e a grade do CM editavel ao vivo. Validado com 24 verificacoes
+  junto do nucleo (grade no pendente e na ativa, fora do teto e
+  desconhecida recusadas, somente-ver sem teto, efeito imediato
+  no servico de entrada e registro na ponte).
 
 ## Backend ligado: grupo util
 
