@@ -1699,3 +1699,6 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 ## Ciclo 20/12/2026 07:42 — rodada (d) recriação: áudio do cliente
 
 - Novo `recriacao/cliente/vd_cliente_audio.py` (original, ESPEC-03): fila de jitter que reordena, descarta duplicado/atrasado, oculta buraco (backend ou silêncio de 20 ms), volume/mudo e backend injetável (OPUS sem fábrica falha fechado, CRU puro pra prova). 22 verificações locais passaram. Sem alteração visual no fork (pausa do design); nenhum build disparado.
+## Ciclo 20/12/2026 07:52 - assistente: politica de captura
+
+Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escala, intervalo minimo, teto por pedido e borrar areas sensiveis, somente a janela da sessao; politica fora do repo, sem ler a chave e sem capturar de verdade. 15 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI alterada; nenhum build disparado; nenhuma alteracao visual (pausa do design).
