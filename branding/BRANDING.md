@@ -1349,3 +1349,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: primeiro item não marcado da fila — interface passo 8 (chat e gravação). Novo `recriacao/interface/lib/vd_chat.dart` (original, da ESPEC-05 §3.15/§3.16): VdPainelChat/VdBolhaChat por sessão (lados e cores diferentes, campo "Escreva uma mensagem", envio por Enter ou botão só com texto), VdBotaoChat com contador de não lidas que zera ao abrir a conversa, VdBotaoGravar REC com indicador visível e desligado sem permissão, e VdOpcoesGravacao (automáticas de saída/entrada, local pelo núcleo). Testado localmente: 21 verificações da lógica pura passaram, delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada.
 - Commit: d7029a63faed9834f5f29db282f1d8dcbd6433e5
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 21:32 — rodada (a) visual
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com): TeamViewer o mais polido pela interface limpa e consistente; AnyDesk o mais carregado.
+- Mudança: `flutter/lib/common.dart` — `bottomSheetTheme` novo nos dois temas com tokens vd (`vdSurface` no claro, `vdDarkSurface` no escuro, cantos superiores de 18), no lugar da folha padrão. Sem layout, opção, chave ou FFI alterados.
+- Commit: 9cbe0d0893eb60362c3e30b459c423c644944925
+- Build: nenhum disparado (só segunda 21/12).
