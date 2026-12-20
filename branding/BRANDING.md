@@ -1435,3 +1435,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 
 - Novo `recriacao/interface/lib/vd_auditoria.dart` (original, da ESPEC-05 §7 passo 12): página de auditoria final tela a tela com as 11 superfícies obrigatórias, os quatro estados de cada tela (normal, vazio, erro e espera), tema escuro conferido por superfície, pendências em linguagem simples e o componente `VdEstadoDeTela` com as caras de vazio, erro (com Tentar novamente) e espera. Frente de interface da recriação fechada: 12 de 12 passos.
 - Nenhuma função, opção, chave ou FFI do produto alterada; nenhum build disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 23:52 — rodada (c) admin/assistente: pendências pós-sessão
+
+- Novo `recriacao/assistente/vd_assistente_pendencias.py` (original, da ESPEC-04): lista local de próximos passos por sessão no diretório de dados do usuário, fora do repo: adicionar com prioridade baixa/normal/alta e recusa de texto com cara de segredo, listar por prioridade, concluir e reabrir, texto simples das abertas pro chamado e resumo com totais. Testado localmente: 15 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
+- Build: nenhum disparado (só segunda 21/12).
