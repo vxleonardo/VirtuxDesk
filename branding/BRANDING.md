@@ -1373,3 +1373,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: primeiro item não marcado da fila — interface passo 9 (janelas secundárias). Novo `recriacao/interface/lib/vd_secundarias.dart` (original, da especificação): VdPainelArquivos/VdJanelaArquivos (dois painéis, ordenação com pastas primeiro, seleção múltipla, fila com progresso, velocidade, cancelar e limpar só concluídas), VdJanelaCamera (girar e qualidade), VdJanelaTerminal (várias abas por sessão, admin marcado), VdJanelaTunel (vdValidarTunel com portas de 1 a 65535 e destino obrigatório, lista de ativos) e VdPaginaAtalhos. Testado localmente: 16 verificações da lógica pura passaram, delimitadores balanceados. Nenhuma função/opção/chave/FFI do produto alterada.
 - Commit: 5872185e2e58f5d388a05b1d952f121430b36d1c
 - Build: nenhum disparado (só segunda 21/12).
+## 19/12/2026 22:12 — ciclo horário (a) visual: sliders nos tokens vd
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com): TeamViewer o mais polido pela interface limpa e consistente; AnyDesk o mais carregado.
+- Mudança: `flutter/lib/common.dart` — `sliderTheme` novo nos dois temas com tokens vd (claro: trilho ativo e polegar em petróleo sobre trilho vdBorder, overlay lima a 16% e indicador petróleo profundo; escuro: lima sobre petróleo claro, overlay lima a 20%), no lugar do tom padrão. Sem layout, opção, chave ou FFI alterados.
+- Commit: a1cc8b9352e482d7969a3eb71973bbe3f66190d5
+- Build: nenhum disparado (só segunda 21/12).
