@@ -1892,3 +1892,9 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 
 - Novo `recriacao/transporte/vd_webrtc_backend.py` (original, ESPEC-02 + docs do aiortc): BackendWebRTCReal atras da TentativaWebRTC, fabrica de par injetavel, SDP/candidato validados, segredo recusado, fechar idempotente; fabrica padrao falha fechado (sem aiortc ou sem a ponte asyncio dedicada). 14 verificacoes locais passaram, incluindo interop com a sinalizacao real; prova com aiortc fica pra maquina do prestador.
 - Commits: codigo f7e7eb7b9bb8bea3f576d814d153af62c89c2038, README 0aecd3f3daa792d86276bd2995a572675719a4d8. Nenhum build; nenhuma alteracao visual (pausa do design).
+
+## Inspecao forense de rastro 20/12/2026 (6 agentes, ordem do Leozera)
+- Comparacao da recriacao inteira contra o upstream publico e o Freefall: fundacao, captura, transporte, servidor, cliente e assistente/extras SEM nenhum rastro textual (zero string, comentario, identificador ou constante copiada; constantes proprias divergem do original).
+- Ponte limpa (inventario em pt-BR). Interface: 2 rastros reais achados e corrigidos: incomingOnly virou somenteEntrada (8fbd084, 6c09a93) e o rotulo 'Connection Manager' virou 'Gerenciador de conexoes' (6d6eec8).
+- Pendentes da decisao do Leozera: portas padrao 21116/21117/21118 (funcionais, interoperabilidade com o servidor atual); a string 'Baseado no RustDesk' no Sobre da interface recriada (a ESPEC-05 manda manter); mencoes documentais (nomes de mensagens do protocolo no README da fundacao, citacoes de estudo no assistente) e os aliases map/translate/legacy.
+- Regua da inspecao registrada em hidden_files/ciclo/QUALIDADE-REGRAS.md (secao Inspecao de rastro).
