@@ -16,7 +16,8 @@ Arquivos: `vd_cliente_sessao.py` (o núcleo, sem dependências),
 `vd_cliente_reconexao.py` (destino do encontro/relay e reconexão),
 `vd_cliente_decodificador.py` (vídeo), `vd_cliente_cursor.py`
 (cursor), `vd_cliente_audio.py` (áudio) e
-`vd_cliente_renderizacao.py` (renderização).
+`vd_cliente_renderizacao.py` (renderização) e
+`vd_cliente_superficie.py` (superfície de textura).
 
 ## O que faz
 
@@ -212,3 +213,5 @@ explode encerrando fechado e troca de modo/resize
 recalculando. 28 verificações passaram.
 
 Codec real do cliente validado localmente antes de subir: conversao I420->BGRA pura (preto/branco conferidos), dimensao impar e pixels divergentes recusados, comandos FFmpeg de video (libvpx) e audio (libopus/pcm_s16le), interop com o DecodificadorCliente e o TocadorAudioCliente reais via executor injetavel, padrao sem executor falhando fechado com zero entregues, codec desconhecido recusado e fechar idempotente nas duas fabricas. 16 verificacoes passaram. Prova com FFmpeg de verdade fica pra maquina do prestador.
+
+Superfície de textura validada localmente antes de subir: dry-run com ids locais, registrador injetável com registrar/entregar/marcar na ordem do TextureRegistry do Flutter, troca de dimensão desregistrando a antiga, fechar desregistrando e idempotente, segredo/pixels divergentes/destino inválido recusados, id inválido e registrador que explode fechando fechado, e interop com o RenderizadorCliente real (receber apresenta na superfície e fechar do renderizador fecha a superfície). 23 verificações passaram. Prova com o registro de texturas de verdade fica pra máquina do prestador.
