@@ -163,8 +163,9 @@ validada e a lista de sessões pro gerenciador de conexões. Senha e
 prova nunca entram na auditoria. Validado localmente com 27
 verificações antes de subir (login, freio, aprovação, somente-ver,
 fallback de codec, quadros por monitor e limite de sessões).
-Falta: captura/encoder de verdade atrás das injeções e a cifragem
-de ponta a ponta. O transporte TCP real deste núcleo mora em
+Falta: captura de verdade atrás da injeção (o encoder já tem
+módulo próprio, seção abaixo) e a cifragem de ponta a ponta já
+foi ligada nos transportes TCP. O transporte TCP real deste núcleo mora em
 `vd_servidor_sessao_tcp.py` (seção seguinte).
 
 ## Transporte TCP do servidor de sessão
@@ -191,8 +192,28 @@ e o aceite roda o `vd_canal_cifrado` antes da sessão; sem a fábrica,
 o canal segue em claro como antes. Validado junto com o cliente:
 16 verificações em localhost (login, quadro e test_delay lacrados,
 vínculo falso e id divergente recusados, servidor sem vínculo
-falhando fechado). Falta: captura/encoder de verdade atrás das
-injeções do núcleo.
+falhando fechado). Falta: captura de verdade atrás da injeção do núcleo; o encoder
+mora em `vd_servidor_codificador.py` (seção seguinte).
+
+## Codificador de vídeo do servidor de sessão
+
+Arquivo: `vd_servidor_codificador.py` (um arquivo só, sem
+dependências), escrito do zero a partir da ESPEC-03 §3/§6. Fica atrás
+da captura do lado controlado: recebe o quadro bruto BGRA, valida
+dimensões/pixels/carimbo e recusa campo com cara de segredo, decide
+o quadro-chave (primeiro, a cada `intervalo_chave` entregues —
+padrão 120 —, em `pedir_chave()`, na troca de resolução e na troca
+de codec), pula quadro idêntico ao último entregue sem gastar
+sequência e devolve o pacote no formato do decodificador do cliente
+(`codec`, `dados`, `largura`, `altura`, `chroma`, `monitor`, `seq`,
+`carimbo`, `chave`). Backend injetável por codec: sem fábrica pra
+codec comprimido (VP8/VP9/AV1/H264/H265), falha fechado com
+`backend_indisponivel`; o backend cru puro `CRU` usa o mesmo formato
+do decodificador, pra prova local. Validado localmente com 19
+verificações antes de subir, incluindo interoperação de ponta a
+ponta com o decodificador real do cliente. Falta: ligar libvpx/
+FFmpeg atrás da fábrica na máquina do prestador e plugar a captura
+real na entrada deste módulo.
 
 ## Servidor de relé de tráfego (o nosso hbbr)
 
