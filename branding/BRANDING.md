@@ -1512,3 +1512,10 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - 20/12/2026 02:02 ciclo (d) recriação: novo `recriacao/transporte/vd_transporte_tcp.py` (transporte TCP real com enquadramento, vigia de keep-alive e reconexão; commit 50746da). Sem alteração visual no fork (pausa do design), nenhum build disparado.
 
 - 20/12/2026 02:12 ciclo (c): novo `recriacao/assistente/vd_assistente_retencao.py` (original, ESPEC-04): retencao local dos dados do assistente, prazo padrao 30 dias (7 a 365, 0 = pra sempre), varredura apaga so arquivos assistente-* vencidos e protege config, chave e a propria politica; 16 verificacoes locais. Commits: codigo 187c9d141a92647752ba1e5655c9c46e8f22aba6, README 2f3b92d209b17d266ec24a7128b1d2917192122f.
+
+## Ciclo 20/12/2026 02:22 — rodada (d) recriacao: transporte UDP real
+
+- Pesquisa: ESPEC-RECRIACAO-02 (canal UDP de presenca/furo ao lado do TCP de sinalizacao) e pendencia "Transporte real/UDP" do README do transporte.
+- Novo `recriacao/transporte/vd_transporte_udp.py` (original): um datagrama carrega uma mensagem inteira, leitura em fio separado entregando com a origem, envio pro destino padrao ou explicito com `enviar_furo` pro par, datagrama invalido descartado e contado, teto do datagrama recusado no envio e presenca periodica opcional. Testado localmente: 13 verificacoes da logica passaram com soquetes falsos em memoria (neste ambiente o envio UDP real retorna EPERM; a prova com soquete UDP de verdade fica pra maquina do prestador). README do transporte atualizado (resta so WebRTC). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo d24650a60a0e28bafc32b9489650d312e9b1d369, README 1abb9cacddd337717718dba330ea7d9a446ff927.
+- Build: nenhum disparado (so segunda 21/12).
