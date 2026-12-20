@@ -30,6 +30,12 @@ Desenho:
   injetavel, igual ao grupo session: quem chama decide o
   transporte; sem `entregar`, as mensagens so sao contadas no
   resumo devolvido.
+- A grade de permissoes e editavel pelo operador com
+  `cm_definir_permissoes` (assincrona): delega ao
+  `definir_permissoes()` do nucleo, que so aceita permissao
+  conhecida dentro do teto concedido no login — em
+  aguardando_aprovacao edita o pendente, na ativa vale na hora e
+  o aviso ao par sai pela mesma `entregar`.
 - Nada de segredo passa: a visao do CM ja nasce sem senha/prova no
   nucleo, motivo de recusa/encerramento com cara de segredo e
   recusado antes de tocar na sessao, e a auditoria do nucleo nao
@@ -144,6 +150,11 @@ class BackendCM:
         mensagens = alvo.recusar(motivo or "recusado_no_aparelho")
         return self._visao(alvo, self._despachar(alvo, mensagens))
 
+    def cm_definir_permissoes(self, sessao="", permissoes=None):
+        alvo = self._resolver(sessao)
+        mensagens = alvo.definir_permissoes(permissoes)
+        return self._visao(alvo, self._despachar(alvo, mensagens))
+
     def cm_encerrar(self, sessao="", motivo=""):
         alvo = self._resolver(sessao)
         motivo = _validar_motivo(motivo) or "encerrado_no_aparelho"
@@ -173,6 +184,7 @@ FUNCOES_CM = {
     "cm_detalhe": (True, False),
     "cm_auditoria": (True, False),
     "cm_aprovar": (False, False),
+    "cm_definir_permissoes": (False, False),
     "cm_recusar": (False, False),
     "cm_encerrar": (False, False),
     "cm_encerrar_todas": (False, False),
