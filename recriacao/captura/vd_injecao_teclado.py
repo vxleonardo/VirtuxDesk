@@ -37,10 +37,10 @@ MODOS = ("mapa", "traduzido", "legado")
 MODO_PADRAO = "mapa"
 
 _ALIASES = {
-    "mapa": "mapa", "map": "mapa", "mapear": "mapa",
-    "traduzido": "traduzido", "translate": "traduzido",
+    "mapa": "mapa", "mapear": "mapa",
+    "traduzido": "traduzido",
     "traducao": "traduzido", "tradução": "traduzido",
-    "legado": "legado", "legacy": "legado",
+    "legado": "legado",
 }
 
 # Teclas que nunca viram texto, em nenhum modo: vão sempre por código.
