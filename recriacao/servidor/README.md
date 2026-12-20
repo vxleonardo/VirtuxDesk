@@ -95,8 +95,9 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
 
 ## O que falta
 
-- **UDP**: o registro de presença por datagrama (que revela o endereço
-  público também atrás de NATs mais chatos) e o furo em UDP.
+- ~~**UDP**~~: feito em `vd_servidor_encontro_udp.py` (abaixo): o
+  mesmo núcleo atendido por datagrama, que é quem revela o endereço
+  público atrás do NAT e de onde o furo sai.
 - ~~**Persistência**~~: feita em `vd_servidor_persistencia.py` e ligada
   no servidor principal (abaixo): carrega na subida, salva a cada
   registro e na varredura quando algo mudou.
@@ -106,6 +107,35 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
 - **Canal cifrado** entre aparelho e servidor.
 - **Atalho de mesma rede** (endereço local quando os dois estão na
   mesma LAN).
+
+## Encontro por UDP
+
+Arquivo: `vd_servidor_encontro_udp.py` — a volta UDP em torno do
+mesmo `ServidorEncontro`, sem regra reimplementada. Um datagrama
+carrega uma mensagem JSON inteira do mesmo protocolo; a origem do
+datagrama é o endereço público observado do aparelho (é isso que o
+furo usa atrás de NAT). Avisos do núcleo (furo, confirmação,
+pareamento de relay) voltam como datagrama pra última origem
+conhecida do aparelho, por um escritor adaptador. Proteções:
+datagrama acima do teto (16384 bytes), JSON inválido ou que não é
+objeto é contado e descartado sem derrubar os outros; tentativa de
+registro recusada vinda de outra origem não sequestra o endereço de
+avisos do dono do ID (escritor novo por tentativa, o núcleo só
+atribui no sucesso); aparelho que muda de origem passa a receber
+nela a partir do datagrama seguinte. TCP e UDP atendem o mesmo
+núcleo, na mesma porta, como no desenho estudado.
+
+```bash
+python3 vd_servidor_encontro_udp.py                 # 0.0.0.0:21116/udp
+python3 vd_servidor_encontro_udp.py --persistencia dados/encontro-vinculos.json
+```
+
+Validado com 21 verificações locais sobre transporte falso em
+memória (registro, presença, consulta, furo dos dois lados, relay de
+uso único, erros e troca de origem). Neste ambiente o soquete UDP
+real não responde (a caixa bloqueia UDP, igual ao registrado no
+transporte UDP do cliente), então a prova com datagrama de verdade
+fica pra máquina do prestador.
 
 ## Teste
 
