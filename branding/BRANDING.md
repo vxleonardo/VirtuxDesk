@@ -1733,3 +1733,7 @@ Novo `recriacao/assistente/vd_assistente_captura.py` (original, ESPEC-04): escal
 - Mudança: novo `recriacao/servidor/vd_servidor_codificador.py` (original, ESPEC-03 §3/§6), atrás da captura do servidor de sessão: valida o bruto BGRA, decide chave (primeiro, intervalo, pedido, resolução e codec), pula quadro idêntico sem gastar sequência, backend injetável com falha fechada pra comprimido sem fábrica e backend cru CRU no formato do decodificador do cliente. 19 verificações locais passaram, incluindo interop com o decodificador real.
 - Commits: código 8e243f6011a887928f7a9f79481f696bfc95ee66, README 2dd60885d3d9b0e1c95104bde314cd62528458dd.
 - Build: nenhum disparado (só segunda 21/12). Nenhuma alteração visual (pausa do design).
+
+## Ciclo 20/12/2026 09:12 — rodada (c) admin/assistente: avisos ao prestador
+
+- Novo `recriacao/assistente/vd_assistente_avisos.py` (original, ESPEC-04): politica local de avisos do assistente ao prestador, inspirada nos avisos de mudanca de estado de sessao do TeamViewer/AnyDesk (teamviewer.com; support.anydesk.com) — 6 eventos ligaveis um a um, som opcional e agrupamento de repetidos (0 a 300 s, padrao 30); `deve_avisar()` so consulta, `registrar_aviso()` conta por janela; politica fora do repo, sem ler a chave e sem mostrar aviso de verdade. 20 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
