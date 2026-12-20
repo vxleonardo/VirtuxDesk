@@ -22,7 +22,7 @@ so pra testes locais simples; em producao entra vd_codificacao.
 Somente biblioteca padrao.
 """
 from __future__ import annotations
-import json, socket, threading, time
+import json, socket, threading
 
 __all__ = ["ErroTransporteUdp", "TransporteUdp", "ServidorEcoUdp"]
 
