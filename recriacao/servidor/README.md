@@ -428,3 +428,25 @@ Validado localmente com 13 verificações sobre o `ServidorRele`
 real (apresentação dos dois lados, pacote intacto de A pra B,
 sequestro recusado, sair encerrando); prova com UDP de verdade
 fica pra máquina do prestador (UDP bloqueado neste ambiente).
+
+## Qualidade adaptativa (QoS)
+
+Arquivo: `vd_servidor_qos.py` (um arquivo só, sem dependências),
+escrito do zero a partir da ESPEC-03 §7. É o controlador que faltava
+entre a sonda de atraso e o codificador: o `vd_servidor_ritmo` só
+olhava o tempo local de cada passo, e ninguém transformava atraso de
+rede em taxa de bits e FPS. `ControladorQos` guarda os espectadores
+por monitor com o atraso de cada um, começa em 15 FPS (alvo padrão
+30, faixa 1 a 120), aplica os níveis melhor/equilibrada/rápida como
+multiplicador 1,5/0,67/0,5 sobre uma taxa base que escala com a
+resolução (tela muito grande usa menos bits por pixel) e adapta em
+ciclos de cerca de 3 s: atraso abaixo de 150 ms sobe aos poucos,
+congestionamento confirmado por amostras ruins seguidas cai primeiro
+a taxa e depois o FPS (com guarda de restauração antes de voltar a
+subir) e sonda sem resposta por mais de 2 s corta o FPS pela metade
+a cada ciclo. Com vários espectadores vale o pior caso, e FPS
+personalizado ou qualidade fixa de um espectador têm precedência
+sobre a adaptação automática dele. Validado localmente com 25
+verificações antes de subir. Falta: ligar `parametros()` no
+codificador e no ritmo de verdade (quem sonda já existe: o
+test_delay da sessão).
