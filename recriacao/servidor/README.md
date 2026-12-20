@@ -100,7 +100,7 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
 - ~~**Persistência**~~: feita em `vd_servidor_persistencia.py` e ligada
   no servidor principal (abaixo): carrega na subida, salva a cada
   registro e na varredura quando algo mudou.
-- **Assinatura do vínculo ID + chave** pela raiz do servidor (acima).
+- ~~**Assinatura do vínculo ID + chave**~~: feita em `vd_servidor_assinatura.py` (abaixo) — falta ligar a emissão no registro do servidor principal.
 - **Teste de NAT** assistido pelo servidor (medir o mapeamento em duas
   conexões e classificar cone/simétrico).
 - **Canal cifrado** entre aparelho e servidor.
@@ -200,3 +200,19 @@ intacto, salva no registro com permissão 0600, reinício com trava de
 uuid e de chave, vencido offline mas travado, mescla preservando
 vínculo não retornado, erro de disco sem derrubar, varredura limpando
 presença e mantendo o vínculo, corrompido intacto com aviso).
+
+## Assinatura do vínculo pela raiz
+
+Arquivo: `vd_servidor_assinatura.py` (um arquivo só, sem dependências),
+escrito do zero a partir da ESPEC-02 §6. A raiz do servidor assina o
+vínculo ID + uuid + chave pública de cada aparelho: a mensagem
+canônica é texto determinístico (versão, um campo por linha, com
+emitido em e expira em), e assinar/verificar são funções injetáveis —
+em produção entram a chave da raiz e a verificação Ed25519 da
+fundação; sem injetar, falha fechada. Prazo obrigatório (padrão
+7 dias, teto 30), vínculo vencido, no futuro, adulterado em qualquer
+campo ou com id diferente do esperado é recusado com motivo simples.
+`impressao_curta()` dá 12 caracteres pra conferir por telefone.
+Validado localmente com 15 verificações antes de subir.
+Falta: ligar a emissão no `registrar` do servidor principal e
+embutir a chave pública da raiz no cliente.
