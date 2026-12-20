@@ -1801,3 +1801,8 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 
 ## Ciclo 20/12/2026 11:22 — rodada (d) recriacao: superficie de textura do cliente
 - Novo `recriacao/cliente/vd_cliente_superficie.py` (original, ESPEC-03 §3/§6 + docs Flutter TextureRegistry): SuperficieTextura no contrato `apresentar(quadro, destino, cursor)` do renderizador, registro preguicoso BGRA8888, troca de dimensao desregistra e registra de novo, entregar + marcar disponivel por quadro, registrador injetavel com dry-run padrao (so metadados), falha do registrador fecha fechado, fechar desregistra e e idempotente. 23 verificacoes locais passaram, incluindo interop com o RenderizadorCliente real; prova com registro de texturas de verdade fica pra maquina do prestador. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design); nenhum build disparado.
+
+## Ciclo 20/12/2026 11:32 - rodada (c) admin/assistente: idioma das respostas
+- Novo `recriacao/assistente/vd_assistente_idioma.py` (original, ESPEC-04 + TeamViewer Session Insights, teamviewer.com: idioma padrao dos resumos de IA trocavel nas Admin settings): pt-BR de padrao, en e es aceitos com aliases, outro idioma recusado com a lista, seguir o sistema explicito resolvido na consulta e caindo pro padrao, troca so conta ao mudar, segredo recusado e arquivo com campo de segredo ignorado. 18 verificacoes locais passaram. README do assistente atualizado (item 54). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo 12c5bd43d80b40267052d4aef733b82e00196d0b, README 0e865b23a3e45ab0a9602c47d2767632691366ee.
+- Build: nenhum disparado (so segunda 21/12).
