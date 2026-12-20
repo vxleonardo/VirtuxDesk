@@ -33,9 +33,18 @@ O que este modulo faz:
   fechar() fecha o soquete e, se a sessao ainda estava aberta, marca
   o fim no nucleo com transporte_fechado. Os dois sao idempotentes.
 
+Cifragem opcional (ciclo de 20/12/2026 06:42): quem chama pode passar
+aperto= (um ApertoDeMao de vd_cripto_sessao ja com o verificador do
+vinculo) e id_esperado=; ai conectar() faz o aperto pelo
+vd_canal_cifrado ANTES de enviar o iniciar() do nucleo, e dai em
+diante toda mensagem da sessao viaja lacrada — o login, a prova da
+senha e os quadros nunca aparecem em claro no fio, e um rele no
+caminho so ve pacotes opacos. Sem aperto=, o comportamento e o de
+antes, em claro, sem nenhuma mudanca. Aperto que falha (vinculo que
+nao confere, id diferente do pedido, pacote adulterado) fecha a
+conexao com o motivo aperto_falhou, sem iniciar a sessao.
+
 O que este modulo NAO faz:
-- nao cifra o canal: a cifragem de ponta a ponta continua sendo a
-  frente do transporte (vd_cripto_sessao), ligada numa rodada futura;
 - nao descobre o aparelho nem atravessa NAT: quem chama passa o
   endereco ja resolvido (direto, relay pareado ou LAN); a descoberta
   e o encontro sao das frentes de transporte e encontro;
@@ -84,11 +93,15 @@ _AQUI = pathlib.Path(__file__).resolve().parent
 _enq = _carregar("vd_enquadramento", _AQUI / ".." / "fundacao" /
                  "vd_enquadramento.py", _AQUI / "vd_enquadramento.py")
 _cli = _carregar("vd_cliente_sessao", _AQUI / "vd_cliente_sessao.py")
+_canal = _carregar("vd_canal_cifrado", _AQUI / ".." / "transporte" /
+                   "vd_canal_cifrado.py")
 
 enquadrar = _enq.enquadrar
 LeitorQuadros = _enq.LeitorQuadros
 ErroQuadro = _enq.ErroQuadro
 ClienteSessao = _cli.ClienteSessao
+CanalCifrado = _canal.CanalCifrado
+ErroCanalCifrado = _canal.ErroCanalCifrado
 
 TETO_PACOTE_PADRAO = 4 * 1024 * 1024
 
@@ -97,11 +110,59 @@ class ErroClienteTcp(ValueError):
     pass
 
 
+class _QuadrosTcp:
+    """Transporte de quadros pro CanalCifrado sobre o soquete da sessao.
+
+    enviar() enquadra e manda; receber() junta pedacos partidos com o
+    LeitorQuadros e devolve um quadro por vez. O soquete tem prazo
+    curto: no estouro, consultar() pode devolver um motivo pra parar
+    (prazo da sessao, por exemplo) e ai receber() devolve None e o
+    motivo fica em motivo_parada; sem motivo, segue esperando.
+    """
+
+    def __init__(self, soquete, teto_pacote, consultar=None):
+        self._soquete = soquete
+        self._teto = int(teto_pacote)
+        self._consultar = consultar
+        self._leitor = LeitorQuadros()
+        self._fila = []
+        self._trava = threading.Lock()
+        self.motivo_parada = None
+
+    def enviar(self, corpo):
+        if len(corpo) > self._teto:
+            raise ErroCanalCifrado("pacote acima do teto do canal")
+        with self._trava:
+            self._soquete.sendall(enquadrar(bytes(corpo)))
+
+    def receber(self):
+        while not self._fila:
+            if self._consultar is not None:
+                motivo = self._consultar()
+                if motivo:
+                    self.motivo_parada = motivo
+                    return None
+            try:
+                pedaco = self._soquete.recv(65536)
+            except socket.timeout:
+                continue
+            except OSError:
+                return None
+            if not pedaco:
+                return None
+            self._fila.extend(self._leitor.receber(pedaco))
+        pacote = self._fila.pop(0)
+        if len(pacote) > self._teto:
+            raise ErroCanalCifrado("pacote acima do teto do canal")
+        return pacote
+
+
 class ClienteSessaoTcp:
     """Liga o ClienteSessao (nucleo) a um TCP enquadrado de verdade."""
 
     def __init__(self, cliente=None, *, endereco, porta, config=None,
-                 teto_pacote=TETO_PACOTE_PADRAO, prazo_conexao=10.0):
+                 teto_pacote=TETO_PACOTE_PADRAO, prazo_conexao=10.0,
+                 aperto=None, id_esperado=None):
         if cliente is not None and config is not None:
             raise ErroClienteTcp("passe o cliente ou a config, nao os dois")
         if not endereco:
@@ -112,17 +173,34 @@ class ClienteSessaoTcp:
             raise ErroClienteTcp("teto do pacote deve ser positivo")
         if float(prazo_conexao) <= 0:
             raise ErroClienteTcp("prazo de conexao deve ser positivo")
+        if (aperto is None) != (not id_esperado):
+            raise ErroClienteTcp(
+                "canal cifrado pede aperto e id_esperado juntos")
         self.cliente = cliente or ClienteSessao(config)
         self.endereco = endereco
         self.porta = int(porta)
         self.teto_pacote = int(teto_pacote)
         self.prazo_conexao = float(prazo_conexao)
+        self._aperto = aperto
+        self._id_esperado = id_esperado
         self.erros = []          # motivos de transporte, em ordem
         self._soquete = None
+        self._canal = None
+        self._quadros = None
         self._fio_leitura = None
         self._parar = threading.Event()
         self._trava_envio = threading.Lock()
         self._fechado = False
+
+    @property
+    def cifrado(self):
+        return self._canal is not None
+
+    def impressao_digital(self):
+        """Impressao curta do canal cifrado ("" sem canal ou sem aperto)."""
+        if self._canal is None:
+            return ""
+        return self._canal.impressao_digital()
 
     # ---------- ciclo de vida ----------
 
@@ -139,6 +217,22 @@ class ClienteSessaoTcp:
         self._soquete = s
         self._fechado = False
         self._parar.clear()
+        if self._aperto is not None:
+            quadros = _QuadrosTcp(s, self.teto_pacote)
+            canal = CanalCifrado(self._aperto, quadros.enviar,
+                                 quadros.receber)
+            try:
+                canal.conectar(self._id_esperado)
+            except (ErroCanalCifrado, ValueError, OSError) as exc:
+                self._canal = None
+                self.erros.append("aperto_falhou")
+                self._fechado = True
+                self._parar.set()
+                self._fechar_soquete()
+                raise ErroClienteTcp(
+                    "aperto de mao cifrado falhou: %s" % exc) from exc
+            self._quadros = quadros
+            self._canal = canal
         self._fio_leitura = threading.Thread(target=self._ler,
                                              daemon=True)
         self._fio_leitura.start()
@@ -173,6 +267,9 @@ class ClienteSessaoTcp:
         self._parar.set()
         if self.cliente.estado != "encerrada":
             self._marcar_fim("transporte_fechado")
+        if self._canal is not None:
+            self._canal.fechar()
+            self._canal = None
         self._fechar_soquete()
 
     def _fechar_soquete(self):
@@ -202,11 +299,17 @@ class ClienteSessaoTcp:
         if s is None:
             raise OSError("transporte nao conectado")
         for msg in msgs or []:
-            dados = enquadrar(json.dumps(
-                msg, ensure_ascii=False,
-                separators=(",", ":")).encode("utf-8"))
+            corpo = json.dumps(msg, ensure_ascii=False,
+                               separators=(",", ":")).encode("utf-8")
+            if self._canal is not None:
+                try:
+                    with self._trava_envio:
+                        self._canal.enviar(corpo)
+                except (ErroCanalCifrado, ValueError) as exc:
+                    raise OSError(str(exc)) from exc
+                continue
             with self._trava_envio:
-                s.sendall(dados)
+                s.sendall(enquadrar(corpo))
 
     def _delegar(self, metodo, *args):
         """Chama o nucleo e envia na hora o que ele liberar."""
@@ -244,7 +347,64 @@ class ClienteSessaoTcp:
 
     # ---------- leitura ----------
 
+    def _consultar_canal(self):
+        if self._parar.is_set():
+            return "parado"
+        if self.cliente.expirada():
+            return "prazo_esgotado"
+        if self.cliente.estado == "encerrada":
+            return "encerrada"
+        return None
+
+    def _processar_pacote(self, pacote):
+        """Entrega um corpo JSON ao nucleo; False encerra a leitura."""
+        if len(pacote) > self.teto_pacote:
+            self._registrar_erro("pacote_muito_grande")
+            return False
+        try:
+            msg = json.loads(pacote.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            msg = None
+        if not isinstance(msg, dict) or "tipo" not in msg:
+            self._registrar_erro("mensagem_invalida")
+            return False
+        try:
+            self._enviar_msgs(self.cliente.tratar(msg))
+        except OSError:
+            return False
+        return self.cliente.estado != "encerrada"
+
+    def _ler_canal(self):
+        # O _QuadrosTcp do canal passa a consultar o prazo da sessao.
+        self._quadros._consultar = self._consultar_canal
+        try:
+            while not self._parar.is_set():
+                try:
+                    dados = self._canal.receber()
+                except ErroCanalCifrado:
+                    self._registrar_erro("canal_invalido")
+                    return
+                if dados is None:
+                    if self._quadros.motivo_parada == "prazo_esgotado":
+                        self._registrar_erro("prazo_esgotado")
+                    return
+                if not self._processar_pacote(dados):
+                    return
+        finally:
+            if not self._fechado:
+                self._fechado = True
+                self._parar.set()
+                if self.cliente.estado != "encerrada":
+                    self._marcar_fim("conexao_caiu")
+                if self._canal is not None:
+                    self._canal.fechar()
+                    self._canal = None
+                self._fechar_soquete()
+
     def _ler(self):
+        if self._canal is not None:
+            self._ler_canal()
+            return
         leitor = LeitorQuadros()
         s = self._soquete
         try:
