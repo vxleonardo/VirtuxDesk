@@ -1510,3 +1510,5 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Commits: código a9b56c3, README f40276e. Nenhuma função/opção/chave/FFI do produto alterada; nenhuma alteração visual no fork (pausa do design); nenhum build disparado.
 
 - 20/12/2026 02:02 ciclo (d) recriação: novo `recriacao/transporte/vd_transporte_tcp.py` (transporte TCP real com enquadramento, vigia de keep-alive e reconexão; commit 50746da). Sem alteração visual no fork (pausa do design), nenhum build disparado.
+
+- 20/12/2026 02:12 ciclo (c): novo `recriacao/assistente/vd_assistente_retencao.py` (original, ESPEC-04): retencao local dos dados do assistente, prazo padrao 30 dias (7 a 365, 0 = pra sempre), varredura apaga so arquivos assistente-* vencidos e protege config, chave e a propria politica; 16 verificacoes locais. Commits: codigo 187c9d141a92647752ba1e5655c9c46e8f22aba6, README 2f3b92d209b17d266ec24a7128b1d2917192122f.
