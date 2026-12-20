@@ -11,8 +11,9 @@ partir de `branding/ESPEC-RECRIACAO-01-arquitetura.md` (§3.1 e §5),
 interno da recriação, com mensagens em dict. Não é compatível com o
 protocolo original de propósito.
 
-Arquivos: `vd_cliente_sessao.py` (o núcleo, sem dependências) e
-`vd_cliente_sessao_tcp.py` (o transporte TCP real do núcleo).
+Arquivos: `vd_cliente_sessao.py` (o núcleo, sem dependências),
+`vd_cliente_sessao_tcp.py` (o transporte TCP real do núcleo) e
+`vd_cliente_reconexao.py` (destino do encontro/relay e reconexão).
 
 ## O que faz
 
@@ -36,6 +37,17 @@ Arquivos: `vd_cliente_sessao.py` (o núcleo, sem dependências) e
 - `test_delay` com carimbo: na resposta, calcula o tempo de ida e
   volta pelo relógio injetável e guarda em `ultimo_atraso`.
 - Troca de monitor só pra índice anunciado pelo par.
+- Destino do encontro/relay e reconexão com retomada
+  (`vd_cliente_reconexao.py`, ciclo de 20/12/2026 05:42):
+  `resolver_destino()` traduz o resultado do encontro (furo ok,
+  mesma rede ou relay pareado, que exige o endereço do rele) num
+  destino simples, recusando resultado não ok, tipo desconhecido,
+  endereço/porta inválidos e campo com cara de segredo;
+  `GerenciadorReconexao` lembra os serviços assinados (na ordem) e
+  o monitor, e numa queda cria um transporte novo pela fábrica,
+  espera ativar e reaplica tudo, com espera crescente (1 s dobrando
+  até 30 s) e teto de tentativas (padrão 5; 0 desliga). Encerrar é
+  intencional e não reconecta. O destino não carrega segredo.
 - Transporte TCP real (`vd_cliente_sessao_tcp.py`, ciclo de
   20/12/2026 05:22): conecta com prazo, envia o `iniciar()` e conduz
   o login sozinho pelo fio de leitura (desafio -> login ->
@@ -67,9 +79,6 @@ tcp.encerrar()
 
 ## O que falta
 
-- Ligar o endereço que vem do encontro/relay (hoje quem chama passa
-  o endereço já resolvido) e reconexão automática com retomada de
-  serviços assinados.
 - Decodificador de vídeo de verdade atrás da entrega de quadros e
   renderização/cursor/áudio na interface.
 - Cifragem de ponta a ponta (frente do transporte) e 2FA no login.
@@ -93,3 +102,11 @@ somente-ver barrando a entrada, encerramento limpando a sessão no
 servidor, queda do par virando `conexao_caiu`, desafio partido em
 dois pedaços, JSON inválido e pacote acima do teto encerrando
 fechado e prazo esgotado sem resposta. 22 verificações passaram.
+
+Destino/reconexão validados localmente antes de subir: resolução
+de furo, mesma rede, relay (com e sem endereço do rele), recusa de
+segredo/tipo desconhecido/endereço vazio, retomada de serviços e
+monitor em transporte falso, teto de tentativas, encerrar sem
+reconectar e, de verdade contra o `vd_servidor_sessao_tcp` em
+localhost, login, queda detectada, reconexão e vídeo retomado.
+20 verificações passaram.
