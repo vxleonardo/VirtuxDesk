@@ -1870,3 +1870,9 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Novo `recriacao/captura/vd_injecao_posix.py` (original, ESPEC-03 secao 4): InjetorMacOS (CGEvent), InjetorX11 (XTest), InjetorWayland (uinput) e InjetorAndroid (acessibilidade) atras da interface Injetor, camada baixa injetavel com padrao falhando fechado, guardas de plataforma, coordenadas presas, Android recusando tecla fisica em vez de fingir. Fonte: docs publicas CGEvent/XTest/uinput e acessibilidade Android. 35 verificacoes locais passaram, incluindo interop com o ServicoEntrada real; prova nativa fica pra maquina de cada plataforma. Frente de injecao fechada nas plataformas previstas. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo cbef931, README 37553cf.
 - Build: nenhum disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 13:32 — rodada (c) admin/assistente: latencia do provedor
+
+- Novo `recriacao/assistente/vd_assistente_latencia.py` (original, da ESPEC-04): guarda local de latencia no diretorio de dados do usuario, fora do repo — amostras de duracao por modelo (teto 200), media/p50/p95/maximo, teto do p95 (padrao 8000 ms) com minimo de amostras pra julgar, situacao sem amostras/insuficiente/dentro/lento e aviso contado so na virada pra lento; so avisa, nunca bloqueia pedido, segredo recusado e arquivo com campo de segredo ignorado; nunca le a chave nem chama o provedor. Fonte: guias de SLO de agentes de IA 2026 (dev.to; mmntm.net): p95, nao a media, como meta de tempo de resposta. 21 verificacoes locais passaram. README do assistente atualizado (item 59). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo 3ed73e5e2b537dd578c1ae6962cd083746de09c4, README b0e0f9f44f4ac8482c1db31a04193b0d9f1c08e3.
+- Build: nenhum disparado (so segunda 21/12).
