@@ -11,7 +11,8 @@ partir de `branding/ESPEC-RECRIACAO-01-arquitetura.md` (§3.1 e §5),
 interno da recriação, com mensagens em dict. Não é compatível com o
 protocolo original de propósito.
 
-Arquivo: `vd_cliente_sessao.py` (um arquivo só, sem dependências).
+Arquivos: `vd_cliente_sessao.py` (o núcleo, sem dependências) e
+`vd_cliente_sessao_tcp.py` (o transporte TCP real do núcleo).
 
 ## O que faz
 
@@ -35,6 +36,16 @@ Arquivo: `vd_cliente_sessao.py` (um arquivo só, sem dependências).
 - `test_delay` com carimbo: na resposta, calcula o tempo de ida e
   volta pelo relógio injetável e guarda em `ultimo_atraso`.
 - Troca de monitor só pra índice anunciado pelo par.
+- Transporte TCP real (`vd_cliente_sessao_tcp.py`, ciclo de
+  20/12/2026 05:22): conecta com prazo, envia o `iniciar()` e conduz
+  o login sozinho pelo fio de leitura (desafio -> login ->
+  ativa); mensagens enquadradas por `vd_enquadramento` com corpo
+  JSON, na ordem, com trava de envio; os pedidos da sessão ativa são
+  delegados ao núcleo e o que ele libera sai na hora; mensagem
+  inválida ou pacote acima do teto (4 MiB) encerra a sessão com
+  motivo de transporte (falha fechada), espera vencida encerra com
+  `prazo_esgotado` e queda do par com `conexao_caiu`; `encerrar()`
+  manda o encerramento do núcleo antes de fechar.
 
 ## Uso
 
@@ -45,13 +56,23 @@ for msg in mensagens_do_par:
     saida += cliente.tratar(msg)   # desafio -> login, login_ok -> ativa
 ```
 
+Com transporte real:
+
+```python
+tcp = ClienteSessaoTcp(cliente, endereco="192.0.2.10", porta=21118)
+tcp.conectar()                     # login acontece pelo fio de leitura
+tcp.assinar("video")               # depois que o estado vira "ativa"
+tcp.encerrar()
+```
+
 ## O que falta
 
-- Transporte real (direto, relay e LAN) ligando este núcleo.
+- Ligar o endereço que vem do encontro/relay (hoje quem chama passa
+  o endereço já resolvido) e reconexão automática com retomada de
+  serviços assinados.
 - Decodificador de vídeo de verdade atrás da entrega de quadros e
   renderização/cursor/áudio na interface.
 - Cifragem de ponta a ponta (frente do transporte) e 2FA no login.
-- Reconexão automática com retomada de serviços assinados.
 
 ## Teste
 
@@ -63,3 +84,12 @@ próprio cliente, codec negociado, quadro só do monitor atual,
 troca de monitor válida e inválida, atraso medido com relógio
 falso, prazo de espera e encerramento local. 24 verificações
 passaram.
+
+Transporte TCP validado localmente antes de subir, contra o
+`vd_servidor_sessao_tcp` real em localhost: login completo até
+ativa, quadro publicado pelo servidor chegando ao cliente,
+`test_delay` medido, troca de monitor inválida barrada no núcleo,
+somente-ver barrando a entrada, encerramento limpando a sessão no
+servidor, queda do par virando `conexao_caiu`, desafio partido em
+dois pedaços, JSON inválido e pacote acima do teto encerrando
+fechado e prazo esgotado sem resposta. 22 verificações passaram.
