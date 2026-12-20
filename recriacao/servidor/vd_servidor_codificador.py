@@ -34,7 +34,13 @@ O que este módulo faz:
 - numera a sequência só nos quadros entregues, sem buraco por quadro
   pulado ou recusado, e conta entregues, pulados, recusados e trocas
   de codec em `resumo()`; erro do backend fica em `ultimo_erro`, sem
-  vazar pixels nem dados do quadro.
+  vazar pixels nem dados do quadro;
+- recebe a taxa alvo do QoS por `definir_taxa(taxa_bps)` (ou
+  `definir_parametros({"taxa_bps": ...})`): valida a faixa, guarda em
+  `taxa_bps`, conta o ajuste e repassa pro backend aberto quando ele
+  expõe `definir_taxa_bps()` — é o destino que a ligação do QoS
+  (`vd_servidor_qos_ligacao`) procura; sem backend aberto, a taxa
+  vale a partir do próximo backend.
 
 O que ele NÃO faz: não captura (a captura entrega o bruto), não
 negocia codec (isso é do servidor de sessão) e não abre transporte.
@@ -80,7 +86,7 @@ def _backend_cru():
 
 class CodificadorServidor:
     def __init__(self, codec="VP9", fabrica=None, intervalo_chave=120,
-                 chroma="I420", teto_pacote=TETO_PACOTE):
+                 chroma="I420", teto_pacote=TETO_PACOTE, taxa_bps=None):
         if codec not in CODECS_CONHECIDOS:
             raise ValueError("codec desconhecido")
         if chroma not in CHROMAS:
@@ -89,6 +95,8 @@ class CodificadorServidor:
             raise ValueError("intervalo_chave fora da faixa")
         if teto_pacote <= 0:
             raise ValueError("teto_pacote invalido")
+        if taxa_bps is not None and not (256_000 <= int(taxa_bps) <= 50_000_000):
+            raise ValueError("taxa_bps fora da faixa")
         self.codec = codec
         self._fabrica = fabrica
         self.intervalo_chave = int(intervalo_chave)
@@ -108,6 +116,8 @@ class CodificadorServidor:
         self.pulados = {}
         self.recusados = {}
         self.trocas_codec = 0
+        self.taxa_bps = int(taxa_bps) if taxa_bps is not None else None
+        self.ajustes_taxa = 0
 
     def _contar(self, mapa, motivo):
         mapa[motivo] = mapa.get(motivo, 0) + 1
@@ -132,6 +142,26 @@ class CodificadorServidor:
                 except Exception:
                     pass
         self._backend = None
+
+    def definir_taxa(self, taxa_bps):
+        """Taxa alvo em bits/s vinda do QoS (faixa 256k a 50M)."""
+        if taxa_bps is None or not (256_000 <= int(taxa_bps) <= 50_000_000):
+            raise ValueError("taxa_bps fora da faixa")
+        taxa_bps = int(taxa_bps)
+        if taxa_bps == self.taxa_bps:
+            return self.taxa_bps
+        self.taxa_bps = taxa_bps
+        self.ajustes_taxa += 1
+        repassar = getattr(self._backend, "definir_taxa_bps", None)
+        if callable(repassar):
+            repassar(taxa_bps)
+        return self.taxa_bps
+
+    def definir_parametros(self, parametros):
+        """Forma dict da ligação do QoS: exige a chave taxa_bps."""
+        if not isinstance(parametros, dict) or "taxa_bps" not in parametros:
+            raise ValueError("parametros sem taxa_bps")
+        return self.definir_taxa(parametros["taxa_bps"])
 
     def pedir_chave(self):
         """O próximo quadro entregue sai como quadro-chave."""
@@ -224,5 +254,7 @@ class CodificadorServidor:
                 "chaves": self.chaves, "pulados": dict(self.pulados),
                 "recusados": dict(self.recusados),
                 "trocas_codec": self.trocas_codec,
+                "taxa_bps": self.taxa_bps,
+                "ajustes_taxa": self.ajustes_taxa,
                 "precisa_chave": self._precisa_chave,
                 "ultimo_erro": self.ultimo_erro, "fechado": self.fechado}
