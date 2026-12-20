@@ -92,9 +92,6 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
 
 ## O que falta
 
-- **Relay de tráfego**: hoje o pareamento só junta os dois lados e
-  entrega a sessão; repassar os bytes cifrados entre eles é o próximo
-  módulo (o nosso hbbr).
 - **UDP**: o registro de presença por datagrama (que revela o endereço
   público também atrás de NATs mais chatos) e o furo em UDP.
 - **Persistência**: registros vivem em memória; reiniciou o servidor,
@@ -135,3 +132,28 @@ verificações antes de subir (login, freio, aprovação, somente-ver,
 fallback de codec, quadros por monitor e limite de sessões).
 Falta: transporte TCP real ligando este núcleo, captura/encoder de
 verdade atrás das injeções, e a cifragem de ponta a ponta.
+
+## Servidor de relé de tráfego (o nosso hbbr)
+
+Arquivo: `vd_servidor_rele.py` (um arquivo só, sem dependências),
+escrito do zero a partir da ESPEC-02. Quando a conexão direta não sai,
+os dois aparelhos se ligam ao relé com a sessão que o servidor de
+encontro pareou e ele repassa os pacotes de um lado pro outro.
+
+O relé é cego de propósito: o tráfego já vai cifrado de ponta a ponta,
+então os pacotes são bytes opacos — nunca abertos, nunca registrados,
+só contados (pacotes e bytes por direção). Sessão nasce `aguardando`,
+vira `ativa` quando os dois lados anexam o transporte e encerra pros
+dois quando um lado cai, quando o prazo de pareamento vence ou quando
+o teto de bytes da sessão (se configurado) estoura. Pacote acima do
+teto (padrão 4 MiB) é recusado sem derrubar a sessão. Quem não é
+participante da sessão não anexa nem encaminha: falha fechada.
+
+`ServidorReleTcp` sobe o núcleo em TCP: a primeira linha é um JSON
+`{"sessao": ..., "aparelho": ...}` e depois os pacotes seguem com
+moldura de 4 bytes (tamanho em big-endian). Validado localmente com
+21 verificações antes de subir, incluindo dois clientes TCP de
+verdade em localhost trocando um pacote intacto pelo relé.
+Falta: ligar o pareamento do servidor de encontro direto neste
+módulo (hoje quem chama `registrar_sessao` é o integrador) e o
+transporte UDP do relé.
