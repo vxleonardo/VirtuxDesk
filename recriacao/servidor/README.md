@@ -349,7 +349,7 @@ de verdade na `BombaQuadros`, que só aceitava fonte injetável: fábricas
 ordenadas e injetáveis (a primeira que abrir vale, nome no resumo;
 todas falhando levanta `ErroFonte` com os motivos por nome), fábrica
 padrão pro backend GDI real (`vd_captura_windows.CapturaGDIWindows`,
-import tardio; um backend DXGI futuro entra pela mesma fábrica, como
+import tardio; o backend DXGI entra antes dele pela mesma fábrica, como
 nas referências atuais em que DXGI é o caminho rápido e GDI a queda),
 recorte opcional de monitor/região cortado na borda respeitando o
 stride, validação do quadro antes de entregar (inválido conta e
@@ -357,5 +357,8 @@ levanta, pra bomba contar `captura_falhou`) e `fechar()` idempotente
 com gerenciador de contexto. Validado localmente com 17 verificações
 antes de subir, incluindo interoperação com a bomba, o detector de
 mudanças e a captura simulada reais; a prova com tela de verdade fica
-pra máquina Windows do prestador. Falta: backend DXGI atrás da mesma
-fábrica e libvpx/FFmpeg atrás da fábrica do codificador.
+pra máquina Windows do prestador. Backend DXGI FEITO atras da mesma
+fabrica: `recriacao/captura/vd_captura_dxgi_windows.py`, e a fabrica
+padrao agora tenta DXGI antes do GDI; politica validada localmente
+com api falsa (21 verificacoes), camada COM real pendente de prova
+no Windows. Falta: libvpx/FFmpeg atrás da fábrica do codificador.
