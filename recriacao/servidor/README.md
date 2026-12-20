@@ -163,6 +163,14 @@ validada e a lista de sessões pro gerenciador de conexões. Senha e
 prova nunca entram na auditoria. Validado localmente com 27
 verificações antes de subir (login, freio, aprovação, somente-ver,
 fallback de codec, quadros por monitor e limite de sessões).
+Grade de permissões editável pelo operador (chamada local do
+núcleo, nunca mensagem do par): `definir_permissoes()` em
+aguardando_aprovacao edita as permissões pendentes e na ativa vale
+na hora avisando o par com `permissoes_atualizadas`, sempre dentro
+do teto concedido no login (`permissoes_teto`, também na visão do
+CM) — permissão desconhecida ou fora do teto levanta ValueError e
+nada muda; somente-ver nasce com teto vazio. Validado com 24
+verificações junto da ponte do CM (seção da ponte).
 Falta: captura de verdade atrás da injeção (o encoder já tem
 módulo próprio, seção abaixo) e a cifragem de ponta a ponta já
 foi ligada nos transportes TCP. O transporte TCP real deste núcleo mora em
