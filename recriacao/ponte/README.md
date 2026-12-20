@@ -215,14 +215,39 @@ nucleo `vd_servidor_api` do transporte).
 - Validado com ServidorApi e PonteFFI reais: 21 verificacoes
   locais no total (nucleo + ponte) passaram.
 
+## Transporte de eventos em tempo real
+
+Arquivo: `vd_ponte_eventos.py` (original, sem dependencias alem
+da biblioteca padrao e da propria ponte).
+
+- `TransporteEventos` soma a entrega por empurrao sobre a fila
+  com cursor da `PonteFFI`, sem trocar a fila: `publicar()` delega
+  a ponte (que redige segredos) e entrega a copia redigida na hora
+  aos assinantes; quem nao assina segue lendo por cursor.
+- Assinatura com filtro por tipos e por sessao, e `replay_desde`
+  entregando o atrasado do cursor antes do ao vivo (retomada no
+  espirito do Last-Event-ID). `aguardar()` e a espera longa sobre
+  a fila: acorda na publicacao feita por este transporte ou devolve
+  vazia ao vencer o prazo, no mesmo formato de `ler_eventos()`.
+- Entrega isolada: assinante que levanta excecao nao derruba o
+  publicador nem os outros; erros seguidos contam e, no teto
+  (padrao 3), a assinatura e cancelada sozinha. Tipo/filtro com
+  cara de segredo recusado; sem ponte ou fechado, falha fechado.
+- Validado com a `PonteFFI` real: empurrao, filtros, replay,
+  redacao de senha na entrega, isolamento e auto-cancelamento por
+  erro, espera longa acordando e vencendo. 28 verificacoes locais
+  passaram.
+
 ## O que falta
 
 - Das funcoes main da especificacao, nao resta nenhuma: pares
   recentes/favoritos, descoberta LAN, proxy e servidor de API
   foram ligados (secoes acima). A grade de permissoes do CM ja
   foi ligada.
-- Transporte de eventos em tempo real pra tela (hoje é fila local
-  com cursor, igual ao padrão das outras pontes da recriação).
+- ~~Transporte de eventos em tempo real pra tela~~: feito
+  (ciclo de 20/12/2026 17:42, `vd_ponte_eventos.py`): empurrao
+  pros assinantes sobre a mesma fila com cursor, replay desde o
+  cursor e espera longa; a fila por cursor segue como retomada.
 - Geração dos vínculos Dart/Rust equivalentes quando a interface
   recriada consumir esta fronteira.
 
