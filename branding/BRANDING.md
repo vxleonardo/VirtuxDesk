@@ -1917,3 +1917,8 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 
 - Novo `recriacao/transporte/vd_encontro_nat_udp.py` (original, ESPEC-02 + RFC 5389/5780): a peca que faltava atras da injecao do TesteNat — pedido de ligacao STUN de 20 bytes com transacao aleatoria, um unico soquete UDP compartilhado pros dois servidores, leitura do XOR-MAPPED-ADDRESS com queda pro MAPPED-ADDRESS, fabrica de soquete injetavel e falha devolvendo None. 15 verificacoes locais passaram, incluindo classificacao de ponta a ponta com o TesteNat real; prova com UDP de verdade fica pra maquina do prestador. README do transporte atualizado. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual (pausa do design).
 - Commits: codigo 709aaa2886b30b4cd1c4650885f7c1910921b7d6, README 0e460eb80224c992c967d878fe69274444039d74. Nenhum build disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 14:32 — rodada (c) admin/assistente: escalacao pra humano
+
+- Novo `recriacao/assistente/vd_assistente_escalacao.py` (original, ESPEC-04): passagem pra uma pessoa por sinais observaveis decididos antes (guias pairhelp.com e echatai.com, 2026) — imediatos escalam no primeiro registro, contaveis ao teto de repeticoes da sessao (padrao 3), contexto curto congelado ao escalar, resolver limpa a contagem; estado no diretorio de dados do usuario, fora do repo, nunca le a chave. 23 verificacoes locais passaram. README do assistente atualizado (item 62). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual (pausa do design).
+- Commits: codigo 629e6053203ec047a890f69581212dc8938b62e6, README 7ef5a49dd9d9684a692fdcd024fcfa7630c24976. Nenhum build disparado (so segunda 21/12).
