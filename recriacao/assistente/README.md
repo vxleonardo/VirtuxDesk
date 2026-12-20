@@ -98,8 +98,7 @@ ainda não está ligada.
 
 ## O que falta
 
-Pra ligar no motor real de IA, no estilo do que o estudo do Freefall
-mostrou:
+Pra ligar no motor real de IA, falta:
 
 1. Um executor real de cliques e digitação ligado ao companheiro
    (`vd_assistente_companheiro.py` já recebe o pedido, valida o quadro
