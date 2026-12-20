@@ -160,6 +160,21 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
   ServidorEncontro. Sem resposta no prazo, o caminho normal de
   furo/relay segue valendo pra quem chama.
 
+- ~~**Relé nomeado só se oferecido pelo mediador**~~: feito (ciclo
+  de 20/12/2026 20:32, `vd_servidor_rele_oferta.py` + campo `rele`
+  no `relay_criar` do `vd_servidor_encontro.py`): a ESPEC-02 §4.4
+  pede que o mediador só aceite relay que ele mesmo tenha oferecido
+  recentemente; antes, o pedido nem nomeava relé e nada era
+  conferido. Agora a montagem oferece os relés dela
+  (`rele_sugerido=` ou `ofertas_rele=`), o pedido que nomeia um relé
+  fora das ofertas vivas (janela padrão de 300 s) é recusado com
+  `rele_nao_oferecido`/`oferta_expirada`/`endereco_invalido` sem
+  criar código, e o relé validado (forma normalizada "host:porta")
+  volta no `relay_codigo` e nos dois `relay_pareado`. Pedido sem
+  nomear relé segue como antes. 26 verificações locais passaram,
+  incluindo interoperação por TCP real em localhost. A seção
+  própria está no fim deste README.
+
 ## Encontro por UDP
 
 Arquivo: `vd_servidor_encontro_udp.py` — a volta UDP em torno do
@@ -541,3 +556,7 @@ o tipo `endereco_local` fecha o atalho entregando o `furo_resposta`
 ao controlador. Validado localmente com 19 verificações, incluindo
 o fluxo completo por TCP real em localhost; a prova com dois
 aparelhos na mesma LAN de verdade fica pra rede do prestador.
+
+## Trava do relé nomeado (ofertas do mediador)
+
+Arquivo: `vd_servidor_rele_oferta.py` (um arquivo só, sem dependências), escrito do zero a partir da ESPEC-02 §4.4. `OfertasRele` guarda em memória os relés que o próprio mediador ofereceu, cada um com o instante da oferta e janela de validade (padrão 300 s, faixa 10 a 3600): `oferecer()` normaliza o endereço pra "host:porta" (texto, [ipv6]:porta ou dict ip/host + porta; host estranho e porta fora de 1..65535 recusados, campo com cara de segredo recusado), `validar()` só aceita oferta viva (vencida sai da lista e recusa como `oferta_expirada`), `atuais()` devolve as ofertas vivas pra sugerir, `esquecer()` tira um relé e `resumo()` só tem contadores, sem endereço. No `ServidorEncontro`, a montagem injeta `ofertas_rele=` ou oferece direto com `rele_sugerido=`; o `relay_criar` com campo `rele` valida antes de gerar o código e o relé conferido acompanha o pareamento pros dois lados. Validado localmente com 26 verificações, incluindo o fluxo completo por TCP real em localhost (oferecido aceito, não oferecido recusado sem código, pareado com o relé nos dois lados e regressão do pedido sem relé nomeado).
