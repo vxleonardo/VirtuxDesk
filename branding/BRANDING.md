@@ -1990,3 +1990,8 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Pesquisa: guias de privacidade de IA em suporte (LGPD e redacao antes do envio ao provedor, dez/2026): dado pessoal que nao precisa sair da maquina nao sai; segredo nao se mascara, se recusa.
 - Novo `recriacao/assistente/vd_assistente_mascaramento.py` (original, da ESPEC-04) - categorias ligaveis email/cpf/cnpj/telefone/cartao, e-mail so com primeira letra e dominio, numeros so com os dois ultimos digitos, contagem por tipo sem guardar o texto original, segredo recusado, `pode_enviar()` so consulta, em `assistente-mascaramento.json` fora do repo, segredo recusado, nunca le a chave nem chama o provedor. 18 verificacoes locais passaram. README do assistente atualizado (item 69). Nenhuma funcao/opcao/chave/FFI alterada; nenhum backend; nenhuma alteracao visual (pausa do design).
 - Commits: codigo 5a449f956828649a99649f03fa4ffe78556ee299, README 4e2279cd4747d19d3847d384212d85d24e1950bc. Nenhum build disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 17:02 — rodada (d) recriacao: servidor de API ligado na ponte
+- Pesquisa: documentacao publica do ecossistema (porta de API 21114 e API local de estado do aparelho).
+- Novos `recriacao/transporte/vd_servidor_api.py` (nucleo original: desligado por padrao, ligacao local, externo so com token, token so na memoria, executor injetavel falhando fechado) e `recriacao/ponte/vd_ponte_api.py` (BackendApi com 9 funcoes main_* atras da PonteFFI). READMEs do transporte e da ponte atualizados; com isso as funcoes main da ponte estao fechadas. 21 verificacoes locais passaram. Nenhuma funcao/opcao/chave/FFI alterada; nenhuma alteracao visual (pausa do design).
+- Commits: ver LOG do ciclo. Nenhum build disparado (so segunda 21/12).
