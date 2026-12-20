@@ -1404,3 +1404,10 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Build: nenhum disparado (só segunda 21/12).
 
 - 19/12/2026 22:57 (correcao do Leozera, fora do ciclo): campo de selecao (ComboBox) agora segue o mesmo fluxo dos inputs, mesmo preenchimento, borda e raio nos temas claro e escuro, menu aberto arredondado igual ao campo, e dropdownMenuTheme novo nos dois temas. Ciclo redirecionado: sem mais botoes de copiar/colar/limpar; foco em consistencia e problemas reais. Commit 083c2dc.
+
+## Ciclo 19/12/2026 23:02 — rodada (b) consistência
+
+- Pesquisa: comparativos dez/2026 RustDesk/AnyDesk/TeamViewer (tiptipa.com; windowsforum.com): TeamViewer o mais polido pela interface limpa e consistente; AnyDesk o mais carregado.
+- Mudança: `flutter/lib/common.dart` — auditoria de consistência dos campos: no tema claro o `inputDecorationTheme` valia só pra `isDesktop`, enquanto no escuro valia pra desktop e web desktop; a web clara ficava sem o fluxo vd dos campos (preenchimento, borda vd e anel lima) e caia no padrão genérico. Condição igualada nos dois temas. Sem layout, opção, chave ou FFI alterados; nenhum botão novo.
+- Commit: 1e060551eb7dac4c8a9e743546715b4c98a447e5
+- Build: nenhum disparado (só segunda 21/12).
