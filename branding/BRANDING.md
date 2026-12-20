@@ -1816,3 +1816,8 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Novo `recriacao/ponte/vd_ponte_principal.py` (original, ESPEC-01 secao 6 + DeepWiki/codevetter do RustDesk upstream: grupo main e a janela principal e o estado global): BackendPrincipal liga ConfigAparelho e Identidade reais atras do inventario, 10 funcoes main_* (versao, estado, meu ID, UUID, identidade publica, opcoes/opcao sincronas; definir opcao, definir opcoes em lote atomico e trocar ID assincronas); so a parte publica da identidade sai, opcao com cara de segredo ou desconhecida recusada e escrita que falha restaura o anterior. 23 verificacoes locais passaram com os nucleos reais da fundacao. README da ponte atualizado; faltam os grupos cm e util. Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo 955ba49, README 4bcbac4.
 - Build: nenhum disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 11:52 — rodada (c) admin/assistente: portao de confianca do assistente
+- Novo `recriacao/assistente/vd_assistente_confianca.py` (original, da ESPEC-04): limiares locais de confianca no diretorio de dados do usuario, fora do repo — agir a partir de 90%, rascunho pra confirmar a partir de 70%, abaixo disso escalar pra humano; categoria de risco aperta o limiar de agir (acao +5, irreversivel +10); decisao so consulta, registro conta por decisao, segredo recusado e o modulo nunca le a chave. 26 verificacoes locais passaram. README do assistente atualizado (item 55). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
+- Commits: codigo b12f201, README 314b0c9.
+- Build: nenhum disparado (so segunda 21/12).
