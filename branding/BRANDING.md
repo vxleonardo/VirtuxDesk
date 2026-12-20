@@ -1355,3 +1355,9 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: `flutter/lib/common.dart` — `bottomSheetTheme` novo nos dois temas com tokens vd (`vdSurface` no claro, `vdDarkSurface` no escuro, cantos superiores de 18), no lugar da folha padrão. Sem layout, opção, chave ou FFI alterados.
 - Commit: 9cbe0d0893eb60362c3e30b459c423c644944925
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo 19/12/2026 21:42 — rodada (b) funcional
+- Pesquisa: guias e comparativos 2026 de acesso remoto (tecxskill.com; git-homed.org): fluxo de suporte é ID, usuário e senha recebidos por mensagem; colar evita digitar caractere por caractere e errar.
+- Mudança: `flutter/lib/common/widgets/dialog.dart` — `DialogTextField` ganhou a opção `showPasteButton` (botão Colar, content_paste, tooltip "Paste", combinando com um suffixIcon existente quando houver) e os dois campos de usuário dos diálogos de conexão (login do sistema e elevação/UAC) nasceram com ela ligada: lê a área de transferência, usa o aviso existente de área vazia, cursor no fim e foco de volta ao campo. Senha e código de verificação seguem com o Colar próprio que já tinham. Zero perdas: nenhuma opção/chave/FFI alterada, sem backend.
+- Commit: a873086defb14697125f812dfdd7602972203b45
+- Build: nenhum disparado (só segunda 21/12).
