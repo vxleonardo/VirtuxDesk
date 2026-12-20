@@ -1901,3 +1901,8 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 
 ## Limpeza pos-inspecao 20/12/2026 (decisao do Leozera)
 - Na recriacao: saiu o 'Baseado no RustDesk' do Sobre (virou selo Virtux Tech), sairam as mencoes documentais (protocolos no README da fundacao, Freefall e concorrentes nos docs do assistente/extras) e os aliases em ingles dos modos de teclado (map/translate/legacy recusados; so pt-BR). ESPEC-05 corrigida. O fork nao foi tocado: la a atribuicao e exigencia da licenca.
+
+## Ciclo 20/12/2026 13:52 — rodada (c) admin/assistente: erros do provedor por categoria
+
+- Novo `recriacao/assistente/vd_assistente_erros.py` (original, da ESPEC-04): registro local de erros do provedor no diretorio de dados do usuario, fora do repo — 8 categorias conhecidas nas mesmas regras do teste de conexao (status HTTP traduzido por `classificar_status()`), contagem por categoria e por modelo, teto de 200 guardados, ultima ocorrencia e o tipo mais frequente em linguagem simples; segredo recusado e arquivo com campo de segredo ignorado; so conta e ranqueia, nunca bloqueia, nunca le a chave nem chama o provedor. Fonte: guias de analise de erros de agentes de IA 2026 (botgauge.com; joinai.com): agrupar, contar e ranquear falhas por tipo. 22 verificacoes locais passaram. README do assistente atualizado (item 60). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
+- Build: nenhum disparado (so segunda 21/12).
