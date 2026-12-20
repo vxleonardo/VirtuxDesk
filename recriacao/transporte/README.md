@@ -18,13 +18,32 @@ especificação; a implementação é nova.
   os pacotes que forem completando. Este mesmo enquadramento é a peça
   que faltava na frente de fundação comum da fila de recriação.
 
-- **`vd_cripto_sessao.py`** — o aperto de mao seguro que roda sobre
-  o transporte escolhido antes da sessao: vinculo ID+chave assinado
-  conferido por verificador injetavel (falha fechada), pares efemeros
-  X25519 (RFC 7748, vetor oficial conferido), chave de sessao por
-  HKDF-SHA256 (RFC 5869) sobre o segredo e a transcricao do aperto,
-  nonces sem repeticao, prazo, lacre autenticado por HMAC e impressao
+- **`vd_nacl.py`** — as primitivas NaCl em Python puro da cripto
+  nova (frente de cripto de 20/12/2026): X25519 (RFC 7748), HSalsa20/
+  XSalsa20, Poly1305, box e secretbox no formato do libsodium, e o
+  `FluxoSecretbox` com a regra de nonce da ESPEC-02 §6.2 (contador
+  u64 little-endian pre-incrementado + 16 zeros, contadores por
+  direcao, quadro <= 1 byte ignorado sem avancar o contador), mais a
+  divisao de chaves da troca v1 (BLAKE2b chaveado, definicao propria
+  registrada na spec, sem intercambio confirmado com a referencia).
+  31 verificacoes contra o PyNaCl (libsodium), a biblioteca
+  `cryptography` e vetores publicados (RFC 7748, HSalsa20 do artigo
+  XSalsa20), lacrar e abrir batendo byte a byte nos dois sentidos.
+
+- **`vd_cripto_sessao.py`** — o aperto de mao seguro da sessao no
+  desenho da ESPEC-02 §6.2 (a frente de cripto de 20/12/2026 trocou
+  o desenho proprio anterior, X25519+HKDF+HMAC, por este): quem
+  atende apresenta primeiro o `SignedId` com o vinculo IdPk (§6.1)
+  assinado em DUAS camadas (a do servidor de encontro e a do proprio
+  aparelho); quem conecta confere as duas (a fabrica
+  `verificador_spec()` monta o verificador padrao a partir da chave
+  publica do servidor), gera a chave simetrica aleatoria e a devolve
+  selada em NaCl box no `PublicKey`; dai em diante e o secretbox de
+  `vd_nacl`. Troca v1 opcional (chave por direcao) so com os dois
+  lados configurados. Falha fechada em qualquer desvio e impressao
   digital curta pra conferencia; a chave nunca aparece em visao/log.
+  Os helpers `gerar_par_efemero`/`segredo_compartilhado`/
+  `hkdf_sha256` ficaram como utilidades, fora do aperto novo.
 
 - **`vd_codificacao.py`** — a codificacao binaria das mensagens de
   sinalizacao: registros etiqueta/valor com varint, zigzag pros
@@ -109,7 +128,7 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   relay forçado, atalho de mesma rede, alvo offline, conflito de UUID
   com renovação e `request_pk` repetindo o registro de chave.
 
-45 verificações, todas passando. A codificacao binaria somou 36 verificações locais (ida e volta de todos os tipos e de todas as mensagens do envelope, padroes omitidos, campo desconhecido pulado, pacotes truncados/invalidos recusados). A cripto de sessao somou 15 verificações locais (vetores RFC 7748/5869, aperto completo entre os dois lados, lacre ida e volta, adulteracao recusada, vinculo ruim e ID trocado falhando fechado, chave fora da visao e descarte ao encerrar).
+45 verificações, todas passando. A codificacao binaria somou 36 verificações locais (ida e volta de todos os tipos e de todas as mensagens do envelope, padroes omitidos, campo desconhecido pulado, pacotes truncados/invalidos recusados). A cripto de sessao somou 15 verificações locais (vetores RFC 7748/5869, aperto completo entre os dois lados, lacre ida e volta, adulteracao recusada, vinculo ruim e ID trocado falhando fechado, chave fora da visao e descarte ao encerrar). A frente de cripto de 20/12/2026 (troca das primitivas da §6.2 e da §6.3 pelo desenho da spec) somou 83 verificacoes novas: 31 das primitivas de `vd_nacl.py` contra PyNaCl/cryptography/vetores publicados, 26 da sessao §6.2 (com prova de fio independente via PyNaCl), 24 da sinalizacao §6.3, o filtro do item 5 no cliente de encontro e o login da sessao TCP sobre o canal novo — scripts em hidden_files/cripto do objetivo (validar_nacl.py e validar_sessao_sinalizacao.py).
 
 - **`vd_descoberta_lan.py`** — a descoberta de aparelhos na
   rede local (ciclo de 20/12/2026 14:42): quem procura manda uma
@@ -144,7 +163,12 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   divergente recusados, impressao curta da raiz pra conferir por voz
   e `conferir_bytes()` no contrato do verificador do aperto de mao
   de `vd_cripto_sessao.py`. 21 verificacoes locais passaram,
-  incluindo interop byte a byte com a emissao do servidor.
+  incluindo interop byte a byte com a emissao do servidor. Nota da
+  frente de cripto de 20/12/2026: o verificador que o aperto de mao
+  da §6.2 usa hoje e o `verificador_spec()` de `vd_cripto_sessao.py`
+  (vinculo §6.1 em blob binario, sem uuid/expiracao); este modulo
+  segue como o conferente do vinculo JSON antigo, sem consumidor no
+  aperto novo — limpeza dele e rodada propria.
 
 - **`vd_webrtc_backend.py`** — o backend WebRTC real atras da
   sinalizacao de `vd_webrtc.py`: par de biblioteca (aiortc e a
@@ -185,18 +209,46 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 
 - **`vd_canal_cifrado.py`** — o canal cifrado de ponta a ponta da
   sessao: conduz o aperto de mao de `vd_cripto_sessao.py` sobre um
-  transporte de quadros (quem conecta confere o vinculo assinado
-  contra o aparelho pedido; quem atende sem vinculo falha fechado) e,
-  dai em diante, toda mensagem viaja lacrada — o rele so ve pacotes
-  opacos. Nonces com espaco proprio por direcao, pacote adulterado
-  recusado, pacote repetido ou fora de ordem recusado, recusa do
+  transporte de quadros, na ordem da §6.2 (quem ATENDE apresenta o
+  SignedId primeiro; quem conecta confere e responde o PublicKey) e,
+  dai em diante, toda mensagem viaja em secretbox — o rele so ve
+  pacotes opacos. Pacote adulterado, repetido ou fora de ordem nao
+  abre (o contador do recebimento nao bate) e derruba o canal;
+  quadro <= 1 byte e ignorado sem avancar o contador; recusa do
   aperto avisada pelo fio pra ninguem ficar esperando e fechar()
   apagando a chave. `canal_de_soquete()` monta o canal sobre um
-  soquete com o enquadramento da fundacao. 23 verificacoes locais
-  passaram com soquetes reais (socketpair): aperto dos dois lados
-  com a mesma impressao digital, rajadas nos dois sentidos,
-  adulterado/repetido/ID divergente/sem vinculo/sem verificador
-  recusados e fechamento sem chave.
+  soquete com o enquadramento da fundacao. Na frente de cripto de
+  20/12/2026 somou, com o `vd_cripto_sessao.py`, 26 verificacoes
+  (aperto completo, prova de fio independente com o PyNaCl abrindo a
+  caixa e decifrando os quadros, rejeicoes de assinatura/raiz/ID/
+  caixa/quadro/repeticao, troca v1 e fallback v0) e o login da
+  sessao TCP com prova §6.4 sobre o canal novo.
+
+- **`vd_cripto_sinalizacao.py`** — a troca de chaves do canal de
+  sinalizacao da ESPEC-02 §6.3, em dicts do envelope: a oferta do
+  servidor (KeyExchange com o blob KxParams assinado pela raiz —
+  96 bytes no caso base, protobuf com versao quando ha versao), a
+  conferencia da assinatura pelo cliente antes de qualquer campo, a
+  resposta (efemera do cliente + simetrica selada em box) e o fluxo
+  secretbox resultante, com a versao valendo a de dentro do blob
+  assinado e a divisao por direcao na v1. Sem socket: quem cola na
+  rede e o servidor de encontro e o `vd_cliente_sinalizacao.py`.
+
+- **`vd_cliente_sinalizacao.py`** — o cliente TCP da sinalizacao no
+  nivel do envelope, par do ServidorEncontro: com a chave publica do
+  servidor configurada, exige a troca da §6.3 (oferta conferida,
+  resposta enviada, tudo lacrado dai em diante; oferta invalida e
+  recusa, nao degradacao); sem a chave, fala em claro (degradacao do
+  item 6) consumindo a oferta que um servidor com troca manda. O
+  `receber()` nunca devolve KeyExchange/KxParams intercalado
+  (item 5). Carrega o enquadramento do transporte por nome proprio,
+  sem disputar o nome comum com o da fundacao. Na frente de cripto,
+  a §6.3 somou 24 verificacoes (troca em dicts, divisao v1
+  recomputada por fora, ponta a ponta no ServidorEncontro real com
+  cliente cifrado, degradacao em claro, raiz errada recusada,
+  KeyExchange invalido derrubando a conexao e texto em claro depois
+  da troca sem resposta), mais o filtro do item 5 na maquina de
+  estados de `vd_encontro.py`.
 
 - **`vd_transporte_tcp.py`** — o transporte TCP real: soquete com prazo,
   leitura em fio separado entregando pacotes completos ao destino,

@@ -428,3 +428,26 @@ Validado localmente com 13 verificações sobre o `ServidorRele`
 real (apresentação dos dois lados, pacote intacto de A pra B,
 sequestro recusado, sair encerrando); prova com UDP de verdade
 fica pra máquina do prestador (UDP bloqueado neste ambiente).
+
+## Troca de chaves da sinalização (§6.3)
+
+Frente de cripto de 20/12/2026: `ServidorEncontro` aceita
+`kx_identidade=` (objeto com `assinar()`) e `kx_versao=` (padrão 1).
+Com a identidade injetada, cada conexão TCP do encontro abre com a
+oferta assinada da §6.3 (KeyExchange com o blob KxParams, montada
+por `transporte/vd_cripto_sinalizacao.py`); se o cliente responder a
+troca como primeiro pacote, a conexão inteira vira secretbox — a
+cifragem mora no `EscritorCodecTcp` da conexão, então as mensagens
+que o núcleo empurra pro aparelho (furo, relay, ConfigUpdate) saem
+lacradas pelo mesmo caminho. Cliente que não começa pela troca
+segue em claro (degradação do item 6); quem começa e erra, cai;
+KeyExchange intercalado depois do primeiro pacote é consumido e
+ignorado (item 5). O `vd_servidor_principal` injeta a raiz
+(`ChaveRaiz`) sempre, com `kx_versao=1` configurável. Sem
+identidade (atalho de desenvolvimento), sinalização em claro como
+antes. Validado na frente com 24 verificações da §6.3, incluindo
+ponta a ponta no servidor real (cliente cifrado, degradação, raiz
+errada recusada, texto em claro depois da troca sem resposta).
+Pendente nesta frente: a mesma troca na conexão de teste de NAT
+(21115, hoje one-shot sem kx) e no relé (21117), que a §6.3 cita no
+mesmo desenho.

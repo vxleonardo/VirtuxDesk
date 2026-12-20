@@ -64,7 +64,7 @@ class ServidorPrincipal:
                  ttl_presenca=45.0, ttl_pendencia_furo=10.0,
                  serial_config=0, servidores_rendezvous=None,
                  persistencia=True, prazo_pareamento_rele=30.0,
-                 relay_server=None):
+                 relay_server=None, kx_versao=1):
         self.host = host
         self.porta_encontro = int(porta_encontro)
         self.porta_nat = int(porta_nat)
@@ -100,7 +100,9 @@ class ServidorPrincipal:
             assinatura=assinatura,
             serial_config=serial_config,
             servidores_rendezvous=servidores_rendezvous or [],
-            relay_server=relay_server)
+            relay_server=relay_server,
+            kx_identidade=self.raiz,
+            kx_versao=kx_versao)
         self.rele = ServidorRele(prazo_pareamento=prazo_pareamento_rele)
         self.ligacao = LigacaoReleEncontro(self.nucleo, self.rele,
                                            endereco_rele=relay_server)

@@ -477,8 +477,16 @@ class ClienteEncontro:
             if not self.modo_binario:
                 raise ErroEncontro("bytes recebidos fora do modo binario")
             nome, valores = _codificacao.decodificar_envelope(bytes(mensagem))
+            if nome in ("KeyExchange", "KxParams"):
+                # §6.3 item 5: mensagem da troca de chaves intercalada
+                # é consumida pelo laço da troca, nunca vira a resposta
+                # esperada nem erro.
+                return
             mensagem = _envelope_para_interno(nome, valores)
         tipo = mensagem.get("tipo")
+        if tipo in ("KeyExchange", "KxParams"):
+            # §6.3 item 5, idem para a entrada já traduzida em dict.
+            return
         if tipo == "ConfigUpdate":
             # ConfigUpdate solto: atualiza o serial uma unica vez,
             # em qualquer estado, sem transicao.

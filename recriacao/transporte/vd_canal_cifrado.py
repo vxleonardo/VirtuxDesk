@@ -10,18 +10,22 @@ sessao e nao abre nada.
 
 O que este modulo faz:
 - conduz o aperto de mao pelos dois papeis (quem conecta e quem
-  atende) trocando as mensagens do aperto como JSON enquadrado;
-- quem conecta so segue se o vinculo assinado conferir com o aparelho
-  pedido (o verificador vem de vd_cripto_sessao, normalmente amarrado
-  a raiz embutida de vd_raiz_cliente); quem atende sem vinculo pra
-  apresentar falha fechado;
+  atende) trocando as mensagens do aperto como JSON enquadrado, na
+  ordem da ESPEC-02 secao 6.2: quem ATENDE apresenta o SignedId
+  primeiro; quem conecta confere as duas camadas de assinatura e
+  responde com o PublicKey (a chave simetrica selada em box);
+- quem conecta so segue se o SignedId conferir com o aparelho pedido
+  (o verificador vem de vd_cripto_sessao); quem atende sem vinculo
+  ou sem identidade pra apresentar falha fechado;
 - depois do aperto, enviar()/receber() lacram e abrem cada mensagem
-  com a chave da sessao; pacote adulterado e recusado e o canal fecha;
-- os nonces do lacre tem espaco proprio por direcao (quem conecta
-  comeca em 1, quem atende em 2**31+1), pra os dois lados nunca
-  reusarem o mesmo nonce com a mesma chave;
-- receber() recusa pacote repetido ou fora de ordem (nonce que nao
-  avanca), protecao contra repeticao dentro do canal;
+  com o secretbox da sessao; pacote adulterado e recusado e o canal
+  fecha;
+- o nonce do secretbox sai do contador local de cada direcao (regra
+  da secao 6.2): pacote repetido ou fora de ordem nao abre (o
+  contador do recebimento nao bate com o do envio) e derruba o
+  canal — a protecao contra repeticao e a propria autenticacao;
+- quadro de 1 byte ou menos e ignorado sem avancar contador, como
+  manda a secao 6.2 item 5: receber() pula pro proximo quadro;
 - fechar() apaga a chave da sessao (via encerrar() do aperto) e o
   canal nao envia nem recebe mais nada.
 
@@ -71,8 +75,6 @@ ApertoDeMao = _cripto.ApertoDeMao
 enquadrar = _enq.enquadrar
 LeitorQuadros = _enq.LeitorQuadros
 
-_BASE_NONCE_ATENDENTE = 1 << 31
-
 
 class ErroCanalCifrado(ValueError):
     pass
@@ -97,20 +99,21 @@ class CanalCifrado:
         self._receber_quadro = receber_quadro
         self._estabelecido = False
         self._fechado = False
-        self._ultimo_nonce_recebido = 0
 
     # ---------- aperto de mao ----------
 
     def conectar(self, id_esperado):
-        """Papel de quem conecta: inicio, resposta conferida, confirmacao."""
+        """Papel de quem conecta: espera o SignedId, confere, responde
+        com o PublicKey (ordem da secao 6.2)."""
         self._exigir_aberto()
         if not id_esperado:
             raise ErroCanalCifrado("o canal pede o id esperado do aparelho")
         try:
-            self._mandar_json(self._aperto.iniciar(id_esperado))
-            resposta = self._receber_json()
-            confirmacao = self._aperto.receber_resposta(resposta, id_esperado)
-            self._mandar_json(confirmacao)
+            self._aperto.iniciar(id_esperado)
+            apresentacao = self._receber_json()
+            publica = self._aperto.receber_apresentacao(apresentacao,
+                                                        id_esperado)
+            self._mandar_json(publica)
         except ErroCanalCifrado:
             self._avisar_erro()
             self.fechar()
@@ -123,14 +126,13 @@ class CanalCifrado:
         return self
 
     def aceitar(self):
-        """Papel de quem atende: inicio, resposta com vinculo, confirmacao."""
+        """Papel de quem atende: apresenta o SignedId primeiro e abre
+        a caixa do PublicKey que volta (ordem da secao 6.2)."""
         self._exigir_aberto()
         try:
-            inicio = self._receber_json()
-            resposta = self._aperto.receber_inicio(inicio)
-            self._mandar_json(resposta)
-            confirmacao = self._receber_json()
-            self._aperto.receber_confirmacao(confirmacao)
+            self._mandar_json(self._aperto.apresentar())
+            publica = self._receber_json()
+            self._aperto.receber_chave_publica(publica)
         except ErroCanalCifrado:
             self._avisar_erro()
             self.fechar()
@@ -139,8 +141,6 @@ class CanalCifrado:
             self._avisar_erro()
             self.fechar()
             raise ErroCanalCifrado(str(exc)) from exc
-        # Espaco de nonces proprio de quem atende, antes do primeiro lacre.
-        self._aperto._contador_lacre = _BASE_NONCE_ATENDENTE
         self._estabelecido = True
         return self
 
@@ -153,26 +153,25 @@ class CanalCifrado:
         self._enviar_quadro(self._aperto.lacrar(bytes(dados)))
 
     def receber(self):
-        """Devolve os bytes da proxima mensagem, ou None se o canal acabou."""
+        """Devolve os bytes da proxima mensagem, ou None se o canal acabou.
+
+        Quadros ignoraveis da secao 6.2 (<= 1 byte) sao pulados aqui
+        dentro: quem chama so ve mensagem de verdade ou o fim.
+        """
         self._exigir_estabelecido()
-        pacote = self._receber_quadro()
-        if pacote is None:
-            self.fechar()
-            return None
-        if len(pacote) < 8:
-            self.fechar()
-            raise ErroCanalCifrado("pacote lacrado curto demais")
-        nonce = int.from_bytes(pacote[:8], "big")
-        if nonce <= self._ultimo_nonce_recebido:
-            self.fechar()
-            raise ErroCanalCifrado("pacote repetido ou fora de ordem")
-        try:
-            dados = self._aperto.abrir(pacote)
-        except ValueError as exc:
-            self.fechar()
-            raise ErroCanalCifrado(str(exc)) from exc
-        self._ultimo_nonce_recebido = nonce
-        return dados
+        while True:
+            pacote = self._receber_quadro()
+            if pacote is None:
+                self.fechar()
+                return None
+            try:
+                dados = self._aperto.abrir(pacote)
+            except ValueError as exc:
+                self.fechar()
+                raise ErroCanalCifrado(str(exc)) from exc
+            if dados is None:
+                continue
+            return dados
 
     # ---------- estado ----------
 

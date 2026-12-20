@@ -42,6 +42,12 @@ voltas em torno daqui):
 - RequestRelay (§4.4): valida, avisa o controlado pela sinalização
   dele, registra a sessão no ServidorRele (via LigacaoReleEncontro
   quando ligada) e devolve RelayResponse com o vínculo assinado.
+- Troca de chaves da sinalização (§6.3): com `kx_identidade`
+  injetada (a raiz), a conexão TCP abre com a oferta assinada e, se
+  o cliente responder a troca, tudo nela é secretbox (a cifragem
+  mora no EscritorCodecTcp da conexão). Sem identidade, ou cliente
+  que não começa pela troca: sinalização em claro (degradação do
+  item 6 da §6.3). Quem começa a troca e erra, cai.
 - PunchHoleResponse e RelayResponse carregam o IdPk do alvo
   ASSINADO pela raiz (prefixo de 64 bytes + IdPk serializado, §6.1),
   produzido por vd_servidor_assinatura. Nunca a chave crua
@@ -80,6 +86,11 @@ try:
     import vd_codificacao as _codec
 except ImportError:
     _codec = None
+
+try:
+    import vd_cripto_sinalizacao as _kx
+except ImportError:
+    _kx = None
 
 try:
     from vd_enquadramento import Decodificador as _DecodificadorQuadros
@@ -403,12 +414,22 @@ def _pk_texto_de(pk):
 # ---------- escritores (canal de sinalização de um aparelho) ----------
 
 class EscritorCodecTcp:
-    """Escritor TCP: envelope do codec + enquadramento, com trava."""
+    """Escritor TCP: envelope do codec + enquadramento, com trava.
+
+    Com o fluxo da §6.3 instalado (definir_fluxo), o envelope sai
+    lacrado em secretbox: quem empurra mensagem pra um aparelho pela
+    sinalização dele (furo, relay, ConfigUpdate) passa pelo mesmo
+    escritor, então a cifragem mora aqui, num lugar só.
+    """
 
     def __init__(self, escritor):
         self._escritor = escritor
         self._trava = asyncio.Lock()
         self.fechado = False
+        self._fluxo = None
+
+    def definir_fluxo(self, fluxo):
+        self._fluxo = fluxo
 
     def is_closing(self):
         return self.fechado or self._escritor.is_closing()
@@ -417,7 +438,10 @@ class EscritorCodecTcp:
         if self.is_closing():
             return False
         try:
-            dados = _enquadrar(codificar_mensagem_envelope(nome, spec))
+            pacote = codificar_mensagem_envelope(nome, spec)
+            if self._fluxo is not None:
+                pacote = self._fluxo.lacrar(pacote)
+            dados = _enquadrar(pacote)
             async with self._trava:
                 self._escritor.write(dados)
                 await self._escritor.drain()
@@ -473,7 +497,8 @@ class ServidorEncontro:
                  serial_config=0, servidores_rendezvous=None,
                  relay_server="", limite_pk_ip=5, janela_pk=60.0,
                  limite_relay_aparelho=10, janela_relay=60.0,
-                 timeout_silencio=None, rele=None, ligacao_rele=None):
+                 timeout_silencio=None, rele=None, ligacao_rele=None,
+                 kx_identidade=None, kx_versao=1):
         self.ttl_presenca = float(ttl_presenca)
         self.ttl_relay = float(ttl_relay)
         self.ttl_pendencia_furo = float(ttl_pendencia_furo)
@@ -497,6 +522,11 @@ class ServidorEncontro:
             if timeout_silencio else max(2.0, 1.5 * keep_alive)
         self.rele = rele
         self.ligacao_rele = ligacao_rele
+        # Troca de chaves da sinalização (§6.3): com kx_identidade
+        # (objeto com assinar(), a raiz do servidor), cada conexão TCP
+        # abre com a oferta assinada; sem ela, sinalização em claro.
+        self.kx_identidade = kx_identidade
+        self.kx_versao = int(kx_versao)
         if persistencia is None and caminho_persistencia is not None \
                 and PersistenciaEncontro is not None:
             persistencia = PersistenciaEncontro(
@@ -1047,6 +1077,22 @@ class ServidorEncontro:
             return
         decodificador = _DecodificadorQuadros()
         aparelho = None
+        # §6.3: com a raiz injetada, a conexão abre com a oferta
+        # assinada (KeyExchange com o blob KxParams). Quem não começa
+        # pela troca segue em claro (degradação do item 6); quem
+        # começa e erra, cai (falha fechada).
+        kx_estado = None
+        kx_fluxo = None
+        if self.kx_identidade is not None and _kx is not None:
+            try:
+                kx_estado, oferta = _kx.gerar_oferta(
+                    self.kx_identidade, self.kx_versao)
+                await escritor.enviar(
+                    "KeyExchange", {"keys": oferta["keys"],
+                                    "version": oferta["version"]})
+            except Exception:
+                kx_estado = None
+        primeiro_pacote = True
         try:
             while True:
                 try:
@@ -1069,11 +1115,34 @@ class ServidorEncontro:
                 except Exception:
                     break
                 for pacote in pacotes:
+                    if kx_fluxo is not None:
+                        try:
+                            pacote = kx_fluxo.abrir(pacote)
+                        except Exception:
+                            return
+                        if pacote is None:
+                            continue  # quadro <= 1 byte: §6.3 item 4
                     try:
                         nome, valores = decodificar_mensagem_envelope(
                             pacote)
                     except Exception:
                         return
+                    if nome == "KeyExchange":
+                        # A troca só conclui como PRIMEIRO pacote;
+                        # KeyExchange intercalado depois disso é
+                        # consumido e ignorado (§6.3 item 5), nunca
+                        # chega ao núcleo.
+                        if primeiro_pacote and kx_estado is not None:
+                            try:
+                                kx_fluxo = _kx.concluir_oferta(
+                                    kx_estado, {"tipo": nome, **valores})
+                            except Exception:
+                                return
+                            kx_estado = None
+                            escritor.definir_fluxo(kx_fluxo)
+                        primeiro_pacote = False
+                        continue
+                    primeiro_pacote = False
                     resposta, aparelho = await self.tratar(
                         nome, valores, endereco, escritor,
                         aparelho=aparelho, porta_destino=21116)
@@ -1082,6 +1151,8 @@ class ServidorEncontro:
         except (ConnectionError, asyncio.CancelledError):
             pass
         finally:
+            if kx_fluxo is not None:
+                kx_fluxo.encerrar()
             if aparelho is not None and aparelho.escritor is escritor:
                 aparelho.escritor = None
             escritor.fechar()

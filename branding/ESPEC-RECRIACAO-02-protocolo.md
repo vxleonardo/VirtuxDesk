@@ -688,6 +688,76 @@ Autenticação do controlador perante o controlado, sem enviar a senha:
 4. Como o desafio muda a cada tentativa, a prova capturada não serve para
    outra sessão nem para repetir o login.
 
+### Registro da frente de cripto (20/12/2026) — decisões antes de codar
+
+A troca das primitivas (§6.2 e §6.3 saindo do desenho próprio
+X25519+HKDF+HMAC para box/secretbox) esbarrou em pontos que a spec não
+fixava. Decisões registradas aqui ANTES da implementação, pra ninguém
+chutar em silêncio:
+
+- **Quadro ≤ 1 byte (§6.2 item 5)**: é o quadro **como recebido do
+  transporte** (o pacote cifrado inteiro), não o conteúdo decifrado.
+  Um quadro secretbox válido tem no mínimo 16 bytes (a etiqueta
+  Poly1305); quadro de 0 ou 1 byte é ruído/keepalive do transporte e é
+  ignorado sem avançar o contador. Quadro entre 2 e 15 bytes é inválido
+  e falha fechado, como qualquer etiqueta que não confere.
+- **Construção exata da divisão v1 (§6.2 item 7 e §6.3 item 4)**: a spec
+  dizia "BLAKE2b chaveado sobre a chave simétrica e as duas efêmeras"
+  sem fixar a fórmula. A recriação fixa, e marca como **definição
+  própria, sem intercâmbio confirmado com a referência** (mesmo
+  tratamento do AddrMangle):
+  - `chave_ida = BLAKE2b-256(chave = chave_simétrica, dados =
+    "vd-kx1-ida" || efemera_controlador || efemera_controlado)`
+  - `chave_volta = BLAKE2b-256(chave = chave_simétrica, dados =
+    "vd-kx1-volta" || efemera_controlador || efemera_controlado)`
+  Na §6.3, "controlador" lê-se "cliente" e "controlado", "servidor".
+  As duas efêmeras entram sempre nesta ordem (quem iniciou a troca de
+  chaves primeiro na descrição da seção), nos dois lados, pra os dois
+  chegarem às mesmas chaves.
+- **Anúncio da v1 na sessão (§6.2 item 7)**: o anúncio "dentro do IdPk
+  assinado" depende do campo de versão do `.proto`, que segue
+  **[número a confirmar no .proto]**. Enquanto isso, a recriação NÃO
+  aplica a divisão por anúncio em banda: a v1 da sessão só liga quando
+  os dois lados são configurados localmente com `kx_versao=1` pelo
+  integrador, e a versão negociada viaja no campo `kx_version` da
+  mensagem `PublicKey`. Padrão é 0 (legado, uma chave só). Divergência
+  registrada: **sem intercâmbio confirmado com a referência**.
+- **Versão na sinalização (§6.3)**: a versão válida é a do `KxParams`
+  assinado. A recriação implementa 0 e 1; oferta com versão maior que
+  a maior suportada é recusada (com chave de servidor configurada, é
+  falha fechada; sem chave configurada, a degradação em claro do item
+  6 continua valendo, porque a troca nem começa).
+- **Transporte do aperto de mão da sessão na recriação**: as famílias
+  `SignedId` e `PublicKey` viajam como mensagens do transporte interno
+  da recriação (dicts com esses nomes em `"tipo"`), conduzidas pelo
+  canal cifrado da sessão antes de qualquer mensagem de sessão. A
+  ordem é a da §6.2: o controlado apresenta o `SignedId` primeiro; o
+  controlador responde com o `PublicKey`. A efêmera do controlado
+  viaja junto da apresentação (campo `efemera` da mensagem
+  `SignedId`), como a §6.2 item 3 descreve ("anuncia no seu lado do
+  aperto de mão").
+- **Formato do secretbox no fio**: etiqueta Poly1305 de 16 bytes
+  prefixada ao texto cifrado (o formato `crypto_secretbox` do NaCl:
+  MAC(16) || cifrado), sem contador nem nonce no pacote — o nonce sai
+  do contador local de cada direção, como manda o item 4 da §6.2.
+- **Blob da oferta (§6.3 item 1)**: a oferta do servidor é um
+  `KeyExchange` com `keys[0]` = blob assinado (assinatura de 64 bytes
+  || conteúdo), NÃO uma mensagem `KxParams` solta do envelope. O item
+  1 diz que o caso base mede 96 bytes (64 + 32 da efêmera) e que, com
+  versão/campos extras, o blob "deve ser analisado como protobuf".
+  Leitura adotada: conteúdo de exatos 32 bytes = efêmera em claro e
+  versão 0; qualquer outro tamanho = `KxParams` serializado como
+  protobuf. A assinatura cobre exatamente os bytes do conteúdo.
+- **Prefixo de domínio (§6.3 item 1)**: a spec fala em prefixo de
+  domínio "quando presente". O `KxParams` da recriação não carrega
+  campo de prefixo, então os bytes assinados são exatamente os do
+  conteúdo (efêmera em claro ou protobuf), sem prefixo. Leitura
+  registrada; **sem intercâmbio confirmado com a referência**.
+- **Versão que vale (§6.3 item 4)**: é a oferecida dentro do blob
+  assinado. O campo `version` solto da resposta do cliente não é
+  autoridade: o servidor decide pela oferta que ele mesmo fez (e o
+  cliente, pela que ele conferiu assinada).
+
 ## Registro do intensivo (20/12/2026)
 
 Completado e corrigido nesta rodada, a partir de fontes públicas
