@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'vd_tokens.dart';
 
 /// Estado do serviço local mostrado no rodapé da sidebar.
-enum VdServiceStatus { notReady, connecting, ready }
+enum VdStatusServico { notReady, connecting, ready }
 
 /// Um item de navegação da sidebar vd.
 class VdSidebarItem {
@@ -26,7 +26,7 @@ class VdSidebar extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   /// Estado atual do serviço local.
-  final VdServiceStatus status;
+  final VdStatusServico status;
 
   /// Widget da logo exibido no topo (o hospedeiro passa o asset).
   final Widget logo;
@@ -55,7 +55,7 @@ class VdSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: width,
-      color: VdColors.petrol,
+      color: VdCores.petroleo,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -63,7 +63,7 @@ class VdSidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
             child: Align(alignment: Alignment.centerLeft, child: logo),
           ),
-          const SizedBox(height: VdSpacing.sm),
+          const SizedBox(height: VdEspacamentos.p),
           for (int i = 0; i < items.length; i++)
             _VdSidebarTile(
               item: items[i],
@@ -92,23 +92,23 @@ class _VdSidebarTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color foreground = active
-        ? VdColors.textOnDark
-        : VdColors.textOnDark.withValues(alpha: 0.72);
+        ? VdCores.textoSobreEscuro
+        : VdCores.textoSobreEscuro.withValues(alpha: 0.72);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: VdRadius.fieldAll,
-          hoverColor: VdColors.petrolLight.withValues(alpha: 0.55),
+          borderRadius: VdRaios.campoBordas,
+          hoverColor: VdCores.petroleoClaro.withValues(alpha: 0.55),
           child: AnimatedContainer(
-            duration: VdDurations.hover,
+            duration: VdDuracoes.aoPassarMouse,
             padding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: active ? VdColors.petrolLight : Colors.transparent,
-              borderRadius: VdRadius.fieldAll,
+              color: active ? VdCores.petroleoClaro : Colors.transparent,
+              borderRadius: VdRaios.campoBordas,
             ),
             child: Row(
               children: <Widget>[
@@ -117,7 +117,7 @@ class _VdSidebarTile extends StatelessWidget {
                   height: 6,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: active ? VdColors.lime : Colors.transparent,
+                    color: active ? VdCores.lima : Colors.transparent,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -128,7 +128,7 @@ class _VdSidebarTile extends StatelessWidget {
                     item.label,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: VdType.fontFamily,
+                      fontFamily: VdTipografia.familiaFonte,
                       fontSize: 14,
                       fontWeight:
                           active ? FontWeight.w700 : FontWeight.w500,
@@ -146,22 +146,22 @@ class _VdSidebarTile extends StatelessWidget {
 }
 
 class _VdStatusFooter extends StatelessWidget {
-  final VdServiceStatus status;
+  final VdStatusServico status;
 
   const _VdStatusFooter({required this.status});
 
   @override
   Widget build(BuildContext context) {
     final (Color dot, String text) = switch (status) {
-      VdServiceStatus.notReady => (VdColors.error, 'Serviço parado'),
-      VdServiceStatus.connecting => (VdColors.warn, 'Conectando'),
-      VdServiceStatus.ready => (VdColors.lime, 'Pronto para conexões'),
+      VdStatusServico.naoPronto => (VdCores.erro, 'Serviço parado'),
+      VdStatusServico.conectando => (VdCores.aviso, 'Conectando'),
+      VdStatusServico.pronto => (VdCores.lima, 'Pronto para conexões'),
     };
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
       decoration: const BoxDecoration(
         border: Border(
-          top: BorderSide(color: VdColors.petrolLight),
+          top: BorderSide(color: VdCores.petroleoClaro),
         ),
       ),
       child: Row(
@@ -177,10 +177,10 @@ class _VdStatusFooter extends StatelessWidget {
               text,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontFamily: VdType.fontFamily,
+                fontFamily: VdTipografia.familiaFonte,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: VdColors.textOnDark.withValues(alpha: 0.85),
+                color: VdCores.textoSobreEscuro.withValues(alpha: 0.85),
               ),
             ),
           ),
