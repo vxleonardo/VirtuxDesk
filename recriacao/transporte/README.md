@@ -115,6 +115,21 @@ A lógica foi validada localmente antes de subir, com transporte falso:
   candidatos explicito, prazo de negociacao com queda pro relay e
   no maximo um reinicio ICE por tentativa.
 
+- **`vd_canal_cifrado.py`** — o canal cifrado de ponta a ponta da
+  sessao: conduz o aperto de mao de `vd_cripto_sessao.py` sobre um
+  transporte de quadros (quem conecta confere o vinculo assinado
+  contra o aparelho pedido; quem atende sem vinculo falha fechado) e,
+  dai em diante, toda mensagem viaja lacrada — o rele so ve pacotes
+  opacos. Nonces com espaco proprio por direcao, pacote adulterado
+  recusado, pacote repetido ou fora de ordem recusado, recusa do
+  aperto avisada pelo fio pra ninguem ficar esperando e fechar()
+  apagando a chave. `canal_de_soquete()` monta o canal sobre um
+  soquete com o enquadramento da fundacao. 23 verificacoes locais
+  passaram com soquetes reais (socketpair): aperto dos dois lados
+  com a mesma impressao digital, rajadas nos dois sentidos,
+  adulterado/repetido/ID divergente/sem vinculo/sem verificador
+  recusados e fechamento sem chave.
+
 - **`vd_transporte_tcp.py`** — o transporte TCP real: soquete com prazo,
   leitura em fio separado entregando pacotes completos ao destino,
   `enviar()` seguro entre fios, vigia de keep-alive que chama
@@ -125,6 +140,8 @@ A lógica foi validada localmente antes de subir, com transporte falso:
 
 - Ligar uma biblioteca WebRTC real atras do backend de
   `vd_webrtc.py` (a sinalizacao ja esta pronta e testada).
+- Ligar o canal cifrado (`vd_canal_cifrado.py`) nos transportes TCP
+  da sessao (cliente e servidor), pra sessao nascer lacrada.
 
 O transporte TCP somou 6 verificações locais com soquetes reais em localhost (eco ida e volta, rajada de 20 pacotes, endereço inválido recusado, fechar e vigia chamando sinalizacao_caiu).
 
