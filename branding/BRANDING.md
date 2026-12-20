@@ -1830,3 +1830,7 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Novo `recriacao/assistente/vd_assistente_tokens.py` (original, ESPEC-04 + Workato/Google Agent Gateway, orcamentos de tokens de IA com teto por pedido e alerta antes do teto, dez/2026): teto estimado por pedido (padrao 8000) e por sessao (padrao 50000) no diretorio de dados do usuario, fora do repo, estimativa declarada de 4 caracteres por token, alerta na fracao configurada, decisao so consulta e registro so conta se couber, segredo recusado e o modulo nunca le a chave. 21 verificacoes locais passaram. README do assistente atualizado (item 56). Nenhuma funcao/opcao/chave/FFI do produto alterada; nenhum backend; nenhuma alteracao visual no fork (pausa do design).
 - Commits: codigo aad167e, README 48babb8.
 - Build: nenhum disparado (so segunda 21/12).
+
+## Ciclo 20/12/2026 12:22 — ponte FFI: grupo util ligado (recriacao)
+
+- Novo `recriacao/ponte/vd_ponte_util.py`: BackendUtil com 10 funcoes util_* atras do inventario (versao, plataforma, verificacoes por sondas injetaveis com padrao fechado, traducao por catalogo injetavel, ambiente de lista fechada; acoes de instalar/servico por executor injetavel com dry-run padrao). 17 verificacoes locais passaram com a PonteFFI real. Frente da ponte FFI fechada nos 4 grupos; resta so a grade de permissoes editavel do CM, que depende de ajuste ao vivo no nucleo. Nenhum build disparado.
