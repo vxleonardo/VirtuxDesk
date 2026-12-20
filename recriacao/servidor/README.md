@@ -94,9 +94,9 @@ vínculo vira prova, e não declaração. A troca de chaves da sessão
 
 - **UDP**: o registro de presença por datagrama (que revela o endereço
   público também atrás de NATs mais chatos) e o furo em UDP.
-- **Persistência**: registros vivem em memória; reiniciou o servidor,
-  todo mundo registra de novo (os aparelhos já fazem isso sozinhos pelo
-  batimento, mas o ideal é guardar em disco).
+- ~~**Persistência**~~: feita em `vd_servidor_persistencia.py` (abaixo);
+  falta só o servidor principal chamar salvar/carregar na subida e na
+  varredura.
 - **Assinatura do vínculo ID + chave** pela raiz do servidor (acima).
 - **Teste de NAT** assistido pelo servidor (medir o mapeamento em duas
   conexões e classificar cone/simétrico).
@@ -157,3 +157,26 @@ verdade em localhost trocando um pacote intacto pelo relé.
 Falta: ligar o pareamento do servidor de encontro direto neste
 módulo (hoje quem chama `registrar_sessao` é o integrador) e o
 transporte UDP do relé.
+
+## Persistência dos vínculos do encontro
+
+Arquivo: `vd_servidor_persistencia.py` (um arquivo só, sem
+dependências), escrito do zero a partir desta pendência e da ESPEC-02
+(no desenho estudado, identidade e cadastro vivem num diretório de
+dados que sobrevive a reinício e a troca do programa).
+
+Guarda só o vínculo ID -> uuid da máquina, chave pública, último
+endereço observado e quando foi visto, em JSON com versão, gravado
+de forma atômica (temporário, fsync, troca) com permissão 0600.
+Presença não é persistida como estado: registro carregado com o
+prazo vencido volta como vínculo conhecido, mas fora de presença —
+o aparelho bate de novo pra ficar online. É assim que a trava
+uuid/chave sobrevive ao reinício sem ressuscitar presença. Entrada
+inválida é pulada com aviso contado; arquivo corrompido ou de outra
+versão devolve vazio com aviso e não é apagado; campo com cara de
+segredo recusa a gravação inteira. `vinculos()` devolve o mapa pra
+reaplicar a trava. Validado localmente com 22 verificações antes de
+subir (ida e volta, online x só vínculo, segredo recusado,
+corrompido intacto, duplicado pulado). Falta: o servidor de
+encontro principal chamar salvar/carregar (hoje quem chama é o
+integrador).
