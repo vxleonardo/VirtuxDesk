@@ -1390,3 +1390,8 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 - Mudança: novo `recriacao/assistente/vd_assistente_modos.py` (original, da ESPEC-04) — modos de trabalho do assistente: orientar (só conversa, padrão seguro), diagnosticar (lê a tela sem mexer) e resolver (age pelo caminho normal, com confirmação nas ações sem volta); `pode()` responde por ação com motivo simples, a escolha fica no diretório de dados do usuário fora do repo e o módulo nunca lê a chave. Testado localmente: 17 verificações passaram. README atualizado. Nenhuma função/opção/chave/FFI do produto alterada; nenhum backend.
 - Commit: 02562fe419380835c04831b3216443787c095c5d
 - Build: nenhum disparado (só segunda 21/12).
+
+## Ciclo horário 19/12/2026 22:42 — recriação interface passo 10 (instalador)
+
+- Novo `recriacao/interface/lib/vd_instalador.dart` (original, da ESPEC-05 §3.14): janela do instalador no tema vd com caminho e Alterar caminho, três opções marcáveis, acordo com link pra licença, Cancelar, Aceitar e Instalar em lima e Executar sem instalar; estados instalando/concluído e modo portátil com funções reduzidas. 13 verificações locais da lógica pura passaram. Nenhuma função/opção/chave/FFI do produto alterada; nenhum build disparado.
+- Commits: instalador 7b3cef6, export 179f289, README (este registro vem em seguida).
