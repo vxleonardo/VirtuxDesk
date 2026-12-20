@@ -34,7 +34,12 @@ O que este módulo faz:
 - mede atraso com test_delay e troca de monitor validada contra a
   lista anunciada, devolvendo a nova geometria;
 - lista as sessões pro gerenciador de conexões (quem está conectado,
-  desde quando, com quais permissões) sem expor segredo nenhum.
+  desde quando, com quais permissões) sem expor segredo nenhum;
+- grade de permissões editável pelo operador do aparelho (chamada
+  local, nunca mensagem do par): em aguardando_aprovacao mexe nas
+  permissões pendentes e na ativa vale na hora, sempre dentro do
+  teto concedido no login (o que o par não recebeu, o operador não
+  cria; o que tirou, pode devolver até o teto).
 
 O que ele NÃO faz: não captura tela, não codifica vídeo de verdade
 (o encoder é injetável e o padrão só registra o codec escolhido), não
@@ -173,6 +178,25 @@ def permissoes_efetivas(config, pedidas):
     return [p for p in base if p in pedidas]
 
 
+def validar_grade_permissoes(novas, teto):
+    """Grade editavel: so permissoes conhecidas e dentro do teto.
+
+    Devolve a grade na ordem canonica de PERMISSOES_TODAS, sem
+    duplicadas. Fora do teto, desconhecida ou formato errado levanta
+    ValueError (falha fechada, nada muda)."""
+    if novas is None or isinstance(novas, (str, bytes)) \
+            or not isinstance(novas, (list, tuple, set)):
+        raise ValueError("permissoes precisam ser uma lista")
+    teto = list(teto or [])
+    for item in novas:
+        if not isinstance(item, str) or item not in PERMISSOES_TODAS:
+            raise ValueError(f"permissao desconhecida: {item!r}")
+        if item not in teto:
+            raise ValueError(f"permissao fora do teto concedido: {item}")
+    escolhidas = set(novas)
+    return [p for p in PERMISSOES_TODAS if p in escolhidas]
+
+
 class Sessao:
     """Uma conexão atendida: máquina de estados + serviços inscritos."""
 
@@ -186,6 +210,7 @@ class Sessao:
         self.nome_par = None
         self.sistema_par = None
         self.permissoes = []
+        self.permissoes_teto = []
         self.codec = None
         self.chroma = "I420"
         self.monitor_atual = 0
@@ -346,6 +371,7 @@ class Sessao:
         self.codec = dados["codec"]
         self.chroma = dados["chroma"]
         self.permissoes = dados["permissoes"]
+        self.permissoes_teto = list(dados["permissoes"])
         self.estado = "ativa"
         self.servidor.auditar("sessao_ativa", sessao=self.id,
                               codec=self.codec)
@@ -372,6 +398,37 @@ class Sessao:
                              "motivo": motivo})]
         self._encerrar("recusado_no_aparelho")
         return out
+
+    def definir_permissoes(self, novas):
+        """Grade editavel do operador (nunca mensagem do par).
+
+        Em aguardando_aprovacao, edita as permissoes pendentes (a
+        aprovacao entrega a grade editada). Na ativa, vale na hora e
+        o par recebe permissoes_atualizadas. Sempre dentro do teto
+        concedido no login; fora dele, levanta ValueError e nada
+        muda. Devolve as mensagens pro par (vazio fora da ativa)."""
+        if self.estado == "aguardando_aprovacao" and self._pendente:
+            grade = validar_grade_permissoes(
+                novas, self._pendente["permissoes"])
+            self._pendente["permissoes"] = grade
+            self.servidor.auditar("permissoes_ajustadas",
+                                  sessao=self.id,
+                                  permissoes=list(grade))
+            return []
+        if self.estado == "ativa":
+            grade = validar_grade_permissoes(
+                novas, self.permissoes_teto or self.permissoes)
+            if grade == list(self.permissoes):
+                return []
+            self.permissoes = grade
+            self.servidor.auditar("permissoes_ajustadas",
+                                  sessao=self.id,
+                                  permissoes=list(grade))
+            return [self._emitir({
+                "tipo": "permissoes_atualizadas",
+                "permissoes": list(grade)})]
+        raise ValueError(
+            "permissoes so mudam aguardando aprovacao ou na ativa")
 
     # ---------- sessão ativa ----------
     def _tratar_ativa(self, msg):
@@ -450,6 +507,10 @@ class Sessao:
         return {"sessao": self.id, "nome": self.nome_par,
                 "sistema": self.sistema_par, "estado": self.estado,
                 "permissoes": list(self.permissoes),
+                "permissoes_teto": list(
+                    self._pendente["permissoes"]
+                    if self.estado == "aguardando_aprovacao"
+                    and self._pendente else self.permissoes_teto),
                 "codec": self.codec, "monitor": self.monitor_atual,
                 "desde": self.criada_em}
 
