@@ -91,7 +91,13 @@ tcp.encerrar()
 
 ## O que falta
 
-- Renderização/cursor/áudio na interface.
+- Renderização/áudio na interface.
+- ~~Cursor remoto~~: feito (ciclo de 20/12/2026 07:22): `vd_cliente_cursor.py`
+  valida forma (pixels BGRA ou nome do sistema, hotspot dentro) e guarda
+  em cache LRU por id (padrao 32), posicao com sequencia propria
+  (atrasada ignorada), visibilidade separada e, na troca de monitor, a
+  posicao reenviada presa no referencial do novo; `como_callback()`
+  entrega o evento pra interface desenhar sem esperar o video.
 - ~~Decodificador de vídeo de verdade atrás da entrega de quadros~~:
   feito (ciclo de 20/12/2026 07:02): `vd_cliente_decodificador.py`
   valida o pacote, exige quadro-chave, detecta buraco/fora de ordem,
@@ -157,3 +163,9 @@ divergente/acima do teto, dimensão e chroma inválidos, codec
 desconhecido, VP9 sem backend falhando fechado, fábrica injetável
 com troca de codec, backend que explode e callback do cliente.
 23 verificações passaram.
+
+Cursor validado localmente antes de subir: forma com pixels e por
+nome, hotspot/dados invalidos, cache LRU expulsando a mais antiga,
+usar forma ausente, posicao com sequencia repetida/negativa,
+visibilidade, troca de monitor prendendo na borda, segredo recusado
+e callback. 21 verificacoes passaram.
