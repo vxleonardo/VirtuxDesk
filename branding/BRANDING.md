@@ -1508,3 +1508,5 @@ Novo `recriacao/assistente/vd_assistente_prontidao.py` (original, da ESPEC-04 §
 
 - Novo `recriacao/assistente/vd_assistente_custo.py` (original, da ESPEC-04): preços por modelo cadastrados pelo prestador (centavos por 1.000 tokens de entrada/saída, nenhum preço fixo no código), uso registrado por pedido, custo estimado do mês por modelo, teto mensal com nível ok/atenção (80%)/atingido e `pode_pedir()` só de consulta; estado no diretório de dados do usuário, fora do repo, e o módulo nunca lê a chave nem chama o provedor. Testado localmente: 27 verificações passaram.
 - Commits: código a9b56c3, README f40276e. Nenhuma função/opção/chave/FFI do produto alterada; nenhuma alteração visual no fork (pausa do design); nenhum build disparado.
+
+- 20/12/2026 02:02 ciclo (d) recriação: novo `recriacao/transporte/vd_transporte_tcp.py` (transporte TCP real com enquadramento, vigia de keep-alive e reconexão; commit 50746da). Sem alteração visual no fork (pausa do design), nenhum build disparado.
