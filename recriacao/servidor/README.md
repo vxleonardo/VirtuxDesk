@@ -225,4 +225,4 @@ não derruba o registro: fica em `ultimo_erro_assinatura` e o campo
 não sai. Validado localmente com 16 verificações (sem assinador
 intacto, emissão verificável, adulterado recusado, re-registro
 renova, recusado sem vínculo, assinador que falha sem derrubar).
-Falta: embutir a chave pública da raiz no cliente.
+**Ligação no cliente (feita):** a chave pública da raiz vai embutida no cliente em `recriacao/transporte/vd_raiz_cliente.py` (`RaizCliente`): confere o vínculo recebido contra a raiz antes de confiar, falha fechada sem raiz embutida ou sem verificador, e expõe `conferir_bytes()` no contrato do aperto de mão do transporte. 21 verificações locais passaram.
