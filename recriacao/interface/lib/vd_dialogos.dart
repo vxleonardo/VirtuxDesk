@@ -104,15 +104,15 @@ class VdDialogoCasca extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool escuro = Theme.of(context).brightness == Brightness.dark;
     return Dialog(
-      backgroundColor: escuro ? VdColors.darkSurface : VdColors.surface,
-      shape: const RoundedRectangleBorder(borderRadius: VdRadius.dialogAll),
+      backgroundColor: escuro ? VdCores.superficieEscura : VdCores.superficie,
+      shape: const RoundedRectangleBorder(borderRadius: VdRaios.dialogoBordas),
       child: Container(
         width: largura,
-        padding: const EdgeInsets.all(VdSpacing.xl),
+        padding: const EdgeInsets.all(VdEspacamentos.gg),
         decoration: BoxDecoration(
-          borderRadius: VdRadius.dialogAll,
+          borderRadius: VdRaios.dialogoBordas,
           border: Border.all(
-            color: escuro ? VdColors.petrolLight : VdColors.border,
+            color: escuro ? VdCores.petroleoClaro : VdCores.borda,
           ),
         ),
         child: child,
@@ -129,13 +129,13 @@ Widget _cabecalho(BuildContext context, IconData icone, String titulo,
     children: <Widget>[
       Row(
         children: <Widget>[
-          Icon(icone, size: 20, color: VdColors.lime),
-          const SizedBox(width: VdSpacing.sm),
+          Icon(icone, size: 20, color: VdCores.lima),
+          const SizedBox(width: VdEspacamentos.p),
           Expanded(child: Text(titulo, style: tema.textTheme.titleMedium)),
         ],
       ),
       if (nomeAparelho != null || idAparelho != null) ...<Widget>[
-        const SizedBox(height: VdSpacing.sm),
+        const SizedBox(height: VdEspacamentos.p),
         Text(
           <String>[if (nomeAparelho != null) nomeAparelho, if (idAparelho != null) idAparelho].join(' · '),
           style: tema.textTheme.bodySmall,
@@ -166,7 +166,7 @@ Widget _campoTexto({
         decoration: InputDecoration(
           labelText: rotulo,
           errorText: erro,
-          border: const OutlineInputBorder(borderRadius: VdRadius.fieldAll),
+          border: const OutlineInputBorder(borderRadius: VdRaios.campoBordas),
           suffixIcon: senha
               ? IconButton(
                   tooltip: visivel ? 'Ocultar senha' : 'Mostrar senha',
@@ -187,15 +187,15 @@ Widget _linhaAlternar({
 }) {
   return InkWell(
     onTap: () => aoMudar(!valor),
-    borderRadius: VdRadius.fieldAll,
+    borderRadius: VdRaios.campoBordas,
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Checkbox(
           value: valor,
           onChanged: (bool? v) => aoMudar(v ?? false),
-          activeColor: VdColors.lime,
-          checkColor: VdColors.petrolDeep,
+          activeColor: VdCores.lima,
+          checkColor: VdCores.petroleoProfundo,
         ),
         Flexible(child: Text(rotulo)),
       ],
@@ -212,9 +212,9 @@ Widget _linhaBotoes({
   return Row(
     mainAxisAlignment: MainAxisAlignment.end,
     children: <Widget>[
-      VdSecondaryButton(label: 'Cancelar', onPressed: aoCancelar),
-      const SizedBox(width: VdSpacing.sm),
-      VdPrimaryButton(
+      VdBotaoSecundario(label: 'Cancelar', onPressed: aoCancelar),
+      const SizedBox(width: VdEspacamentos.p),
+      VdBotaoPrimario(
         label: rotuloConfirmar,
         icon: iconeConfirmar,
         onPressed: aoConfirmar,
@@ -307,14 +307,14 @@ class _VdDialogoAutenticacaoState extends State<VdDialogoAutenticacao> {
         children: <Widget>[
           _cabecalho(context, Icons.lock_outline, v.titulo,
               widget.nomeAparelho, widget.idAparelho),
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           if (v.usaUsuario) ...<Widget>[
             _campoTexto(
               controller: _usuario,
               rotulo: 'Usuário',
               aoEnviar: _conectar,
             ),
-            const SizedBox(height: VdSpacing.md),
+            const SizedBox(height: VdEspacamentos.m),
           ],
           if (v.usaSenha)
             _campoTexto(
@@ -333,14 +333,14 @@ class _VdDialogoAutenticacaoState extends State<VdDialogoAutenticacao> {
               aoEnviar: _conectar,
             ),
           if (widget.dicaVerificacao != null) ...<Widget>[
-            const SizedBox(height: VdSpacing.sm),
+            const SizedBox(height: VdEspacamentos.p),
             Text(widget.dicaVerificacao!,
                 style: Theme.of(context).textTheme.bodySmall),
           ],
           if (widget.erro != null) ...<Widget>[
-            const SizedBox(height: VdSpacing.sm),
+            const SizedBox(height: VdEspacamentos.p),
             Text(widget.erro!,
-                style: const TextStyle(color: VdColors.error, fontSize: 13)),
+                style: const TextStyle(color: VdCores.erro, fontSize: 13)),
           ],
           if (v.usaSenha)
             _linhaAlternar(
@@ -355,7 +355,7 @@ class _VdDialogoAutenticacaoState extends State<VdDialogoAutenticacao> {
               rotulo: 'Confiar neste dispositivo',
               aoMudar: (bool b) => setState(() => _confiar = b),
             ),
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           _linhaBotoes(
             aoCancelar: widget.aoCancelar,
             rotuloConfirmar: 'Conectar',
@@ -388,9 +388,9 @@ class VdDialogoSenhaIncorreta extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _cabecalho(context, Icons.error_outline, 'Senha incorreta', null, null),
-          const SizedBox(height: VdSpacing.md),
+          const SizedBox(height: VdEspacamentos.m),
           const Text('A senha não confere. Confira e tente de novo.'),
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           _linhaBotoes(
             aoCancelar: aoCancelar,
             rotuloConfirmar: 'Tentar novamente',
@@ -462,13 +462,13 @@ class _VdDialogoLoginContaState extends State<VdDialogoLoginConta> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _cabecalho(context, Icons.person_outline, 'Entrar na conta', null, null),
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           if (widget.servidorSemContas) ...<Widget>[
             const Text(
               'Este servidor não tem contas. O acesso continua pelo ID e pela senha do aparelho.',
-              style: TextStyle(color: VdColors.warn, fontSize: 13),
+              style: TextStyle(color: VdCores.aviso, fontSize: 13),
             ),
-            const SizedBox(height: VdSpacing.md),
+            const SizedBox(height: VdEspacamentos.m),
           ],
           _campoTexto(
             controller: _usuario,
@@ -476,7 +476,7 @@ class _VdDialogoLoginContaState extends State<VdDialogoLoginConta> {
             erro: _tentou ? vdErroCampoLogin('Usuário', _usuario.text) : null,
             aoEnviar: _entrar,
           ),
-          const SizedBox(height: VdSpacing.md),
+          const SizedBox(height: VdEspacamentos.m),
           _campoTexto(
             controller: _senha,
             rotulo: 'Senha',
@@ -487,26 +487,26 @@ class _VdDialogoLoginContaState extends State<VdDialogoLoginConta> {
             aoEnviar: _entrar,
           ),
           if (widget.erroServidor != null) ...<Widget>[
-            const SizedBox(height: VdSpacing.sm),
+            const SizedBox(height: VdEspacamentos.p),
             Text(widget.erroServidor!,
-                style: const TextStyle(color: VdColors.error, fontSize: 13)),
+                style: const TextStyle(color: VdCores.erro, fontSize: 13)),
           ],
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           _linhaBotoes(
             aoCancelar: widget.aoCancelar,
             rotuloConfirmar: 'Entrar',
             aoConfirmar: _entrar,
           ),
           if (widget.provedores.isNotEmpty) ...<Widget>[
-            const SizedBox(height: VdSpacing.lg),
+            const SizedBox(height: VdEspacamentos.g),
             const Divider(),
             for (final VdProvedorOidc p in widget.provedores)
               Padding(
-                padding: const EdgeInsets.only(top: VdSpacing.sm),
+                padding: const EdgeInsets.only(top: VdEspacamentos.p),
                 child: Row(
                   children: <Widget>[
                     Expanded(
-                      child: VdSecondaryButton(
+                      child: VdBotaoSecundario(
                         label: p.rotuloBotao,
                         onPressed: () => widget.aoProvedor(p),
                       ),
@@ -582,7 +582,7 @@ class _VdDialogoCodigoVerificacaoState
         children: <Widget>[
           _cabecalho(context, Icons.verified_user_outlined,
               'Código de verificação', null, null),
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           _campoTexto(
             controller: _codigo,
             rotulo: 'Código',
@@ -596,7 +596,7 @@ class _VdDialogoCodigoVerificacaoState
               rotulo: 'Confiar neste dispositivo',
               aoMudar: (bool b) => setState(() => _confiar = b),
             ),
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           _linhaBotoes(
             aoCancelar: widget.aoCancelar,
             rotuloConfirmar: 'Confirmar',
@@ -624,7 +624,7 @@ class VdDialogoSair extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _cabecalho(context, Icons.logout, 'Sair da conta?', null, null),
-          const SizedBox(height: VdSpacing.lg),
+          const SizedBox(height: VdEspacamentos.g),
           _linhaBotoes(
             aoCancelar: aoCancelar,
             rotuloConfirmar: 'Sair',
