@@ -337,6 +337,7 @@ class ConfigCliente:
                  fabrica_som=None, fabrica_mostrar_cursor=None,
                  fabrica_area_transferencia=None,
                  fabrica_monitor_qualidade=None,
+                 fabrica_rolagem=None,
                  fabrica_permissoes=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
@@ -442,6 +443,12 @@ class ConfigCliente:
         # monitor_qualidade_indisponivel e
         # definir_monitor_qualidade() monta o pedido cru.
         self.fabrica_monitor_qualidade = fabrica_monitor_qualidade
+        # fabrica_rolagem(cliente) -> RolagemRemota do
+        # controlador (recriacao/cliente/vd_cliente_rolagem.py);
+        # None = o tipo rolagem_estado recebe
+        # rolagem_indisponivel e definir_rolagem() monta o
+        # pedido cru.
+        self.fabrica_rolagem = fabrica_rolagem
         # fabrica_permissoes(cliente) -> PermissoesRemotas do
         # controlador (recriacao/cliente/vd_cliente_permissoes.py);
         # None = o tipo permissoes_atualizadas recebe
@@ -694,6 +701,16 @@ class ClienteSessao:
             except Exception:
                 self.monitor_qualidade = None
                 self._registrar("monitor_qualidade_indisponivel")
+
+        # RolagemRemota desta sessão (ou None sem a fábrica):
+        # criada uma vez, morre com a sessão.
+        self.rolagem = None
+        if self.config.fabrica_rolagem is not None:
+            try:
+                self.rolagem = self.config.fabrica_rolagem(self)
+            except Exception:
+                self.rolagem = None
+                self._registrar("rolagem_indisponivel")
 
         # PermissoesRemotas desta sessão (ou None sem a fábrica):
         # criada uma vez, semeada no login, morre com a sessão.
@@ -1054,6 +1071,11 @@ class ClienteSessao:
                 self.monitor_qualidade.encerrar_sessao()
             except Exception:
                 pass
+        if self.rolagem is not None:
+            try:
+                self.rolagem.encerrar_sessao()
+            except Exception:
+                pass
         if self.area_transferencia is not None:
             try:
                 self.area_transferencia.encerrar_sessao()
@@ -1224,6 +1246,8 @@ class ClienteSessao:
             return self._receber_mostrar_cursor(msg)
         if tipo == "monitor_qualidade_estado":
             return self._receber_monitor_qualidade(msg)
+        if tipo == "rolagem_estado":
+            return self._receber_rolagem(msg)
         if tipo == "clipboard_estado":
             return self._receber_area_transferencia(msg)
         if tipo == "permissoes_atualizadas":
@@ -2199,6 +2223,42 @@ class ClienteSessao:
         if self.monitor_qualidade is None:
             return None
         return self.monitor_qualidade.visao()
+
+    # ---------- estilo de rolagem (ESPEC-05 §3.5/§3.10) ----------
+
+    def _receber_rolagem(self, msg):
+        if self.rolagem is None:
+            return self._falhar("rolagem_indisponivel")
+        resultado = self.rolagem.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("rolagem_confirmada",
+                            estilo=resultado.get("estilo"))
+        else:
+            self._registrar("rolagem_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_rolagem(self, estilo, espessura=None):
+        """Pedido local: definir o estilo de rolagem (menu de
+        exibição). Só com a sessão ativa; o estado local só
+        muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.rolagem is not None:
+            pedido = self.rolagem.montar_definicao(estilo,
+                                                   espessura)
+            self.rolagem.marcar_definicao()
+            return [pedido]
+        pedido = {"tipo": "rolagem_definir", "estilo": estilo}
+        if espessura is not None:
+            pedido["espessura"] = espessura
+        return [pedido]
+
+    def visao_rolagem(self):
+        if self.rolagem is None:
+            return None
+        return self.rolagem.visao()
 
     # ---------- área de transferência (ESPEC-05 §3.10) ----------
 
