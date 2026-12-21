@@ -117,7 +117,14 @@ tcp.encerrar()
   `fora_de_ordem` sem tocar na superfície (quadro velho do monitor
   anterior não desenha por cima depois da troca, ESPEC-03 §8);
   troca de monitor recomeça a sequência daquele monitor, quadro
-  sem `seq` segue aceito e `seq` não inteira é recusada.
+  sem `seq` segue aceito e `seq` não inteira é recusada. Flag de
+  quadro-chave (ciclo de 21/12/2026 03:32): o campo `chave` bool
+  da saída do decodificador é a flag de keyframe, não segredo —
+  o renderizador aceita só esse nome exato com valor bool e o
+  registra em `ultimo_apresentado`; `chave` com outro tipo e
+  nomes compostos com cara de segredo seguem recusados. Sem
+  isso, a ligação decodificador → renderizador recusava 100%
+  dos quadros decodificados como `quadro_com_segredo`.
 - ~~Áudio~~: feito (ciclo de 20/12/2026 07:42): `vd_cliente_audio.py`
   com fila de jitter que reordena pacotes fora de ordem, descarta
   duplicado/atrasado, oculta o buraco quando a fila passa da
