@@ -26,6 +26,12 @@ O que este módulo faz:
 - negocia o codec por interseção (o que o host codifica x o que o
   controlador decodifica), honrando a preferência do controlador e
   caindo pra VP9 software quando o escolhido falha ao ser criado;
+- com vários espectadores, a negociação passa pela eleição
+  compartilhada (ESPEC-03 §3, vd_servidor_codec_eleicao.py): o codec
+  de um login novo tem que ser decodificável por todos os ativos e
+  vale a preferência mais frequente; o voto entra na ativação e sai
+  no encerramento. Sem o módulo da eleição, vale a negociação
+  individual de antes;
 - calcula as permissões efetivas: padrão do host, interseção com o
   pedido, e modo somente-ver zerando tudo que é ação;
 - mantém o registro de serviços por conexão (vídeo, áudio, entrada,
@@ -434,6 +440,31 @@ def negociar_codec(config, decodifica, prefere):
     return escolhido, None
 
 
+def _carregar_eleicao_codec():
+    """Carrega a eleição compartilhada de codec (módulo irmão).
+
+    Tenta a importação normal e, se o arquivo foi carregado solto,
+    carrega pelo caminho ao lado deste. Sem o módulo, devolve None e
+    a negociação volta a ser a individual de antes."""
+    try:
+        from vd_servidor_codec_eleicao import EleicaoCodec
+        return EleicaoCodec()
+    except Exception:
+        pass
+    try:
+        import importlib.util
+        import pathlib
+        caminho = pathlib.Path(__file__).with_name(
+            "vd_servidor_codec_eleicao.py")
+        spec = importlib.util.spec_from_file_location(
+            "vd_servidor_codec_eleicao", caminho)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo.EleicaoCodec()
+    except Exception:
+        return None
+
+
 def permissoes_efetivas(config, pedidas):
     """Padrão do host, interseção com o pedido, somente-ver zera ação."""
     if config.somente_ver:
@@ -805,8 +836,13 @@ class Sessao:
                                       motivo="prova_invalida")
                 self._encerrar("prova_invalida")
                 return self._erro("prova_invalida")
-        codec, falha = negociar_codec(cfg, msg.get("decodifica"),
-                                      msg.get("prefere_codec"))
+        if self.servidor.eleicao_codec is not None:
+            codec, falha = self.servidor.eleicao_codec.negociar(
+                cfg.codecs_codificar, cfg.criar_encoder,
+                msg.get("decodifica"), msg.get("prefere_codec"))
+        else:
+            codec, falha = negociar_codec(cfg, msg.get("decodifica"),
+                                          msg.get("prefere_codec"))
         if codec is None:
             self.servidor.auditar("login_recusado", sessao=self.id,
                                   motivo=falha or "sem_codec_comum")
@@ -815,6 +851,8 @@ class Sessao:
         dados = {
             "nome": msg.get("nome") or self.nome_par,
             "sistema": msg.get("sistema"),
+            "decodifica": list(msg.get("decodifica") or []),
+            "prefere_codec": msg.get("prefere_codec"),
             "codec": codec,
             "chroma": "I444" if (msg.get("quer_i444") and codec in
                                  ("VP9", "AV1", "H265")) else "I420",
@@ -881,6 +919,12 @@ class Sessao:
         self.chroma = dados["chroma"]
         self.permissoes = dados["permissoes"]
         self.permissoes_teto = list(dados["permissoes"])
+        if self.servidor.eleicao_codec is not None:
+            # ESPEC-03 §3: ativou, o voto entra na eleição
+            # compartilhada pros próximos logins.
+            self.servidor.eleicao_codec.registrar(
+                self.id, dados.get("decodifica"),
+                dados.get("prefere_codec"))
         self.estado = "ativa"
         self.servidor.auditar("sessao_ativa", sessao=self.id,
                               codec=self.codec)
@@ -2021,6 +2065,9 @@ class Sessao:
     def _encerrar(self, motivo):
         if self.estado == "encerrada":
             return []
+        if self.servidor.eleicao_codec is not None:
+            # ESPEC-03 §3: encerrou, o voto sai da eleição.
+            self.servidor.eleicao_codec.remover(self.id)
         if self.entrada is not None:
             # ESPEC-03 §4: ao encerrar, tudo que estava apertado é
             # solto — nenhum "soltar" chega depois do fim.
@@ -2178,7 +2225,10 @@ class Sessao:
                     self._pendente["permissoes"]
                     if self.estado == "aguardando_aprovacao"
                     and self._pendente else self.permissoes_teto),
-                "codec": self.codec, "monitor": self.monitor_atual,
+                "codec": self.codec,
+                "codec_compartilhado": self.servidor.codec_compartilhado(),
+                "eleicao_codec": self.servidor.visao_eleicao_codec(),
+                "monitor": self.monitor_atual,
                 "ver_todos": self.ver_todos,
                 "fonte_video": self.fonte_video,
                 "camera": self.camera_atual,
@@ -2249,6 +2299,10 @@ class ServidorSessao:
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
+        # Eleição compartilhada de codec entre espectadores
+        # (ESPEC-03 §3); None se o módulo irmão não carregar, e aí a
+        # negociação de cada login volta a ser a individual.
+        self.eleicao_codec = _carregar_eleicao_codec()
         self.auditoria = []  # linhas simples, sem senha nem prova
         self.ao_receber_entrada = ao_receber_entrada
         self.ao_receber_clipboard = ao_receber_clipboard
@@ -2411,6 +2465,21 @@ class ServidorSessao:
         ativas inscritas no serviço de áudio."""
         return sum(1 for s in list(self.sessoes)
                    if s.receber_audio(pacote))
+
+    def codec_compartilhado(self):
+        """Codec que vale pros espectadores ativos (ESPEC-03 §3),
+        ou None sem eleição ou sem espectador ativo."""
+        if self.eleicao_codec is None:
+            return None
+        return self.eleicao_codec.codec_compartilhado(
+            self.config.codecs_codificar)
+
+    def visao_eleicao_codec(self):
+        """Resumo da eleição de codec (votos e contadores), ou
+        None sem o módulo da eleição."""
+        if self.eleicao_codec is None:
+            return None
+        return self.eleicao_codec.visao()
 
     def listar_cm(self):
         return [s.visao_cm() for s in self.sessoes]
