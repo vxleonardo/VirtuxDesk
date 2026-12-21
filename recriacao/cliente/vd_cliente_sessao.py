@@ -37,6 +37,16 @@ O que este módulo faz:
   lista nem é enviado;
 - encerra dos dois lados: pedido local emite o encerramento, e
   encerrada/erro do par fecham a máquina de estados sem reabrir.
+- clipboard da sessão ligado de verdade (ESPEC-03 §5): com a
+  fábrica de clipboard injetada na configuração, as mensagens
+  clipboard/clipboard_multi/clipboard_arquivos/
+  clipboard_arquivos_limpar vindas do host passam pelo
+  SincronizadorClipboard da captura (validação, marcador de dono
+  anti-eco e lista de arquivos) e o sentido controlador -> host
+  sai por observar_clipboard() / anunciar_arquivos_clipboard(),
+  sempre com a permissão efetiva e o serviço de clipboard
+  assinado; o fim da sessão esvazia a lista de arquivos do par.
+  Sem a fábrica, clipboard do host segue desconhecido, como antes.
 
 O que ele NÃO faz: não abre transporte (direto, relay ou LAN é outra
 frente), não decodifica vídeo de verdade (o decodificador é injetável
@@ -59,6 +69,10 @@ CODECS_DECODIFICAR_PADRAO = ("VP9", "VP8", "AV1", "H264", "H265")
 SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
             "arquivo", "terminal", "cursor")
 
+# Tipos de mensagem do serviço de clipboard (ESPEC-03 §5).
+TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
+                   "clipboard_arquivos_limpar")
+
 # Permissão que cada tipo de pedido exige, nas permissões efetivas.
 PERMISSAO_DO_PEDIDO = {"entrada": "teclado", "clipboard": "clipboard",
                        "arquivo": "arquivo"}
@@ -80,7 +94,8 @@ class ConfigCliente:
                  sistema=None, decodifica=None, prefere_codec="VP9",
                  quer_i444=False, permissoes=None,
                  timeout_resposta=30.0, relogio=None,
-                 ao_receber_quadro=None, codigo_2fa=None):
+                 ao_receber_quadro=None, codigo_2fa=None,
+                 fabrica_clipboard=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -100,6 +115,10 @@ class ConfigCliente:
         # codigo_2fa: texto do codigo ou callable() -> texto. O codigo
         # nunca entra no historico nem na visao local.
         self.codigo_2fa = codigo_2fa
+        # fabrica_clipboard(cliente) -> SincronizadorClipboard do
+        # controlador (recriacao/captura/vd_clipboard.py); None =
+        # clipboard do host nao e tratado, como antes.
+        self.fabrica_clipboard = fabrica_clipboard
 
 
 class ClienteSessao:
@@ -125,6 +144,15 @@ class ClienteSessao:
         self._criada_em = self.config.relogio()
         self._esperando_desde = None
         self._testes_pendentes = {}  # carimbo -> instante enviado
+        # SincronizadorClipboard desta sessão (ou None sem a fábrica
+        # da configuração): criado uma vez, dono é o controlador.
+        self.clipboard = None
+        if self.config.fabrica_clipboard is not None:
+            try:
+                self.clipboard = self.config.fabrica_clipboard(self)
+            except Exception:
+                self.clipboard = None
+                self._registrar("clipboard_indisponivel")
 
     # ---------- apoio ----------
     def _registrar(self, evento, **campos):
@@ -240,17 +268,25 @@ class ClienteSessao:
     def _fechar(self, motivo):
         self.estado = "encerrada"
         self.motivo_fim = motivo
+        if self.clipboard is not None:
+            self.clipboard.encerrar_sessao()
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
         return []
 
     def encerrar(self):
-        """Pedido local de encerramento; devolve a mensagem pro par."""
+        """Pedido local de encerramento; devolve as mensagens pro par.
+
+        Com o clipboard ligado, a limpeza da lista de arquivos
+        (ESPEC-03 §5) sai antes do encerramento."""
         if self.estado == "encerrada":
             return []
+        saida = []
+        if self.clipboard is not None:
+            saida += self.clipboard.encerrar_sessao()
         self._fechar("pedido_local")
-        return [{"tipo": "encerrar"}]
+        return saida + [{"tipo": "encerrar"}]
 
     # ---------- sessão ativa: chegadas ----------
     def _tratar_ativa(self, msg):
@@ -271,7 +307,44 @@ class ClienteSessao:
                     "entrada_ok", "clipboard_ok", "arquivo_ok"):
             self._registrar("confirmacao", tipo=tipo)
             return []
+        if tipo in TIPOS_CLIPBOARD:
+            return self._receber_clipboard(msg, tipo)
         return self._falhar("tipo_desconhecido")
+
+    def _receber_clipboard(self, msg, tipo):
+        """Clipboard vindo do host: só com permissão efetiva e
+        serviço assinado, e sempre pelo sincronizador (que valida,
+        barra o eco pelo dono e escreve no clipboard local)."""
+        if "clipboard" not in self.permissoes:
+            return self._falhar("sem_permissao_clipboard")
+        if "clipboard" not in self.servicos:
+            return self._falhar("sem_assinatura_clipboard")
+        if self.clipboard is None:
+            return self._falhar("clipboard_indisponivel")
+        if self.clipboard.receber(msg):
+            self._registrar("clipboard_recebido", tipo=tipo)
+        else:
+            self._registrar("clipboard_recusado", tipo=tipo)
+        return []
+
+    def observar_clipboard(self):
+        """Mudança do clipboard local vira mensagens pro host, pela
+        mesma régua (sessão ativa, permissão e serviço assinado)."""
+        if not self._exigir_ativa() or self.clipboard is None:
+            return []
+        if ("clipboard" not in self.permissoes
+                or "clipboard" not in self.servicos):
+            return []
+        return self.clipboard.observar()
+
+    def anunciar_arquivos_clipboard(self, caminhos):
+        """Anuncia os arquivos copiados aqui (só os caminhos)."""
+        if not self._exigir_ativa() or self.clipboard is None:
+            return []
+        if ("clipboard" not in self.permissoes
+                or "clipboard" not in self.servicos):
+            return []
+        return self.clipboard.anunciar_arquivos(caminhos)
 
     def _receber_quadro(self, quadro):
         if "video" not in self.servicos:
