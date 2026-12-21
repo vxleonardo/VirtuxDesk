@@ -117,7 +117,7 @@ import time
 CODECS_DECODIFICAR_PADRAO = ("VP9", "VP8", "AV1", "H264", "H265")
 
 SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
-            "arquivo", "terminal", "cursor", "chat")
+            "arquivo", "terminal", "cursor", "chat", "tunel")
 
 # Tipos de mensagem do serviço de clipboard (ESPEC-03 §5).
 TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
@@ -131,6 +131,10 @@ TIPOS_ARQUIVO = ("arquivo_inicio", "arquivo_bloco",
 # (ESPEC-01 §3.2, ESPEC-02: TerminalResponse).
 TIPOS_TERMINAL = ("terminal_aberto", "terminal_saida",
                   "terminal_fechado")
+
+# Tipos de mensagem do serviço de túnel vindos do host
+# (ESPEC-01 §3.2/§3.4, ESPEC-02).
+TIPOS_TUNEL = ("tunel_aberto", "tunel_dados", "tunel_fechado")
 
 # Tipos de mensagem do serviço de cursor (ESPEC-03 §3, §4 e §8).
 TIPOS_CURSOR = ("cursor_forma", "cursor_usar", "cursor_posicao",
@@ -161,7 +165,7 @@ class ConfigCliente:
                  fabrica_clipboard=None, fabrica_arquivos=None,
                  fabrica_audio=None, fabrica_cursor=None,
                  fabrica_terminal=None, fabrica_chat=None,
-                 fabrica_gravacao=None):
+                 fabrica_gravacao=None, fabrica_tunel=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -209,6 +213,10 @@ class ConfigCliente:
         # (recriacao/cliente/vd_cliente_gravacao.py); None = gravacao
         # da sessao nao tratada, como antes.
         self.fabrica_gravacao = fabrica_gravacao
+        # fabrica_tunel(cliente) -> TunelRemoto do controlador
+        # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
+        # do host nao e tratado, como antes.
+        self.fabrica_tunel = fabrica_tunel
 
 
 class ClienteSessao:
@@ -290,6 +298,16 @@ class ClienteSessao:
             except Exception:
                 self.chat = None
                 self._registrar("chat_indisponivel")
+
+        # TunelRemoto desta sessão (ou None sem a fábrica da
+        # configuração): criado uma vez, morre com a sessão.
+        self.tunel = None
+        if self.config.fabrica_tunel is not None:
+            try:
+                self.tunel = self.config.fabrica_tunel(self)
+            except Exception:
+                self.tunel = None
+                self._registrar("tunel_indisponivel")
 
         # GravadorSessao desta sessão (ou None sem a fábrica da
         # configuração): criado uma vez, morre com a sessão.
@@ -428,6 +446,11 @@ class ClienteSessao:
                 self.terminal.fechar_todos()
             except Exception:
                 pass
+        if self.tunel is not None:
+            try:
+                self.tunel.fechar_todos()
+            except Exception:
+                pass
         if self.gravacao is not None:
             try:
                 self.gravacao.encerrar()
@@ -489,7 +512,7 @@ class ClienteSessao:
             return []
         if tipo in ("assinatura_ok", "assinatura_cancelada",
                     "entrada_ok", "clipboard_ok", "arquivo_ok",
-                    "terminal_ok", "chat_ok"):
+                    "terminal_ok", "chat_ok", "tunel_ok"):
             self._registrar("confirmacao", tipo=tipo)
             return []
         if tipo in TIPOS_CLIPBOARD:
@@ -504,6 +527,8 @@ class ClienteSessao:
             return self._receber_chat(msg)
         if tipo in TIPOS_TERMINAL:
             return self._receber_terminal(msg, tipo)
+        if tipo in TIPOS_TUNEL:
+            return self._receber_tunel(msg, tipo)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -842,6 +867,80 @@ class ClienteSessao:
         if not self._terminal_local_ok():
             return []
         return [{"tipo": "terminal_fechar", "terminal": tid}]
+
+    # ---------- túnel da sessão (ESPEC-01 §3.2/§3.4, ESPEC-02) ----------
+
+    def _receber_tunel(self, msg, tipo):
+        """Túnel vindo do host: só com a permissão efetiva de
+        túnel e o serviço de túnel assinado, e sempre pelo
+        TunelRemoto (que valida a forma e guarda os bytes com
+        teto por canal)."""
+        if "tunel" not in self.permissoes:
+            return self._falhar("sem_permissao_tunel")
+        if "tunel" not in self.servicos:
+            return self._falhar("sem_assinatura_tunel")
+        if self.tunel is None:
+            return self._falhar("tunel_indisponivel")
+        resultado = self.tunel.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("tunel_recebido", tipo=tipo,
+                            evento_tunel=resultado.get("evento"))
+        else:
+            self._registrar("tunel_recusado", tipo=tipo,
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def visao_tunel(self, cid=None):
+        """Estado dos canais pra interface desenhar, ou None
+        sem a fábrica de túnel."""
+        if self.tunel is None:
+            return None
+        return self.tunel.visao(cid)
+
+    def _tunel_local_ok(self):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return False
+        if "tunel" not in self.permissoes:
+            self._falhar("sem_permissao_tunel")
+            return False
+        if "tunel" not in self.servicos:
+            self._falhar("sem_assinatura_tunel")
+            return False
+        return True
+
+    def abrir_tunel(self, cid, destino_host, destino_porta):
+        """Pedido local: abre um canal pro destino na rede do
+        host e marca a espera no TunelRemoto (quando a fábrica
+        existe)."""
+        if not self._tunel_local_ok():
+            return []
+        if self.tunel is not None:
+            self.tunel.marcar_abrindo(cid, destino_host, destino_porta)
+        return [{"tipo": "tunel_abrir", "canal": cid,
+                 "destino_host": destino_host,
+                 "destino_porta": destino_porta}]
+
+    def enviar_dados_tunel(self, cid, dados):
+        """Pedido local: bytes vão pra conexão de destino."""
+        if not self._tunel_local_ok():
+            return []
+        if not isinstance(dados, (bytes, bytearray)):
+            return self._falhar("tunel_dados_invalidos")
+        return [{"tipo": "tunel_dados", "canal": cid,
+                 "dados_hex": bytes(dados).hex()}]
+
+    def receber_dados_tunel(self, cid):
+        """Chamada local: drena os bytes que voltaram do destino."""
+        if self.tunel is None:
+            return b""
+        return self.tunel.receber_dados(cid)
+
+    def fechar_tunel(self, cid):
+        """Pedido local: fecha um canal no host."""
+        if not self._tunel_local_ok():
+            return []
+        return [{"tipo": "tunel_fechar", "canal": cid}]
 
     # ---------- chat da sessão (ESPEC-01, ESPEC-05 §3.15) ----------
 
