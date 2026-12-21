@@ -138,6 +138,17 @@ O que este módulo faz:
   permissão efetiva impressora. Sem a fábrica, as mensagens
   marcam impressora_indisponivel.
 
+- gravação automática do host ligada de verdade (ESPEC-03 §7 e
+  ESPEC-02 §5.2): com a fábrica de gravação do host injetada na
+  configuração, o tipo gravacao_host_estado vindo do host passa
+  pela GravacaoHostRemota do cliente (vd_cliente_gravacao_host.py:
+  forma validada, campo com cara de segredo ou desconhecido
+  recusado, estado só muda com o aviso do host), sempre com a
+  permissão efetiva gravacao. A gravação é política do aparelho:
+  o controlador não pede nem liga — só fica sabendo que o host
+  está gravando e com quais totais parou. Sem a fábrica, as
+  mensagens marcam gravacao_host_indisponivel.
+
 - display virtual ligado de verdade (ESPEC-03 §2/§7): com a
   fábrica de display injetada na configuração, o tipo
   display_virtual_estado vindo do host passa pelo DisplayRemoto
@@ -240,7 +251,7 @@ class ConfigCliente:
                  fabrica_bloqueio=None, fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_opcoes=None,
                  fabrica_resolucao=None, fabrica_impressora=None,
-                 fabrica_display=None):
+                 fabrica_display=None, fabrica_gravacao_host=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -316,6 +327,11 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_impressora.py);
         # None = impressora do host nao e tratada, como antes.
         self.fabrica_impressora = fabrica_impressora
+        # fabrica_gravacao_host(cliente) -> GravacaoHostRemota do
+        # controlador (recriacao/cliente/vd_cliente_gravacao_host.py);
+        # None = avisos da gravacao automatica do host nao sao
+        # tratados, como antes.
+        self.fabrica_gravacao_host = fabrica_gravacao_host
         # fabrica_tunel(cliente) -> TunelRemoto do controlador
         # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
         # do host nao e tratado, como antes.
@@ -497,6 +513,17 @@ class ClienteSessao:
                 self.gravacao = None
                 self._registrar("gravacao_indisponivel")
 
+        # GravacaoHostRemota desta sessão (ou None sem a fábrica
+        # da configuração): criada uma vez, morre com a sessão.
+        self.gravacao_host = None
+        if self.config.fabrica_gravacao_host is not None:
+            try:
+                self.gravacao_host = \
+                    self.config.fabrica_gravacao_host(self)
+            except Exception:
+                self.gravacao_host = None
+                self._registrar("gravacao_host_indisponivel")
+
     # ---------- apoio ----------
     def _registrar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
@@ -672,6 +699,11 @@ class ClienteSessao:
                 self.display.encerrar_sessao()
             except Exception:
                 pass
+        if self.gravacao_host is not None:
+            try:
+                self.gravacao_host.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -766,6 +798,8 @@ class ClienteSessao:
             return self._receber_impressora(msg)
         if tipo == "display_virtual_estado":
             return self._receber_display(msg)
+        if tipo == "gravacao_host_estado":
+            return self._receber_gravacao_host(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -1557,6 +1591,34 @@ class ClienteSessao:
             return None
         return self.impressora.visao()
 
+    # ---------- gravação automática do host (ESPEC-03 §7) ----------
+
+    def _receber_gravacao_host(self, msg):
+        """Aviso da gravação automática vindo do host: só com a
+        permissão efetiva gravacao e sempre pela
+        GravacaoHostRemota (que valida a forma e só muda o estado
+        com o aviso do host)."""
+        if "gravacao" not in self.permissoes:
+            return self._falhar("sem_permissao_gravacao")
+        if self.gravacao_host is None:
+            return self._falhar("gravacao_host_indisponivel")
+        resultado = self.gravacao_host.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("gravacao_host_confirmada",
+                            gravando=resultado.get("gravando"),
+                            codec=resultado.get("codec"))
+        else:
+            self._registrar("gravacao_host_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def visao_gravacao_host(self):
+        """Estado da gravação do host pra interface desenhar, ou
+        None sem a fábrica de gravação do host."""
+        if self.gravacao_host is None:
+            return None
+        return self.gravacao_host.visao()
+
     # ---------- display virtual (ESPEC-03 §2/§7) ----------
 
     def _receber_display(self, msg):
@@ -1738,6 +1800,9 @@ class ClienteSessao:
                     is not None else None),
                 "display_virtual": (
                     self.display.visao() if self.display
+                    is not None else None),
+                "gravacao_host": (
+                    self.gravacao_host.visao() if self.gravacao_host
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "pedidos_quadro_chave": self.pedidos_quadro_chave,
