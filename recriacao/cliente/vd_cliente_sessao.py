@@ -1066,6 +1066,8 @@ class ClienteSessao:
             return self._receber_atencao(msg)
         if tipo == "bloquear_tela":
             return self._receber_bloqueio_tela(msg)
+        if tipo == "bloqueio_fim_estado":
+            return self._receber_bloqueio_fim(msg)
         if tipo == "nota_sessao":
             return self._receber_nota(msg)
         if tipo == "privacidade_estado":
@@ -1806,6 +1808,42 @@ class ClienteSessao:
             self.bloqueio_tela.marcar_pedido()
             return [pedido]
         return [{"tipo": "bloquear_tela"}]
+
+    def _receber_bloqueio_fim(self, msg):
+        """Confirmação da definição do bloquear-ao-fim vinda do
+        host: só com a permissão efetiva de teclado e sempre pela
+        BloqueioTelaRemota, que valida a forma e só muda o estado
+        com a confirmação."""
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if self.bloqueio_tela is None:
+            return self._falhar("bloqueio_tela_indisponivel")
+        resultado = self.bloqueio_tela.tratar_definicao(msg)
+        if resultado.get("ok"):
+            self._registrar("bloqueio_fim_confirmado",
+                            ativo=resultado.get("ativo"))
+        else:
+            self._registrar("bloqueio_fim_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_bloqueio_fim(self, ativo):
+        """Pedido local: definir a opção "Bloquear o computador
+        ao fim da sessão" (menu de exibição, ESPEC-05 §3.10). Só
+        com a sessão ativa e a permissão efetiva de teclado. O
+        estado local só muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if not isinstance(ativo, bool):
+            return self._falhar("ativo_invalido")
+        if self.bloqueio_tela is not None:
+            pedido = self.bloqueio_tela.montar_definicao(ativo)
+            self.bloqueio_tela.marcar_definicao()
+            return [pedido]
+        return [{"tipo": "bloqueio_fim_definir", "ativo": ativo}]
 
     def visao_bloqueio_tela(self):
         """Estado confirmado do bloqueio de tela pra interface,
