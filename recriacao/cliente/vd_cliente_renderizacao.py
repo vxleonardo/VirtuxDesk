@@ -52,6 +52,15 @@ O que este modulo faz:
   `seq` segue aceito (quadro bruto direto), `seq` que nao e
   inteiro e recusada, e `seq`/`monitor`/`carimbo` validos ficam
   registrados em `ultimo_apresentado`, sem pixels;
+- o campo `chave` da saida do decodificador NAO e segredo: e a
+  flag booleana de quadro-chave (keyframe, ESPEC-03 §3) que ele
+  entrega em todo quadro bruto. So esse nome exato, com valor
+  bool, e aceito e fica registrado em `ultimo_apresentado`;
+  `chave` com outro tipo, e qualquer nome composto com cara de
+  segredo (`chave_api`, `minha_chave`, `senha`, `token`...),
+  segue recusado como `quadro_com_segredo` — sem essa distincao
+  a ligacao decodificador -> renderizador recusava 100% dos
+  quadros decodificados;
 - troca de superficie (resize) ou de modo recalcula no proximo
   quadro, sem derrubar a sessao; erro da superficie encerra o
   renderizador fechado e o motivo fica em `ultimo_erro`;
@@ -81,6 +90,21 @@ _CAMPOS_SEGREDO = ("senha", "password", "token", "chave", "secret",
 def _tem_cara_de_segredo(chave):
     nome = str(chave).lower()
     return any(trecho in nome for trecho in _CAMPOS_SEGREDO)
+
+
+def _segredo_no_quadro(quadro):
+    """True se algum campo do quadro tem cara de segredo.
+
+    Unica excecao: o campo exato `chave` com valor bool, que e a
+    flag de quadro-chave da saida do decodificador, nao um segredo.
+    `chave` com valor de outro tipo volta a ser segredo.
+    """
+    for nome, valor in quadro.items():
+        if nome == "chave" and isinstance(valor, bool):
+            continue
+        if _tem_cara_de_segredo(nome):
+            return True
+    return False
 
 
 def _dimensao_valida(valor, teto):
@@ -288,6 +312,7 @@ class RenderizadorCliente:
             "largura": qw, "altura": qh, "destino": dict(destino),
             "cursor": cursor, "seq": seq, "monitor": monitor,
             "carimbo": quadro.get("carimbo"),
+            "chave": quadro.get("chave"),
         }
         return True
 
@@ -295,7 +320,7 @@ class RenderizadorCliente:
     def _validar_quadro(quadro):
         if not isinstance(quadro, dict):
             return "quadro_invalido"
-        if any(_tem_cara_de_segredo(k) for k in quadro):
+        if _segredo_no_quadro(quadro):
             return "quadro_com_segredo"
         if not _dimensao_valida(quadro.get("largura"), TETO_LARGURA):
             return "largura_quadro_invalida"
