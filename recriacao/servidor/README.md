@@ -1059,3 +1059,26 @@ também vale). `visao_cm()` expõe `fonte_video` e `camera`.
 Validado com 31 verificações locais junto do cliente real.
 Pendente de máquina real: captura de câmera de verdade
 (biblioteca de câmera por plataforma) na máquina do Leozera.
+
+## Reinício remoto ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:02): a permissão `reiniciar`, que
+existia na grade sem consumidor nenhum, ganhou motor próprio,
+`vd_servidor_reinicio.py` — `ReinicioHost` sobre um backend
+injetável `reiniciar()` que também declara `suportado`, com o
+`BackendReinicioSimulado` (só registra o pedido em memória;
+reiniciar o aparelho de verdade é prova de máquina real) de
+referência. O `ServidorSessao` aceita `fabrica_reinicio=`; o tipo
+`reiniciar` só vale com a permissão `reiniciar` e passa pelo
+motor (confirmação literal em booleano True — a confirmação com
+aviso da ESPEC-05 §3.7 item 11 —, campo com cara de segredo
+recusado, plataforma sem implementação suportada recusa, backend
+que não aceita não muda o estado), e a resposta
+`reiniciar_estado` só sai depois que o backend aceita. Aceito
+uma vez, o reinício não se desfaz: segundo pedido é recusado, e
+tirar a permissão ou encerrar a sessão não cancela um reinício
+já aceito. Sem a fábrica, o tipo recebe `reinicio_indisponivel`.
+`visao_cm()` expõe `reinicio_estado`. Validado com 28
+verificações locais junto do cliente real. Pendente de máquina
+real: o backend de plataforma que reinicia o aparelho de verdade
+na máquina do Leozera.
