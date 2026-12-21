@@ -150,6 +150,17 @@ O que este módulo faz:
   na grade. Sem a fábrica, as mensagens marcam
   display_indisponivel.
 
+- pedido de quadro-chave ligado de verdade (ESPEC-03 §1, §3 e
+  §8): o decodificador marca precisa_chave ao receber delta sem
+  chave ou buraco na sequência, mas o cliente não tinha como
+  pedir a chave — o vídeo só voltava no próximo quadro-chave do
+  intervalo do codificador. O pedido local pedir_quadro_chave()
+  só vale com a sessão ativa e o serviço de vídeo assinado,
+  valida o monitor contra os anunciados ("todos" só no modo ver
+  todos) e a confirmação quadro_chave_pedido do host é contada
+  em quadros_chave_confirmados; pedido pendente não finge que a
+  chave já chegou.
+
 - chat da sessão ligado de verdade (ESPEC-01 e ESPEC-05 §3.15):
   com a fábrica de chat injetada na configuração, o tipo chat
   vindo do host passa pelo ChatRemoto do cliente
@@ -330,6 +341,8 @@ class ClienteSessao:
         self.camera_atual = None
         self.servicos = set()
         self.quadros_recebidos = 0
+        self.pedidos_quadro_chave = 0
+        self.quadros_chave_confirmados = 0
         self.quadros_ignorados = 0
         self.ultimo_atraso = None
         self.ultimo_erro = None
@@ -682,6 +695,11 @@ class ClienteSessao:
         tipo = (msg or {}).get("tipo")
         if tipo == "quadro":
             return self._receber_quadro(msg.get("quadro") or {})
+        if tipo == "quadro_chave_pedido":
+            self.quadros_chave_confirmados += 1
+            self._registrar("quadro_chave_pedido",
+                            monitor=msg.get("monitor"))
+            return []
         if tipo == "test_delay_resposta":
             return self._receber_test_delay(msg)
         if tipo == "fonte_video_alterada":
@@ -995,6 +1013,33 @@ class ClienteSessao:
                      "indice": alvo}]
         self._falhar("fonte_video_invalida")
         return []
+
+    # ---------- quadro-chave (ESPEC-03 §1, §3 e §8) ----------
+
+    def pedir_quadro_chave(self, monitor=None):
+        """Pedido local: um quadro-chave novo do host.
+
+        É o caminho de quem decodifica: o decodificador marca
+        precisa_chave ao receber delta sem chave ou buraco na
+        sequência, e a montagem chama este pedido. Só vale com a
+        sessão ativa e o serviço de vídeo assinado; o monitor
+        padrão é o atual ("todos" vale no modo ver todos) e o
+        estado local só anda com a confirmação quadro_chave_pedido
+        do host."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "video" not in self.servicos:
+            return self._falhar("sem_assinatura_video")
+        alvo = self.monitor_atual if monitor is None else monitor
+        if alvo == "todos":
+            if not self.ver_todos:
+                return self._falhar("monitor_invalido")
+        elif self.monitores and not any(
+                m.get("indice") == alvo for m in self.monitores):
+            return self._falhar("monitor_invalido")
+        self.pedidos_quadro_chave += 1
+        return [{"tipo": "pedir_quadro_chave", "monitor": alvo}]
 
     def _receber_quadro(self, quadro):
         if "video" not in self.servicos:
@@ -1695,6 +1740,10 @@ class ClienteSessao:
                     self.display.visao() if self.display
                     is not None else None),
                 "servicos": sorted(self.servicos),
+                "pedidos_quadro_chave": self.pedidos_quadro_chave,
+                "quadros_chave_confirmados": (
+                    self.quadros_chave_confirmados),
                 "quadros_recebidos": self.quadros_recebidos,
                 "quadros_ignorados": self.quadros_ignorados,
                 "ultimo_atraso": self.ultimo_atraso}
+
