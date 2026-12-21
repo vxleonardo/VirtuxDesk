@@ -927,3 +927,18 @@ eles); a ligação nos núcleos foi conferida por leitura e
 análise estática de sintaxe, sem executar o código baixado do
 repo. Pendente de máquina real: ver a tela de atenção segura
 aparecer no aparelho controlado de verdade.
+
+## Bloqueio de tela do computador remoto (ESPEC-02 §5.2, ESPEC-05 §3.9 item 12 e §3.10)
+
+Novo `vd_cliente_bloqueio_tela.py` — `BloqueioTelaRemota`:
+`montar_pedido()` monta `{"tipo": "bloquear_tela"}`,
+`marcar_pedido()` só registra a saída e `tratar()` só muda o
+estado com a confirmação `bloqueada: true` do host (inclusive a
+do bloqueio ao encerrar a sessão); forma inválida ou campo de
+segredo recusa sem mudar o estado. Ligado no
+`vd_cliente_sessao.py` com `fabrica_bloqueio_tela=`,
+`enviar_bloquear_tela()`, `visao_bloqueio_tela()` e a permissão
+efetiva `teclado` dos dois lados; sem a fábrica,
+`bloqueio_tela_indisponivel`. 25 verificações locais passaram
+nos dois módulos novos. Pendente de máquina real: o bloqueio de
+verdade pelo mecanismo do sistema na máquina do Leozera.
