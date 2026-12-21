@@ -1399,3 +1399,16 @@ ServidorEncontro foi conferida por leitura e análise estática
 de sintaxe, sem executar o núcleo baixado nesta rodada.
 Pendente de máquina real: a frota recebendo a lista nova pela
 rede de verdade na máquina do Leozera.
+
+## SoftwareUpdate (anúncio de nova versão)
+
+`vd_servidor_software_update.py` — `AnuncioSoftwareUpdate`: a regra do
+anúncio de nova versão da ESPEC-02 §5.1 do lado do servidor. O operador
+define versão (formato numérico simples) e endereço (https, sem
+credencial embutida, sem espaços, até 512 caracteres) com `definir()`;
+sem definição, `mensagem()` devolve None e nada é anunciado.
+`resumo()` mostra só a versão. O `ServidorEncontro` aceita
+`software_update=` (instância pronta) ou `anuncio_software=(versao,
+endereco)` e, depois de um registro com resultado ok, envia o anúncio
+logo atrás da resposta, na mesma conexão. Sem o módulo vizinho, nenhum
+anúncio sai.
