@@ -18,6 +18,14 @@ O que este servidor faz:
   presença — a regra mora em vd_servidor_saude.VerificacaoSaudeEncontro;
   sem o módulo vizinho, responde saude_indisponivel;
 - consulta de presença de uma lista de IDs;
+- proxy HTTP pela sinalização (ESPEC-02 §5.1): o aparelho registrado
+  pede com {"tipo": "proxy_http", "pedido": ..., "metodo": ...,
+  "caminho": ...} e recebe `proxy_http_resposta` — a validação e a
+  execução moram em vd_encontro_proxy_http.ProxyHttpEncontro, com o
+  executor HTTP injetável (parâmetro executor_http= ou
+  definir_executor_http()); sem o módulo vizinho ou sem executor,
+  responde proxy_indisponivel/executor_indisponivel, nunca um
+  resultado fingido, e cabeçalho de segredo recusa antes de executar;
 - coordenação de furo de NAT: avisa o aparelho chamado, recebe a
   confirmação dele e libera os dois lados ao mesmo tempo, cada um com o
   endereço público do outro;
@@ -189,6 +197,11 @@ lacrar_mensagem = getattr(_mod_volta, "lacrar_mensagem", None) \
     if _mod_volta is not None else None
 abrir_mensagem = getattr(_mod_volta, "abrir_mensagem", None) \
     if _mod_volta is not None else None
+_mod_proxy_http = _carregar(
+    "vd_encontro_proxy_http", _AQUI / "vd_encontro_proxy_http.py",
+    _AQUI / ".." / "transporte" / "vd_encontro_proxy_http.py")
+ProxyHttpEncontro = getattr(_mod_proxy_http, "ProxyHttpEncontro", None) \
+    if _mod_proxy_http is not None else None
 
 # Alfabeto sem caracteres ambíguos (sem 0/O, 1/I/L) para o código de relay
 # ser ditado por telefone sem erro.
@@ -281,7 +294,8 @@ class ServidorEncontro:
                  distribuidor_rele=None, saude=None,
                  config_update=None, servidores_encontro=None,
                  software_update=None, anuncio_software=None,
-                 roteador_ice=None):
+                 roteador_ice=None, proxy_http=None,
+                 executor_http=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -372,6 +386,17 @@ class ServidorEncontro:
         if roteador_ice is None and RoteadorIce is not None:
             roteador_ice = RoteadorIce()
         self.roteador_ice = roteador_ice
+        # Proxy HTTP da sinalização (§5.1, injetável): aceita um
+        # ProxyHttpEncontro pronto (ou dublê com executar());
+        # executor_http= é o chamável que faz a chamada HTTP de
+        # verdade. Sem o módulo vizinho, fica None e o pedido responde
+        # proxy_indisponivel; sem executor, executor_indisponivel.
+        if proxy_http is None and ProxyHttpEncontro is not None:
+            proxy_http = ProxyHttpEncontro(executor_http)
+        elif proxy_http is not None and executor_http is not None \
+                and hasattr(proxy_http, "definir_executor"):
+            proxy_http.definir_executor(executor_http)
+        self.proxy_http = proxy_http
         # Canal cifrado com o aparelho (injetável): `canal_assinar` é
         # o assinador da chave de identidade do servidor sobre a
         # mensagem canônica da troca; `fabrica_canal` devolve um canal
@@ -629,6 +654,33 @@ class ServidorEncontro:
             return {"tipo": "saude_resposta",
                     "resultado": "saude_indisponivel"}
         return self.saude.responder(mensagem)
+
+    def definir_executor_http(self, executor):
+        """Define (ou troca) quem faz a chamada HTTP do proxy."""
+        if self.proxy_http is not None \
+                and hasattr(self.proxy_http, "definir_executor"):
+            self.proxy_http.definir_executor(executor)
+
+    def atender_proxy_http(self, mensagem):
+        """Proxy HTTP pela sinalização (ESPEC-02 §5.1).
+
+        Só aparelho registrado chega aqui (o dispatch exige registro).
+        A validação é a mesma do lado cliente: método da lista,
+        caminho relativo e nenhum cabeçalho de segredo; a resposta
+        volta sem o campo "tipo" do fio, no vocabulário interno.
+        """
+        if self.proxy_http is None:
+            return {"tipo": "proxy_http_resposta",
+                    "resultado": "proxy_indisponivel"}
+        pedido = dict(mensagem) if isinstance(mensagem, dict) else {}
+        pedido["tipo"] = "HttpProxyRequest"
+        resposta = self.proxy_http.executar(pedido)
+        saida = {"tipo": "proxy_http_resposta"}
+        for campo in ("pedido", "resultado", "status", "cabecalhos",
+                      "corpo"):
+            if campo in resposta:
+                saida[campo] = resposta[campo]
+        return saida
 
     def consultar(self, ids):
         online = {}
@@ -1000,6 +1052,10 @@ class ServidorEncontro:
                     await self.enviar(
                         escritor,
                         await self.endereco_local(aparelho, mensagem))
+                elif tipo == "proxy_http":
+                    await self.enviar(
+                        escritor,
+                        self.atender_proxy_http(mensagem))
                 elif tipo == "testar_nat":
                     await self.enviar(
                         escritor,
