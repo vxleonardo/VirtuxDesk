@@ -643,6 +643,17 @@ class Sessao:
                 servidor.auditar("atencao_indisponivel",
                                  sessao=self.id)
 
+        # BloqueioTelaHost desta conexão (ou None sem a fábrica
+        # do servidor): criada uma vez, morre com a sessão.
+        self.bloqueio_tela = None
+        if servidor.fabrica_bloqueio_tela is not None:
+            try:
+                self.bloqueio_tela = servidor.fabrica_bloqueio_tela(self)
+            except Exception:
+                self.bloqueio_tela = None
+                servidor.auditar("bloqueio_tela_indisponivel",
+                                 sessao=self.id)
+
         # TrocaLadoHost desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.troca_lado = None
@@ -1222,6 +1233,8 @@ class Sessao:
             return self._tratar_troca_lado(msg)
         if tipo == "ctrl_alt_del":
             return self._tratar_atencao(msg)
+        if tipo == "bloquear_tela":
+            return self._tratar_bloqueio_tela(msg)
         if tipo == "privacidade":
             return self._tratar_privacidade(msg)
         if tipo == "reiniciar":
@@ -1441,6 +1454,19 @@ class Sessao:
             return self._erro("atencao_recusada")
         if respostas is None:
             return self._erro("atencao_recusada")
+        return [self._emitir(m) for m in respostas]
+
+    def _tratar_bloqueio_tela(self, msg):
+        if "teclado" not in self.permissoes:
+            return self._erro("sem_permissao_teclado")
+        if self.bloqueio_tela is None:
+            return self._erro("bloqueio_tela_indisponivel")
+        try:
+            respostas = self.bloqueio_tela.receber(msg)
+        except Exception:
+            return self._erro("bloqueio_tela_recusado")
+        if respostas is None:
+            return self._erro("bloqueio_tela_recusado")
         return [self._emitir(m) for m in respostas]
 
     # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
@@ -2219,6 +2245,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("bloqueio_encerrar_falhou",
                                       sessao=self.id)
+        if self.bloqueio_tela is not None:
+            # ESPEC-05 §3.10: com a opção ligada, o fim da sessão
+            # bloqueia o computador do host.
+            try:
+                for msg in self.bloqueio_tela.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("bloqueio_tela_encerrar_falhou",
+                                      sessao=self.id)
         if self.privacidade is not None:
             # ESPEC-01/ESPEC-02 §5.2: no fim da sessão a tela local
             # nunca fica preta atrás do controlador.
@@ -2355,6 +2390,9 @@ class Sessao:
                 "atencao_enviadas": (
                     self.atencao.enviadas if self.atencao
                     is not None else None),
+                "bloqueios_tela": (
+                    self.bloqueio_tela.bloqueios if self.bloqueio_tela
+                    is not None else None),
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
@@ -2411,6 +2449,7 @@ class ServidorSessao:
                  ao_receber_chat=None, fabrica_chat=None,
                  fabrica_tunel=None, fabrica_bloqueio=None,
                  fabrica_troca_lado=None, fabrica_atencao=None,
+                 fabrica_bloqueio_tela=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2469,6 +2508,11 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_atencao.py); None = o
         # tipo ctrl_alt_del recebe atencao_indisponivel.
         self.fabrica_atencao = fabrica_atencao
+        # fabrica_bloqueio_tela(sessao) -> BloqueioTelaHost do
+        # host (recriacao/servidor/vd_servidor_bloqueio_tela.py);
+        # None = o tipo bloquear_tela recebe
+        # bloqueio_tela_indisponivel.
+        self.fabrica_bloqueio_tela = fabrica_bloqueio_tela
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
