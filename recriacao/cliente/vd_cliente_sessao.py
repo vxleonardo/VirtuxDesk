@@ -140,6 +140,16 @@ O que este módulo faz:
   serviço de exibição assinado e um monitor conhecido. Sem a
   fábrica, as mensagens marcam resolucao_indisponivel.
 
+- recaptura de monitores ligada de verdade (ESPEC-02 §5.2
+  CaptureDisplays e ESPEC-03 §8): com a fábrica de monitores
+  injetada na configuração, o tipo monitores_estado vindo do host
+  passa pelos MonitoresRemotos do cliente
+  (vd_cliente_monitores.py: mesma validação do host, campo com
+  cara de segredo recusado, lista só muda com a confirmação do
+  host); o pedido local sai por capturar_monitores(), que exige a
+  sessão ativa e o serviço de exibição assinado. Sem a fábrica,
+  as mensagens marcam monitores_indisponivel.
+
 - impressora remota ligada de verdade (ESPEC-02 §5.2): com a
   fábrica de impressora injetada na configuração, o tipo
   impressora_estado vindo do host passa pela ImpressoraRemota do
@@ -265,7 +275,7 @@ class ConfigCliente:
                  fabrica_opcoes=None,
                  fabrica_resolucao=None, fabrica_impressora=None,
                  fabrica_display=None, fabrica_gravacao_host=None,
-                 fabrica_pastas=None):
+                 fabrica_pastas=None, fabrica_monitores=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -337,6 +347,11 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_resolucao.py);
         # None = resolucao do host nao e tratada, como antes.
         self.fabrica_resolucao = fabrica_resolucao
+        # fabrica_monitores(cliente) -> MonitoresRemotos do
+        # controlador (recriacao/cliente/vd_cliente_monitores.py);
+        # None = monitores recapturados do host nao sao tratados,
+        # como antes.
+        self.fabrica_monitores = fabrica_monitores
         # fabrica_display(cliente) -> DisplayRemoto do
         # controlador (recriacao/cliente/vd_cliente_display.py);
         # None = display do host nao e tratado, como antes.
@@ -514,6 +529,17 @@ class ClienteSessao:
             except Exception:
                 self.resolucao = None
                 self._registrar("resolucao_indisponivel")
+
+        # MonitoresRemotos desta sessão (ou None sem a fábrica da
+        # configuração): criada uma vez, morre com a sessão.
+        self.monitores_recaptura = None
+        if self.config.fabrica_monitores is not None:
+            try:
+                self.monitores_recaptura = \
+                    self.config.fabrica_monitores(self)
+            except Exception:
+                self.monitores_recaptura = None
+                self._registrar("monitores_indisponivel")
 
         # ImpressoraRemota desta sessão (ou None sem a fábrica da
         # configuração): criada uma vez, morre com a sessão.
@@ -733,6 +759,11 @@ class ClienteSessao:
                 self.resolucao.encerrar_sessao()
             except Exception:
                 pass
+        if self.monitores_recaptura is not None:
+            try:
+                self.monitores_recaptura.encerrar_sessao()
+            except Exception:
+                pass
         if self.impressora is not None:
             try:
                 self.impressora.encerrar_sessao()
@@ -840,6 +871,8 @@ class ClienteSessao:
             return self._receber_opcoes(msg)
         if tipo == "resolucao_estado":
             return self._receber_resolucao(msg)
+        if tipo == "monitores_estado":
+            return self._receber_monitores(msg)
         if tipo == "impressora_estado":
             return self._receber_impressora(msg)
         if tipo == "display_virtual_estado":
@@ -1611,6 +1644,50 @@ class ClienteSessao:
             return None
         return self.resolucao.visao()
 
+    # ---------- recaptura de monitores (ESPEC-02 §5.2, ESPEC-03 §8) ----------
+
+    def _receber_monitores(self, msg):
+        """Lista recapturada vinda do host: sempre pelos
+        MonitoresRemotos (que validam a forma e só mudam a lista
+        local com a confirmação do host); a lista conhecida e o
+        monitor atual acompanham a confirmação."""
+        if self.monitores_recaptura is None:
+            return self._falhar("monitores_indisponivel")
+        resultado = self.monitores_recaptura.tratar(msg)
+        if resultado.get("ok"):
+            novos = resultado.get("monitores") or []
+            self.monitores = [dict(m) for m in novos]
+            indices = [m.get("indice") for m in novos]
+            if self.monitor_atual not in indices and indices:
+                self.monitor_atual = indices[0]
+                self.ver_todos = False
+            self._registrar("monitores_confirmados",
+                            total=len(novos))
+        else:
+            self._registrar("monitores_recusados",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def capturar_monitores(self):
+        """Pedido local: recapturar a lista de monitores do host.
+        Só com a sessão ativa e o serviço de exibição assinado; a
+        lista local só muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "exibicao" not in self.servicos:
+            return self._falhar("sem_assinatura_exibicao")
+        if self.monitores_recaptura is None:
+            return [{"tipo": "capturar_monitores"}]
+        return [self.monitores_recaptura.montar_pedido()]
+
+    def visao_monitores(self):
+        """Lista confirmada pra interface desenhar, ou None sem
+        a fábrica de monitores."""
+        if self.monitores_recaptura is None:
+            return None
+        return self.monitores_recaptura.visao()
+
     # ---------- impressora remota (ESPEC-02 §5.2) ----------
 
     def _receber_impressora(self, msg):
@@ -1922,6 +1999,9 @@ class ClienteSessao:
                 "resolucao": (
                     self.resolucao.visao() if self.resolucao
                     is not None else None),
+                "monitores_recaptura": (
+                    self.monitores_recaptura.visao()
+                    if self.monitores_recaptura is not None else None),
                 "impressora": (
                     self.impressora.visao() if self.impressora
                     is not None else None),
