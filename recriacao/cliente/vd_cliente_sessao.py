@@ -109,6 +109,15 @@ O que este módulo faz:
   a confirmação literal em booleano True, pela mesma régua. Sem
   a fábrica, as mensagens marcam reinicio_indisponivel.
 
+- opções de exibição ligadas de verdade (ESPEC-02 §5.2 e ESPEC-03
+  §7): com a fábrica de opções injetada na configuração, o tipo
+  opcoes_estado vindo do host passa pelas OpcoesRemotas do cliente
+  (vd_cliente_opcoes.py: mesma validação do host, campo com cara
+  de segredo recusado, estado só muda com a confirmação do host);
+  o pedido local sai por definir_opcoes(), pela mesma régua.
+  Opções não têm permissão própria: são preferência de quem
+  assiste. Sem a fábrica, as mensagens marcam opcoes_indisponivel.
+
 - chat da sessão ligado de verdade (ESPEC-01 e ESPEC-05 §3.15):
   com a fábrica de chat injetada na configuração, o tipo chat
   vindo do host passa pelo ChatRemoto do cliente
@@ -186,7 +195,7 @@ class ConfigCliente:
                  fabrica_terminal=None, fabrica_chat=None,
                  fabrica_gravacao=None, fabrica_tunel=None,
                  fabrica_bloqueio=None, fabrica_privacidade=None,
-                 fabrica_reinicio=None):
+                 fabrica_reinicio=None, fabrica_opcoes=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -246,6 +255,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_reinicio.py);
         # None = reinicio do host nao e tratado, como antes.
         self.fabrica_reinicio = fabrica_reinicio
+        # fabrica_opcoes(cliente) -> OpcoesRemotas do controlador
+        # (recriacao/cliente/vd_cliente_opcoes.py); None = opcoes
+        # do host nao sao tratadas, como antes.
+        self.fabrica_opcoes = fabrica_opcoes
         # fabrica_tunel(cliente) -> TunelRemoto do controlador
         # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
         # do host nao e tratado, como antes.
@@ -374,6 +387,16 @@ class ClienteSessao:
             except Exception:
                 self.reinicio = None
                 self._registrar("reinicio_indisponivel")
+
+        # OpcoesRemotas desta sessão (ou None sem a fábrica da
+        # configuração): criada uma vez, morre com a sessão.
+        self.opcoes = None
+        if self.config.fabrica_opcoes is not None:
+            try:
+                self.opcoes = self.config.fabrica_opcoes(self)
+            except Exception:
+                self.opcoes = None
+                self._registrar("opcoes_indisponivel")
 
         # GravadorSessao desta sessão (ou None sem a fábrica da
         # configuração): criado uma vez, morre com a sessão.
@@ -540,6 +563,11 @@ class ClienteSessao:
                 self.reinicio.encerrar_sessao()
             except Exception:
                 pass
+        if self.opcoes is not None:
+            try:
+                self.opcoes.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -621,6 +649,8 @@ class ClienteSessao:
             return self._receber_privacidade(msg)
         if tipo == "reiniciar_estado":
             return self._receber_reinicio(msg)
+        if tipo == "opcoes_estado":
+            return self._receber_opcoes(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -1212,6 +1242,59 @@ class ClienteSessao:
             self.reinicio.marcar_pedido(confirmar)
         return [{"tipo": "reiniciar", "confirmar": True}]
 
+    # ---------- opções de exibição (ESPEC-02 §5.2, ESPEC-03 §7) ----------
+
+    def _receber_opcoes(self, msg):
+        """Confirmação das opções vinda do host: sempre pelas
+        OpcoesRemotas (que validam a forma e só mudam o estado
+        com a confirmação do host)."""
+        if self.opcoes is None:
+            return self._falhar("opcoes_indisponivel")
+        resultado = self.opcoes.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("opcoes_confirmadas",
+                            opcoes=resultado.get("opcoes"))
+        else:
+            self._registrar("opcoes_recusadas",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_opcoes(self, qualidade=None, fps=None, codec=None,
+                       croma=None):
+        """Pedido local: mudar qualidade, FPS, codec ou croma da
+        sessão. Só com a sessão ativa; a validação é a mesma do
+        host e o estado local só muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.opcoes is None:
+            # Sem o espelho local, o pedido ainda sai validado pelo
+            # formato: quem recusa forma errada é o host.
+            msg = {"tipo": "opcoes"}
+            if qualidade is not None:
+                msg["qualidade"] = qualidade
+            if fps is not None:
+                msg["fps"] = fps
+            if codec is not None:
+                msg["codec"] = codec
+            if croma is not None:
+                msg["croma"] = croma
+            if len(msg) == 1:
+                return self._falhar("opcoes_vazias")
+            return [msg]
+        msg = self.opcoes.montar_pedido(
+            qualidade=qualidade, fps=fps, codec=codec, croma=croma)
+        if msg is None:
+            return self._falhar("opcoes_recusadas")
+        return [msg]
+
+    def visao_opcoes(self):
+        """Estado confirmado das opções pra interface desenhar,
+        ou None sem a fábrica de opções."""
+        if self.opcoes is None:
+            return None
+        return self.opcoes.visao()
+
     def visao_reinicio(self):
         """Estado confirmado do reinício pra interface desenhar,
         ou None sem a fábrica de reinício."""
@@ -1318,6 +1401,9 @@ class ClienteSessao:
                     is not None else None),
                 "reinicio_estado": (
                     self.reinicio.estado if self.reinicio
+                    is not None else None),
+                "opcoes": (
+                    self.opcoes.visao() if self.opcoes
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "quadros_recebidos": self.quadros_recebidos,
