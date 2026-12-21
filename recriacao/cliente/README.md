@@ -942,3 +942,21 @@ efetiva `teclado` dos dois lados; sem a fábrica,
 `bloqueio_tela_indisponivel`. 25 verificações locais passaram
 nos dois módulos novos. Pendente de máquina real: o bloqueio de
 verdade pelo mecanismo do sistema na máquina do Leozera.
+
+## Nota da sessão remota (ESPEC-02 §5.2, ESPEC-05 §3.9 item 9)
+
+Novo `vd_cliente_nota.py` — `NotaSessaoRemota`:
+`montar_pedido_leitura()` monta `{"tipo": "nota_pedir"}`,
+`montar_envio(texto)` valida o texto localmente (texto de
+verdade, até 4000 caracteres) e monta o envio, `marcar_pedido()`
+só registra a saída e `tratar()` só muda o estado com a
+confirmação do host; forma inválida ou campo de segredo recusa
+sem mudar o estado, e a visão não traz o texto. Ligado no
+`vd_cliente_sessao.py` com `fabrica_nota=`, `pedir_nota()`,
+`enviar_nota(texto)` e `visao_nota()`; sem a fábrica,
+`nota_indisponivel` nas respostas e os pedidos saem crus. 26
+verificações locais passaram nos dois módulos novos; a ligação
+nos núcleos foi conferida por leitura e análise estática de
+sintaxe, sem executar o código baixado do repo. Pendente de
+máquina real: abrir o diálogo de anotações no programa de
+verdade e ver o texto anterior carregado.
