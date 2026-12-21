@@ -740,3 +740,43 @@ cara de segredo recusado, limpeza da lista no fim pelos dois
 lados e regressão sem fábrica, de quadro e de test_delay. Falta
 só a prova com o clipboard de verdade do sistema na máquina do
 prestador.
+
+## Transferência de arquivos ligada nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-03 §6): o motor de trabalhos
+(`recriacao/transporte/vd_arquivos.py`, GerenciadorArquivos) existia
+pronto, mas a própria docstring dele dizia que quem transporta as
+mensagens é a sessão — e nenhum núcleo transportava: aqui o tipo
+simples `arquivo` só conferia a permissão e devolvia `arquivo_ok`
+descartando o conteúdo, e os quatro tipos da transferência
+(`arquivo_inicio`, `arquivo_bloco`, `arquivo_confirmacao`,
+`arquivo_cancelar`) caíam em `tipo_desconhecido`; no cliente, um
+`arquivo_inicio` vindo do host era registrado como erro de tipo
+desconhecido, então o sentido host -> controlador nem existia.
+
+Agora os dois núcleos falam com o gerenciador por fábrica injetável,
+na mesma régua do clipboard:
+
+- `ServidorSessao(..., fabrica_arquivos=...)` e
+  `ConfigCliente(..., fabrica_arquivos=...)`: a fábrica recebe a
+  sessão/cliente e devolve o GerenciadorArquivos daquele lado
+  (leitor/escritor/parcial são de quem monta a fábrica);
+- os quatro tipos só valem com a permissão `arquivo` E o serviço
+  `arquivo` assinado; início e bloco passam pelo gerenciador e a
+  confirmação dele volta pelo fio; confirmação e cancelamento do
+  par são aplicados sem resposta;
+- o sentido de saída de cada lado é chamada local:
+  `iniciar_envio_arquivo(tid, caminho, tamanho, resumo=None)`,
+  `proximo_bloco_arquivo(tid)` e `cancelar_arquivo(tid)`;
+- sem a fábrica, os quatro tipos recebem `arquivos_indisponivel`
+  aqui e `arquivos_indisponivel` registrado no cliente; o tipo
+  simples `arquivo` segue como antes (permissão + `arquivo_ok`).
+
+Validado localmente com 26 verificações usando os núcleos reais e
+o gerenciador real com disco em memória: login completo, upload e
+download de ponta a ponta com o resumo conferido no destino,
+retomada de parcial alinhado ao bloco, bloco fora de ordem com
+confirmação de retomada, cancelamento no meio com bloco seguinte
+recusado, sem permissão, sem assinatura, sem fábrica, segredo
+recusado e regressão de test_delay. Falta só a prova com disco e
+rede de verdade na máquina do prestador.
