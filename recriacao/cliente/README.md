@@ -714,3 +714,23 @@ estado. Sem a fábrica, as mensagens marcam
 junto do servidor real. Pendente de máquina real: ver o estado
 elevado na interface com a sessão de verdade na máquina do
 prestador.
+
+
+## Verificação de saúde da sinalização (ESPEC-02 §3.5)
+
+Feito (ciclo de 21/12/2026 03:42): quem pergunta a saúde da
+conexão de sinalização não tinha par local — nenhum módulo
+montava o HealthCheck da ESPEC-02 §3.5 nem conferia a resposta.
+Novo `recriacao/cliente/vd_cliente_saude.py` (original, da
+spec): `SaudeEncontroCliente` monta
+`{"tipo": "verificacao_saude", "token": ...}` com gerador de
+token injetável, guarda um único pedido pendente (montar outro
+substitui e conta), e só confirma saúde com `saude_resposta`
+de resultado ok, token idêntico e dentro do prazo (padrão
+10 s, faixa 0,1..120, relógio injetável), registrando a
+latência em milissegundos; token trocado, resultado diferente,
+campo com cara de segredo ou atraso recusam sem fingir saúde.
+O resumo só traz contadores e a última latência, nunca um
+token. Validado com 23 verificações locais junto do módulo do
+servidor, ponta a ponta entre os dois. Pendente de máquina
+real: ver a sondagem na conexão de sinalização de verdade.
