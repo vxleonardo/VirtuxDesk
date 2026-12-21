@@ -141,6 +141,16 @@ O que este módulo faz:
   segredo recusado); aceita, a sessão encerra com o motivo
   troca_lado pros papéis reabrirem invertidos. Sem a fábrica, o
   tipo recebe troca_lado_indisponivel.
+- atenção segura ligada de verdade (ESPEC-02 §5.2, ESPEC-03 §4 e
+  ESPEC-05 §3.9 item 10): com a fábrica de atenção injetada no
+  servidor, o tipo ctrl_alt_del só vale com a permissão teclado
+  (fora do modo só visualização) e passa pela AtencaoSeguraHost
+  do servidor (vd_servidor_atencao.py: suporte só com par Linux
+  ou SAS habilitado, backend injetável que entrega a sequência
+  pelo sistema — nunca por eventos de tecla —, campo com cara de
+  segredo ou desconhecido recusado, resposta só depois que o
+  backend aceita). Sem a fábrica, o tipo recebe
+  atencao_indisponivel.
 - modo privacidade ligado de verdade (ESPEC-01, ESPEC-02 §5.2 e
   ESPEC-05 §3.5/§3.7): com a fábrica de privacidade injetada no
   servidor, o tipo privacidade só vale com a permissão privacidade
@@ -621,6 +631,17 @@ class Sessao:
             except Exception:
                 self.bloqueio = None
                 servidor.auditar("bloqueio_indisponivel", sessao=self.id)
+
+        # AtencaoSeguraHost desta conexão (ou None sem a fábrica
+        # do servidor): criada uma vez, morre com a sessão.
+        self.atencao = None
+        if servidor.fabrica_atencao is not None:
+            try:
+                self.atencao = servidor.fabrica_atencao(self)
+            except Exception:
+                self.atencao = None
+                servidor.auditar("atencao_indisponivel",
+                                 sessao=self.id)
 
         # TrocaLadoHost desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
@@ -1199,6 +1220,8 @@ class Sessao:
             return self._tratar_bloqueio(msg)
         if tipo == "trocar_lado":
             return self._tratar_troca_lado(msg)
+        if tipo == "ctrl_alt_del":
+            return self._tratar_atencao(msg)
         if tipo == "privacidade":
             return self._tratar_privacidade(msg)
         if tipo == "reiniciar":
@@ -1404,6 +1427,21 @@ class Sessao:
         # invertidos numa sessão nova.
         saida.extend(self._encerrar("troca_lado"))
         return saida
+
+    # ---------- atenção segura (ESPEC-02 §5.2, ESPEC-05 §3.9 item 10) ----------
+
+    def _tratar_atencao(self, msg):
+        if "teclado" not in self.permissoes:
+            return self._erro("sem_permissao_teclado")
+        if self.atencao is None:
+            return self._erro("atencao_indisponivel")
+        try:
+            respostas = self.atencao.receber(msg)
+        except Exception:
+            return self._erro("atencao_recusada")
+        if respostas is None:
+            return self._erro("atencao_recusada")
+        return [self._emitir(m) for m in respostas]
 
     # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
 
@@ -2314,6 +2352,9 @@ class Sessao:
                 "troca_lado_aceita": (
                     self.troca_lado.aceita if self.troca_lado
                     is not None else None),
+                "atencao_enviadas": (
+                    self.atencao.enviadas if self.atencao
+                    is not None else None),
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
@@ -2369,7 +2410,7 @@ class ServidorSessao:
                  fabrica_entrada=None, fabrica_terminal=None,
                  ao_receber_chat=None, fabrica_chat=None,
                  fabrica_tunel=None, fabrica_bloqueio=None,
-                 fabrica_troca_lado=None,
+                 fabrica_troca_lado=None, fabrica_atencao=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2424,6 +2465,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_troca_lado.py); None = o
         # tipo trocar_lado recebe troca_lado_indisponivel.
         self.fabrica_troca_lado = fabrica_troca_lado
+        # fabrica_atencao(sessao) -> AtencaoSeguraHost do host
+        # (recriacao/servidor/vd_servidor_atencao.py); None = o
+        # tipo ctrl_alt_del recebe atencao_indisponivel.
+        self.fabrica_atencao = fabrica_atencao
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
