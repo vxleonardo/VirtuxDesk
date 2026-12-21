@@ -34,8 +34,12 @@ O que este módulo faz:
   tamanho divergente do anunciado é recusado;
 - entrega o quadro bruto por `ao_entregar(quadro)` com codec, monitor,
   dimensões, formato de pixel, sequência e carimbo; erro do backend
-  encerra o decodificador fechado (`fechar()` apaga o backend) e o
-  motivo fica em `ultimo_erro`, sem vazar dados do pacote;
+  invalida a referência (volta a exigir quadro-chave) e o motivo fica
+  em `ultimo_erro`, sem vazar dados do pacote; falhas seguidas do
+  backend até o teto (padrão 3) fecham e descartam esse backend, que
+  é refeito do zero pela fábrica no próximo quadro-chave — o mesmo
+  comportamento de reconstrução segura do codificador (ESPEC-03 §3
+  e §9), sem derrubar a sessão nem fechar o decodificador;
 - conta recebidos, entregues, descartados (sem chave, buraco, codec
   errado, inválido, backend) e trocas de codec em `resumo()`.
 
@@ -85,11 +89,18 @@ def montar_quadro_cru(largura, altura, pixels):
 
 class DecodificadorCliente:
     def __init__(self, codec=None, fabrica=None, ao_entregar=None,
-                 teto_pacote=TETO_PACOTE):
+                 teto_pacote=TETO_PACOTE, teto_falhas_backend=3):
         if codec is not None and codec not in CODECS_CONHECIDOS:
             raise ValueError("codec desconhecido")
         if teto_pacote <= 0:
             raise ValueError("teto_pacote invalido")
+        if (isinstance(teto_falhas_backend, bool)
+                or not isinstance(teto_falhas_backend, int)
+                or not 1 <= teto_falhas_backend <= 100):
+            raise ValueError("teto_falhas_backend invalido")
+        self.teto_falhas_backend = teto_falhas_backend
+        self._falhas_backend = 0
+        self.reconstrucoes = 0
         self.codec = codec
         self._fabrica = fabrica
         self.ao_entregar = ao_entregar
@@ -136,6 +147,23 @@ class DecodificadorCliente:
         self._ultimo_carimbo = None
         self.precisa_chave = True
         self.trocas_codec += 1
+
+    def _registrar_falha_backend(self):
+        """Conta a falha, exige chave nova e, no teto, descarta o backend."""
+        self._falhas_backend += 1
+        self._tem_chave = False
+        self.precisa_chave = True
+        if self._falhas_backend >= self.teto_falhas_backend:
+            if self._backend is not None:
+                fechar = getattr(self._backend, "fechar", None)
+                if callable(fechar):
+                    try:
+                        fechar()
+                    except Exception:
+                        pass
+            self._backend = None
+            self._falhas_backend = 0
+            self.reconstrucoes += 1
 
     # ---------- entrada ----------
     def processar(self, quadro):
@@ -196,14 +224,17 @@ class DecodificadorCliente:
             bruto = self._backend.decodificar(dados, chave)
         except Exception:
             self.ultimo_erro = "backend_falhou"
+            self._registrar_falha_backend()
             return self._descartar("backend_falhou")
         if not isinstance(bruto, dict) or "pixels" not in bruto:
             self.ultimo_erro = "backend_falhou"
+            self._registrar_falha_backend()
             return self._descartar("backend_falhou")
         if largura and bruto.get("largura", largura) != largura:
             return self._descartar("invalido")
         if altura and bruto.get("altura", altura) != altura:
             return self._descartar("invalido")
+        self._falhas_backend = 0
         if chave:
             self._tem_chave = True
             self.precisa_chave = False
@@ -247,6 +278,9 @@ class DecodificadorCliente:
                 "entregues": self.entregues,
                 "descartados": dict(self.descartados),
                 "trocas_codec": self.trocas_codec,
+                "falhas_backend": self._falhas_backend,
+                "teto_falhas_backend": self.teto_falhas_backend,
+                "reconstrucoes": self.reconstrucoes,
                 "precisa_chave": self.precisa_chave,
                 "ultimo_erro": self.ultimo_erro,
                 "fechado": self.fechado}
