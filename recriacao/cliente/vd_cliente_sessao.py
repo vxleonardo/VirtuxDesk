@@ -35,7 +35,9 @@ O que este módulo faz:
   resposta, devolve o tempo de ida e volta pelo relógio injetável;
 - troca de monitor só pra índice anunciado pelo par; pedido fora da
   lista nem é enviado;
-- entrada respeita o serviço assinado (ESPEC-03 §4): enviar_entrada
+- entrada respeita o serviço assinado (ESPEC-03 §4): toque e caneta
+  (ESPEC-02 §5.2) viajam no mesmo enviar_entrada, como evento com
+  tipo_evento toque/caneta; enviar_entrada
   só sai com a permissão efetiva de teclado E o serviço de entrada
   assinado; sem a assinatura, o pedido nem sai daqui, porque o host
   com o serviço de entrada ligado o recusaria na porta.
