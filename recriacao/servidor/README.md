@@ -1477,3 +1477,24 @@ passaram no módulo novo; a ligação neste servidor foi conferida por
 leitura e análise estática de sintaxe, sem executar o código baixado
 do repo. Pendente de máquina real: chamada HTTP de verdade através
 da sinalização.
+
+## Caixa de mensagem do host (MessageBox / BackNotification)
+
+Feito (ciclo de 21/12/2026 05:22): a família `MessageBox` /
+`BackNotification` da ESPEC-02 §5.2 não existia em nenhum dos dois
+núcleos da sessão. `vd_servidor_caixa.py` — `CaixaMensagemHost`:
+uma caixa por vez, título de 1 a 120 caracteres, texto de 1 a 2000,
+botões de 1 a 3 de ("ok", "cancelar", "sim", "nao") sem repetir e
+ícone em ("info", "aviso", "erro", "pergunta"); a resposta do
+controlador (`caixa_mensagem_resposta`) só confirma casando id e
+botão oferecido, campo desconhecido ou com cara de segredo recusa
+sem consumir a pendente, e o cancelamento local emite
+`caixa_mensagem_cancelada`. Ligada no `vd_servidor_sessao.py` com
+`fabrica_caixa=`, `mostrar_caixa_mensagem()` e
+`cancelar_caixa_mensagem_local()`; sem a fábrica,
+`caixa_indisponivel`. A visão só traz contadores e o último botão.
+36 verificações locais passaram nos dois módulos novos, com o
+fluxo completo host → cliente → resposta → confirmação; a ligação
+nos núcleos foi conferida por leitura e análise estática de
+sintaxe, sem executar o código baixado do repo. Pendente de
+máquina real: a caixa desenhada na interface de verdade.
