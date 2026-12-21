@@ -1578,3 +1578,30 @@ qos_estado, taxa aplicada no codificador injetado, recusas,
 sem fábrica e regressão do test_delay). Pendente de máquina
 real: ritmo/codificador de verdade (libvpx/FFmpeg) recebendo
 a taxa na máquina do Leozera.
+
+## Eleição compartilhada de codec entre espectadores
+
+Feito (ciclo de 21/12/2026 06:12): a negociação de codec da
+ESPEC-03 §3 manda, com vários espectadores, valer "a preferência
+mais frequente que o host consiga codificar e todos consigam
+decodificar" — mas o servidor de sessão só negociava um login de
+cada vez (`negociar_codec()`), sem estado entre sessões: dois
+espectadores podiam sair com codecs diferentes pro mesmo serviço
+de vídeo, que é um só por monitor (§1). Novo
+`vd_servidor_codec_eleicao.py` — `EleicaoCodec`: guarda o voto de
+cada sessão ativa (o que decodifica e o que prefere, registrado na
+ativação e removido no encerramento), candidatos são host ∩ login
+novo ∩ todos os ativos, vence a preferência mais frequente (votos
+ativos + o novo), empate pela preferência do novo e depois VP9,
+encoder que falha cai pra VP9 candidato, e sem candidato falha
+fechado nos motivos de antes. Ligada no `vd_servidor_sessao.py`:
+o login negocia pela eleição quando o módulo carrega (sem ele,
+vale a negociação individual), `codec_compartilhado()` e
+`eleicao_codec` (votos e contadores, sem identificador) saem na
+`visao_cm()`. Sessão já ativa não troca de codec no meio — a
+reconstrução do encoder é da montagem (§8). Validado com 23
+verificações locais junto do cliente real (maioria vencendo a
+preferência do novo, interseção de todos, incompatível recusado,
+voto removido ao encerrar, regressão do test_delay). Pendente de
+máquina real: o encoder único de verdade servindo vários
+espectadores na máquina do Leozera.
