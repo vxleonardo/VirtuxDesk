@@ -11,6 +11,14 @@ a ponta, então aqui os pacotes são bytes opacos — nunca abertos, nunca
 registrados em log, só contados (pacotes e bytes por direção) pra
 estatística e pros tetos de proteção.
 
+A janela de pareamento tem guarda própria
+(`vd_servidor_rele_guarda.GuardaPareamentoRele`): registrar a sessão
+abre a janela e anexar fora dela recusa com
+`prazo_pareamento_expirado` — antes, o prazo só valia se alguém
+chamasse `varrer()` na mão. Sem o módulo vizinho, o relé segue com
+o comportamento anterior (prazo só na varredura), nunca fingindo a
+guarda.
+
 Um transporte é qualquer objeto com:
   - enviar(dados: bytes) -> None
   - fechar() -> None            (opcional)
@@ -26,6 +34,25 @@ import struct
 import threading
 import time
 from dataclasses import dataclass, field
+
+try:
+    from vd_servidor_rele_guarda import ErroGuardaRele, GuardaPareamentoRele
+except Exception:  # pragma: no cover - vizinho ausente, rele segue sem guarda
+    try:
+        import importlib.util as _ilu
+        import pathlib as _pl
+
+        _spec = _ilu.spec_from_file_location(
+            "vd_servidor_rele_guarda",
+            _pl.Path(__file__).with_name("vd_servidor_rele_guarda.py"),
+        )
+        _mod = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(_mod)
+        ErroGuardaRele = _mod.ErroGuardaRele
+        GuardaPareamentoRele = _mod.GuardaPareamentoRele
+    except Exception:
+        ErroGuardaRele = None
+        GuardaPareamentoRele = None
 
 __all__ = [
     "ErroRele",
@@ -89,6 +116,7 @@ class ServidorRele:
         teto_bytes_sessao: int = 0,
         prazo_pareamento: float = PRAZO_PAREAMENTO_PADRAO,
         ao_encerrar=None,
+        guarda_pareamento=None,
     ):
         if teto_pacote <= 0:
             raise ValueError("teto_pacote precisa ser positivo")
@@ -101,6 +129,11 @@ class ServidorRele:
         self._teto_bytes = int(teto_bytes_sessao)
         self._prazo = float(prazo_pareamento)
         self._ao_encerrar = ao_encerrar
+        if guarda_pareamento is None and GuardaPareamentoRele is not None:
+            guarda_pareamento = GuardaPareamentoRele(
+                agora=agora, prazo_padrao=prazo_pareamento
+            )
+        self._guarda = guarda_pareamento
         self._sessoes: dict[str, SessaoRele] = {}
         self._trava = threading.Lock()
 
@@ -130,10 +163,37 @@ class ServidorRele:
                 expira_em=agora + self._prazo,
             )
             self._sessoes[sessao] = nova
+            if self._guarda is not None:
+                try:
+                    self._guarda.abrir(sessao, prazo=self._prazo)
+                except Exception:
+                    pass  # codigo fora da regua da guarda: sessao sem janela
             return nova
 
     def anexar(self, sessao: str, aparelho: str, transporte) -> SessaoRele:
         """Liga o transporte de um dos lados à sessão."""
+        if self._guarda is not None:
+            try:
+                self._guarda.anexar(sessao, aparelho)
+            except ErroGuardaRele as erro:
+                if erro.motivo == "janela_desconhecida":
+                    try:
+                        self._guarda.abrir(sessao, prazo=self._prazo)
+                        self._guarda.anexar(sessao, aparelho)
+                    except ErroGuardaRele as erro2:
+                        raise ErroRele(erro2.motivo) from erro2
+                elif erro.motivo == "prazo_expirado":
+                    with self._trava:
+                        s = self._sessoes.get(sessao)
+                        transportes = []
+                        if s is not None and s.estado != "encerrada":
+                            transportes = list(s.transportes.values())
+                            self._encerrar(s, "prazo_pareamento")
+                    for t in transportes:
+                        self._fechar_transporte(t)
+                    raise ErroRele("prazo_pareamento_expirado") from erro
+                else:
+                    raise ErroRele(erro.motivo) from erro
         with self._trava:
             s = self._sessao_viva(sessao)
             if aparelho not in s.participantes():
@@ -170,6 +230,8 @@ class ServidorRele:
         for s in vencidas:
             for t in list(s.transportes.values()):
                 self._fechar_transporte(t)
+        if self._guarda is not None:
+            self._guarda.varrer()
         return len(vencidas)
 
     # -- repasse ------------------------------------------------------
@@ -254,6 +316,11 @@ class ServidorRele:
         s.transportes.clear()
         if self._ao_encerrar is not None:
             self._ao_encerrar(s.sessao, motivo)
+        if self._guarda is not None:
+            try:
+                self._guarda.encerrar(s.sessao, motivo)
+            except Exception:
+                pass
 
     @staticmethod
     def _fechar_transporte(transporte) -> None:
@@ -350,6 +417,15 @@ class ServidorReleTcp:
         self._rodando = True
         self._fio = threading.Thread(target=self._aceitar, daemon=True)
         self._fio.start()
+        threading.Thread(target=self._varrer_periodicamente, daemon=True).start()
+
+    def _varrer_periodicamente(self) -> None:
+        while self._rodando:
+            time.sleep(30.0)
+            try:
+                self.rele.varrer()
+            except Exception:
+                pass
 
     def parar(self) -> None:
         self._rodando = False
