@@ -1643,3 +1643,27 @@ com 17 verificações locais junto do cliente real (login
 completo nos dois modos, recusas e regressões). Pendente de
 máquina real: o navegador de pastas dos dois lados sobre o
 disco de verdade na máquina do Leozera.
+
+## Atenção segura (Ctrl+Alt+Del)
+
+Feito (ciclo de 21/12/2026 06:42): o lado do host de enviar
+Ctrl+Alt+Del (ESPEC-05 §3.9 item 10, ESPEC-02 §5.2,
+ESPEC-03 §4). A auditoria achou nenhum tipo de atenção segura
+nos dois núcleos: o item do menu de ações cairia em
+tipo_desconhecido. Novo `vd_servidor_atencao.py` —
+`AtencaoSeguraHost`: suporte só com par Linux ou SAS
+habilitado, backend injetável que entrega a sequência pelo
+mecanismo do sistema (nunca por eventos de tecla comuns, que
+não geram a atenção segura), simulado honesto que só registra,
+campo com cara de segredo ou desconhecido recusado e resposta
+`ctrl_alt_del` com `enviada` só depois que o backend aceita.
+Ligada no `vd_servidor_sessao.py` com `fabrica_atencao=`, a
+permissão `teclado` exigida dos dois lados (fora do modo só
+visualização) e `atencao_enviadas` na `visao_cm()`; sem a
+fábrica, `atencao_indisponivel`. 35 verificações locais
+passaram nos dois módulos novos (puros, ponta a ponta entre
+eles); a ligação nos núcleos foi conferida por leitura e
+análise estática de sintaxe, sem executar o código baixado do
+repo. Pendente de máquina real: a entrega de verdade da
+sequência (SAS no Windows / caminho do sistema no Linux) na
+máquina do Leozera.
