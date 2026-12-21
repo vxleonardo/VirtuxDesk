@@ -1719,3 +1719,27 @@ nos núcleos foi conferida por leitura e análise estática de
 sintaxe, sem executar o código baixado do repo. Pendente de
 máquina real: abrir o diálogo de anotações no programa de
 verdade e ver o texto anterior carregado.
+
+## Seguir cursor e janela remota (ESPEC-02 §5.2, ESPEC-05 §3.10)
+
+Novo `vd_servidor_seguir.py` — `SeguirHost`: guarda as opções
+"seguir o cursor remoto" e "seguir a janela remota ativa" do
+menu de exibição desta sessão no host. Antes nenhum tipo da
+sessão levava essa escolha pelo fio (a palavra seguir não
+aparecia em nenhum dos dois núcleos), então a seleção do menu
+não vinha de estado real nenhum. Definição
+`{"tipo": "seguir_definir", "cursor": ..., "janela": ...}` com
+pelo menos um campo, cada um booleano de verdade: aplica no
+backend injetável (simulado honesto guarda em memória e declara
+isso na visão) e só então responde
+`{"tipo": "seguir_estado", "cursor": ..., "janela": ...}` com o
+estado completo vigente. Campo desconhecido, valor não booleano
+ou campo com cara de segredo recusa sem mudar o estado; backend
+que falha ou nega também. Encerrar a sessão volta as duas
+opções pro desligado. Ligado no `vd_servidor_sessao.py` com
+`fabrica_seguir=` e `seguir` na `visao_cm()`; sem a fábrica,
+`seguir_indisponivel`. 35 verificações locais passaram
+(módulos puros e login completo dos dois núcleos reais, com
+definição ponta a ponta e regressão do test_delay). Pendente
+de máquina real: a viewport do programa de verdade seguindo o
+cursor e a janela ativa na máquina do Leozera.
