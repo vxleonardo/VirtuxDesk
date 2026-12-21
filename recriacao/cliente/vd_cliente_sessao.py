@@ -47,6 +47,16 @@ O que este módulo faz:
   sempre com a permissão efetiva e o serviço de clipboard
   assinado; o fim da sessão esvazia a lista de arquivos do par.
   Sem a fábrica, clipboard do host segue desconhecido, como antes.
+- transferência de arquivos ligada de verdade (ESPEC-03 §6): com
+  a fábrica de arquivos injetada na configuração, as mensagens
+  arquivo_inicio/arquivo_bloco/arquivo_confirmacao/
+  arquivo_cancelar vindas do host passam pelo GerenciadorArquivos
+  do transporte (trabalhos com blocos, confirmação por
+  deslocamento, retomada e cancelamento por trabalho), sempre com
+  a permissão efetiva e o serviço de arquivo assinado; o sentido
+  controlador -> host sai por iniciar_envio_arquivo() /
+  proximo_bloco_arquivo() / cancelar_arquivo(). Sem a fábrica, os
+  quatro tipos seguem desconhecidos, como antes.
 
 O que ele NÃO faz: não abre transporte (direto, relay ou LAN é outra
 frente), não decodifica vídeo de verdade (o decodificador é injetável
@@ -73,6 +83,10 @@ SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
 TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
                    "clipboard_arquivos_limpar")
 
+# Tipos de mensagem da transferência de arquivos (ESPEC-03 §6).
+TIPOS_ARQUIVO = ("arquivo_inicio", "arquivo_bloco",
+                 "arquivo_confirmacao", "arquivo_cancelar")
+
 # Permissão que cada tipo de pedido exige, nas permissões efetivas.
 PERMISSAO_DO_PEDIDO = {"entrada": "teclado", "clipboard": "clipboard",
                        "arquivo": "arquivo"}
@@ -95,7 +109,7 @@ class ConfigCliente:
                  quer_i444=False, permissoes=None,
                  timeout_resposta=30.0, relogio=None,
                  ao_receber_quadro=None, codigo_2fa=None,
-                 fabrica_clipboard=None):
+                 fabrica_clipboard=None, fabrica_arquivos=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -119,6 +133,10 @@ class ConfigCliente:
         # controlador (recriacao/captura/vd_clipboard.py); None =
         # clipboard do host nao e tratado, como antes.
         self.fabrica_clipboard = fabrica_clipboard
+        # fabrica_arquivos(cliente) -> GerenciadorArquivos do
+        # controlador (recriacao/transporte/vd_arquivos.py); None =
+        # transferência do host nao e tratada, como antes.
+        self.fabrica_arquivos = fabrica_arquivos
 
 
 class ClienteSessao:
@@ -153,6 +171,15 @@ class ClienteSessao:
             except Exception:
                 self.clipboard = None
                 self._registrar("clipboard_indisponivel")
+        # GerenciadorArquivos desta sessão (ou None sem a fábrica
+        # da configuração): trabalhos dos dois sentidos.
+        self.arquivos = None
+        if self.config.fabrica_arquivos is not None:
+            try:
+                self.arquivos = self.config.fabrica_arquivos(self)
+            except Exception:
+                self.arquivos = None
+                self._registrar("arquivos_indisponivel")
 
     # ---------- apoio ----------
     def _registrar(self, evento, **campos):
@@ -309,6 +336,8 @@ class ClienteSessao:
             return []
         if tipo in TIPOS_CLIPBOARD:
             return self._receber_clipboard(msg, tipo)
+        if tipo in TIPOS_ARQUIVO:
+            return self._receber_arquivo(msg, tipo)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -326,6 +355,77 @@ class ClienteSessao:
         else:
             self._registrar("clipboard_recusado", tipo=tipo)
         return []
+
+    def _receber_arquivo(self, msg, tipo):
+        """Transferência vinda do host: só com permissão efetiva e
+        serviço assinado, e sempre pelo gerenciador de trabalhos
+        (que valida, grava só o bloco esperado e confirma o próximo
+        deslocamento)."""
+        if "arquivo" not in self.permissoes:
+            return self._falhar("sem_permissao_arquivo")
+        if "arquivo" not in self.servicos:
+            return self._falhar("sem_assinatura_arquivo")
+        if self.arquivos is None:
+            return self._falhar("arquivos_indisponivel")
+        try:
+            if tipo == "arquivo_inicio":
+                return [self.arquivos.receber_inicio(msg)]
+            if tipo == "arquivo_bloco":
+                return [self.arquivos.receber_bloco(msg)]
+            if tipo == "arquivo_confirmacao":
+                self.arquivos.receber_confirmacao(msg.get("id"), msg)
+                self._registrar("arquivo_confirmado", id=msg.get("id"))
+                return []
+            self.arquivos.receber_cancelamento(msg)
+            self._registrar("arquivo_cancelado", id=msg.get("id"))
+            return []
+        except Exception as exc:
+            return self._falhar(str(exc) or "arquivo_recusado")
+
+    def _arquivos_local_ok(self):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return False
+        if "arquivo" not in self.permissoes:
+            self._falhar("sem_permissao_arquivo")
+            return False
+        if "arquivo" not in self.servicos:
+            self._falhar("sem_assinatura_arquivo")
+            return False
+        if self.arquivos is None:
+            self._falhar("arquivos_indisponivel")
+            return False
+        return True
+
+    def iniciar_envio_arquivo(self, tid, caminho, tamanho, resumo=None):
+        """Começa o envio de um arquivo pro host; devolve a
+        mensagem de início pro transporte levar."""
+        if not self._arquivos_local_ok():
+            return []
+        try:
+            return [self.arquivos.iniciar_envio(tid, caminho, tamanho,
+                                                resumo)]
+        except Exception as exc:
+            return self._falhar(str(exc) or "arquivo_recusado")
+
+    def proximo_bloco_arquivo(self, tid):
+        """Próximo bloco do envio, ou [] quando já foi tudo."""
+        if not self._arquivos_local_ok():
+            return []
+        try:
+            bloco = self.arquivos.proximo_bloco(tid)
+        except Exception as exc:
+            return self._falhar(str(exc) or "arquivo_recusado")
+        return [bloco] if bloco is not None else []
+
+    def cancelar_arquivo(self, tid):
+        """Cancela um trabalho e devolve o aviso pro host."""
+        if not self._arquivos_local_ok():
+            return []
+        try:
+            return [self.arquivos.cancelar(tid)]
+        except Exception as exc:
+            return self._falhar(str(exc) or "arquivo_recusado")
 
     def observar_clipboard(self):
         """Mudança do clipboard local vira mensagens pro host, pela
