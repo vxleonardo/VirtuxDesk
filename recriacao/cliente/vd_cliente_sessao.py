@@ -336,6 +336,7 @@ class ConfigCliente:
                  fabrica_nota=None, fabrica_seguir=None,
                  fabrica_som=None, fabrica_mostrar_cursor=None,
                  fabrica_area_transferencia=None,
+                 fabrica_monitor_qualidade=None,
                  fabrica_permissoes=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
@@ -434,6 +435,13 @@ class ConfigCliente:
         # area_transferencia_indisponivel e
         # definir_area_transferencia() sai cru, como antes.
         self.fabrica_area_transferencia = fabrica_area_transferencia
+        # fabrica_monitor_qualidade(cliente) ->
+        # MonitorQualidadeRemoto do controlador
+        # (recriacao/cliente/vd_cliente_monitor_qualidade.py);
+        # None = o tipo monitor_qualidade_estado recebe
+        # monitor_qualidade_indisponivel e
+        # definir_monitor_qualidade() monta o pedido cru.
+        self.fabrica_monitor_qualidade = fabrica_monitor_qualidade
         # fabrica_permissoes(cliente) -> PermissoesRemotas do
         # controlador (recriacao/cliente/vd_cliente_permissoes.py);
         # None = o tipo permissoes_atualizadas recebe
@@ -675,6 +683,17 @@ class ClienteSessao:
             except Exception:
                 self.area_transferencia = None
                 self._registrar("area_transferencia_indisponivel")
+
+        # MonitorQualidadeRemoto desta sessão (ou None sem a
+        # fábrica): criada uma vez, morre com a sessão.
+        self.monitor_qualidade = None
+        if self.config.fabrica_monitor_qualidade is not None:
+            try:
+                self.monitor_qualidade = \
+                    self.config.fabrica_monitor_qualidade(self)
+            except Exception:
+                self.monitor_qualidade = None
+                self._registrar("monitor_qualidade_indisponivel")
 
         # PermissoesRemotas desta sessão (ou None sem a fábrica):
         # criada uma vez, semeada no login, morre com a sessão.
@@ -1030,6 +1049,11 @@ class ClienteSessao:
                 self.mostrar_cursor.encerrar_sessao()
             except Exception:
                 pass
+        if self.monitor_qualidade is not None:
+            try:
+                self.monitor_qualidade.encerrar_sessao()
+            except Exception:
+                pass
         if self.area_transferencia is not None:
             try:
                 self.area_transferencia.encerrar_sessao()
@@ -1198,6 +1222,8 @@ class ClienteSessao:
             return self._receber_som(msg)
         if tipo == "cursor_mostrar_estado":
             return self._receber_mostrar_cursor(msg)
+        if tipo == "monitor_qualidade_estado":
+            return self._receber_monitor_qualidade(msg)
         if tipo == "clipboard_estado":
             return self._receber_area_transferencia(msg)
         if tipo == "permissoes_atualizadas":
@@ -2129,6 +2155,50 @@ class ClienteSessao:
         if self.mostrar_cursor is None:
             return None
         return self.mostrar_cursor.visao()
+
+    # ---------- monitor de qualidade (ESPEC-05 §3.10) ----------
+
+    def _receber_monitor_qualidade(self, msg):
+        if self.monitor_qualidade is None:
+            return self._falhar("monitor_qualidade_indisponivel")
+        resultado = self.monitor_qualidade.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("monitor_qualidade_confirmado",
+                            visivel=resultado.get("visivel"))
+        else:
+            self._registrar("monitor_qualidade_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_monitor_qualidade(self, visivel):
+        """Pedido local: exibir ou esconder o monitor de
+        qualidade (menu de exibição). Só com a sessão ativa; o
+        estado local só muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.monitor_qualidade is not None:
+            pedido = self.monitor_qualidade.montar_definicao(visivel)
+            self.monitor_qualidade.marcar_definicao()
+            return [pedido]
+        return [{"tipo": "monitor_qualidade_definir",
+                 "visivel": visivel}]
+
+    def pedir_monitor_qualidade(self):
+        """Pedido local: dados frescos do monitor visível."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.monitor_qualidade is not None:
+            pedido = self.monitor_qualidade.montar_pedido()
+            self.monitor_qualidade.marcar_pedido()
+            return [pedido]
+        return [{"tipo": "monitor_qualidade_pedir"}]
+
+    def visao_monitor_qualidade(self):
+        if self.monitor_qualidade is None:
+            return None
+        return self.monitor_qualidade.visao()
 
     # ---------- área de transferência (ESPEC-05 §3.10) ----------
 
