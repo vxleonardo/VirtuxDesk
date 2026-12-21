@@ -1525,3 +1525,27 @@ núcleos reais (pedir → aceitar → ativa → encerrar, recusar, sem
 permissão, sem assinatura, sem fábrica, campo com segredo e
 regressão de test_delay). Pendente de máquina real: microfone e
 alto-falante de verdade e a captura/reprodução da voz.
+
+## Captura de tela (foto instantânea do monitor)
+
+Feito (ciclo de 21/12/2026 05:42): a captura de tela da sessão
+(ESPEC-01 §6, grupo session_*) não existia em nenhum dos dois
+núcleos — busca zerada por captura_tela/screenshot nos núcleos
+de sessão do servidor e do cliente; um pedido cairia em
+tipo_desconhecido. `vd_servidor_captura_tela.py` —
+`CapturaTelaHost`: o pedido do controlador
+(`captura_tela_pedir`, monitor inteiro >= 0) só captura pelo
+backend injetável que declara suporte e devolve a foto validada
+(dimensões 1..16384, formato png/jpeg, base64 válido de até
+20 MiB), respondendo `captura_tela` com os dados; campo
+desconhecido ou com cara de segredo recusa sem capturar.
+Ligada no `vd_servidor_sessao.py` com `fabrica_captura_tela=`,
+pedido só com a sessão ativa e o serviço de vídeo assinado, e
+`captura_tela` na visão (só suporte e contadores, nunca os
+dados); sem a fábrica, `captura_tela_indisponivel`. 22
+verificações locais passaram nos dois módulos novos, com a
+interoperação completa entre eles; a ligação nos núcleos foi
+conferida por leitura e análise estática de sintaxe, sem
+executar o código baixado do repo. Pendente de máquina real:
+backend de captura de verdade (DXGI/X11/Wayland) e a foto de
+uma tela real.
