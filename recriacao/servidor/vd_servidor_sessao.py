@@ -109,6 +109,16 @@ O que este módulo faz:
   permissão ou encerrar a sessão desbloqueia na hora, e o operador
   desbloqueia localmente por desbloquear_bloqueio_local(). Sem a
   fábrica, o tipo recebe bloqueio_indisponivel.
+- modo privacidade ligado de verdade (ESPEC-01, ESPEC-02 §5.2 e
+  ESPEC-05 §3.5/§3.7): com a fábrica de privacidade injetada no
+  servidor, o tipo privacidade só vale com a permissão privacidade
+  e passa pela PrivacidadeHost do servidor
+  (vd_servidor_privacidade.py: booleano validado, campo com cara de
+  segredo recusado, plataforma sem implementação suportada recusa
+  ligar, resposta sempre com o estado real); tirar a permissão ou
+  encerrar a sessão desliga o modo na hora, e o operador desliga
+  localmente por desativar_privacidade_local(). Sem a fábrica, o
+  tipo recebe privacidade_indisponivel.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -391,6 +401,17 @@ class Sessao:
                 self.bloqueio = None
                 servidor.auditar("bloqueio_indisponivel", sessao=self.id)
 
+        # PrivacidadeHost desta conexão (ou None sem a fábrica
+        # do servidor): criada uma vez, morre com a sessão.
+        self.privacidade = None
+        if servidor.fabrica_privacidade is not None:
+            try:
+                self.privacidade = servidor.fabrica_privacidade(self)
+            except Exception:
+                self.privacidade = None
+                servidor.auditar("privacidade_indisponivel",
+                                 sessao=self.id)
+
         # ConversaChat desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.chat = None
@@ -624,6 +645,15 @@ class Sessao:
                 except Exception:
                     self.servidor.auditar("bloqueio_ajuste_falhou",
                                           sessao=self.id)
+            if self.privacidade is not None \
+                    and "privacidade" not in grade:
+                # Tirar a permissão desliga o modo na hora.
+                try:
+                    for msg in self.privacidade.ajustar_permissao(False):
+                        self._emitir(msg)
+                except Exception:
+                    self.servidor.auditar("privacidade_ajuste_falhou",
+                                          sessao=self.id)
             if self.terminal is not None and "terminal" not in grade:
                 # Tirar a permissão fecha os terminais na hora.
                 try:
@@ -697,6 +727,8 @@ class Sessao:
             return self._tratar_chat(msg)
         if tipo == "bloquear_entrada":
             return self._tratar_bloqueio(msg)
+        if tipo == "privacidade":
+            return self._tratar_privacidade(msg)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -849,6 +881,35 @@ class Sessao:
             mensagens = self.bloqueio.desbloquear_local()
         except Exception:
             self.servidor.auditar("bloqueio_local_falhou",
+                                  sessao=self.id)
+            return []
+        return [self._emitir(m) for m in mensagens or []]
+
+    # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
+
+    def _tratar_privacidade(self, msg):
+        if "privacidade" not in self.permissoes:
+            return self._erro("sem_permissao_privacidade")
+        if self.privacidade is None:
+            return self._erro("privacidade_indisponivel")
+        try:
+            respostas = self.privacidade.receber(msg)
+        except Exception:
+            return self._erro("privacidade_recusada")
+        if respostas is None:
+            return self._erro("privacidade_recusada")
+        return [self._emitir(m) for m in respostas]
+
+    def desativar_privacidade_local(self):
+        """Chamada local do operador do aparelho: desliga o modo
+        privacidade na hora, com a sessão ativa e o modo criado;
+        sem isso, []. A confirmação vai pro controlador."""
+        if self.estado != "ativa" or self.privacidade is None:
+            return []
+        try:
+            mensagens = self.privacidade.desativar_local()
+        except Exception:
+            self.servidor.auditar("privacidade_local_falhou",
                                   sessao=self.id)
             return []
         return [self._emitir(m) for m in mensagens or []]
@@ -1079,6 +1140,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("bloqueio_encerrar_falhou",
                                       sessao=self.id)
+        if self.privacidade is not None:
+            # ESPEC-01/ESPEC-02 §5.2: no fim da sessão a tela local
+            # nunca fica preta atrás do controlador.
+            try:
+                for msg in self.privacidade.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("privacidade_encerrar_falhou",
+                                      sessao=self.id)
         if self.clipboard is not None:
             # ESPEC-03 §5: no fim da sessão a lista de arquivos do
             # clipboard é esvaziada também do lado do par.
@@ -1107,6 +1177,9 @@ class Sessao:
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
+                "privacidade_ativa": (
+                    self.privacidade.ativa if self.privacidade
+                    is not None else None),
                 "desde": self.criada_em}
 
 
@@ -1118,7 +1191,8 @@ class ServidorSessao:
                  fabrica_arquivos=None, fabrica_cursor=None,
                  fabrica_entrada=None, fabrica_terminal=None,
                  ao_receber_chat=None, fabrica_chat=None,
-                 fabrica_tunel=None, fabrica_bloqueio=None):
+                 fabrica_tunel=None, fabrica_bloqueio=None,
+                 fabrica_privacidade=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -1156,6 +1230,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_bloqueio.py); None = o
         # tipo bloquear_entrada recebe bloqueio_indisponivel.
         self.fabrica_bloqueio = fabrica_bloqueio
+        # fabrica_privacidade(sessao) -> PrivacidadeHost do host
+        # (recriacao/servidor/vd_servidor_privacidade.py); None = o
+        # tipo privacidade recebe privacidade_indisponivel.
+        self.fabrica_privacidade = fabrica_privacidade
         # fabrica_tunel(sessao) -> GerenciadorTuneis do host
         # (recriacao/servidor/vd_servidor_tunel.py); None = os
         # tipos de túnel recebem tunel_indisponivel.
