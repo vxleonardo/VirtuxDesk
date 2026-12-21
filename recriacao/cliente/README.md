@@ -268,3 +268,36 @@ régua do clipboard e dos arquivos:
   `definir_mudo_audio()` delegam pro tocador;
 - o fim da sessão drena a fila do tocador e fecha o backend;
 - sem a fábrica, o pacote marca `audio_indisponivel` e nada toca.
+
+## Cursor da sessão ligado nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-03 §3, §4 e §8): o
+`CursorRemoto` existia pronto (forma em cache por identificador,
+posição com sequência própria, reenvio da posição na troca de
+monitor), e a `CapturaCursorHost` produzia as mensagens no host —
+mas nenhum núcleo de sessão as transportava: os quatro tipos
+caíam em `tipo_desconhecido` aqui.
+
+Agora o cliente trata o cursor por fábrica injetável:
+
+- `ConfigCliente(..., fabrica_cursor=...)` cria o `CursorRemoto`
+  uma vez por sessão; os tipos `cursor_forma`, `cursor_usar`,
+  `cursor_posicao` e `cursor_visivel` só valem com o serviço de
+  cursor assinado, e sempre passam pelo cursor remoto (que valida
+  a forma, barra posição atrasada e recusa campo com cara de
+  segredo);
+- na `exibicao_alterada`, a posição é reenviada já no referencial
+  do novo monitor (`ao_trocar_monitor`, ESPEC-03 §8);
+- `visao_cursor()` devolve o estado atual pra interface desenhar;
+- sem a fábrica, a mensagem marca `cursor_indisponivel`.
+
+Validado localmente com 22 verificações usando os núcleos reais e
+o produtor/consumidor reais: login completo dos dois lados, sem
+assinatura nada sai nem entra, forma do sistema e posição de ponta
+a ponta, sem mudança nada sai, mover só manda posição com a
+sequência avançando, troca de monitor limitando a posição ao novo
+referencial, forma por pixels e volta com `cursor_usar` sem
+repetir pixels, só visibilidade, segredo e posição atrasada
+recusados, sem fábrica dos dois lados e regressão de test_delay.
+Falta só a prova com a captura/reprodução do cursor de verdade na
+máquina do prestador.
