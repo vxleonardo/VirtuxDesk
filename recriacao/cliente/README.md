@@ -907,3 +907,23 @@ mudou: codec segue conferido na ativação. Validado com 17
 verificações locais junto do servidor real. Pendente de
 máquina real: o navegador de pastas dos dois lados sobre o
 disco de verdade na máquina do Leozera.
+
+## Atenção segura (Ctrl+Alt+Del)
+
+Feito (ciclo de 21/12/2026 06:42): o lado do controlador de
+enviar Ctrl+Alt+Del (ESPEC-05 §3.9 item 10, ESPEC-02 §5.2),
+contraparte do servidor. `vd_cliente_atencao.py` —
+`AtencaoSeguraRemota`: `montar_pedido()` monta a
+`ctrl_alt_del` sem campo extra, `marcar_pedido()` registra a
+saída sem fingir entrega e `tratar()` só confirma com a
+resposta `ctrl_alt_del`/`enviada` do host na forma certa;
+forma errada ou campo com cara de segredo recusa sem mudar o
+estado. Ligada no `vd_cliente_sessao.py` com
+`fabrica_atencao=`, `enviar_ctrl_alt_del()`, `visao_atencao()`
+e a permissão efetiva de teclado exigida dos dois lados; sem
+a fábrica, `atencao_indisponivel`. 35 verificações locais
+passaram nos dois módulos novos (puros, ponta a ponta entre
+eles); a ligação nos núcleos foi conferida por leitura e
+análise estática de sintaxe, sem executar o código baixado do
+repo. Pendente de máquina real: ver a tela de atenção segura
+aparecer no aparelho controlado de verdade.
