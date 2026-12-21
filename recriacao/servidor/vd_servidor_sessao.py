@@ -69,6 +69,13 @@ O que este módulo faz:
   operador). Sem a fábrica, os quatro tipos recebem
   arquivos_indisponivel e o tipo simples arquivo segue como antes
   (só a permissão e o arquivo_ok).
+- modo de teclado aplicado na entrada (ESPEC-03 §4): a mensagem
+  entrada pode trazer modo_teclado (mapa/traduzido/legado); o
+  adaptador EntradaSessao guarda o modo da conexão e passa cada
+  tecla pela decisão de vd_injecao_teclado antes de injetar —
+  antes, o módulo de modos existia sem consumidor na sessão e a
+  escolha do controlador nunca valia no host. Modo desconhecido
+  recusa o evento (entrada_recusada) sem trocar o modo vigente.
 - entrada da sessão ligada de verdade (ESPEC-03 §4): com a fábrica
   de entrada injetada no servidor, as mensagens entrada do par só
   valem com a permissão de teclado E o serviço de entrada assinado,
