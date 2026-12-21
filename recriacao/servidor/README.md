@@ -803,3 +803,28 @@ Agora o servidor distribui o áudio na mesma régua do vídeo:
 - cada sessão conta os pacotes em `pacotes_audio_recebidos`; a
   forma completa do pacote (codec, taxa, canais, teto) quem
   confere é o tocador do controlador.
+
+## Cursor da sessão ligado nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-03 §3, §4 e §8): o cursor viaja
+em mensagens separadas do vídeo (forma e posição), mas nenhum
+núcleo transportava: a `CapturaCursorHost` da captura produzia
+`cursor_forma`/`cursor_usar`/`cursor_posicao`/`cursor_visivel`
+sem consumidor na sessão, e o cliente nem despachava esses tipos
+pro `CursorRemoto`, que existia pronto e isolado.
+
+Agora o servidor emite o cursor por fábrica injetável:
+
+- `ServidorSessao(..., fabrica_cursor=...)` cria a captura uma vez
+  por sessão; `Sessao.passo_cursor()` (chamada local do laço do
+  host) só emite com a sessão ativa e o serviço de cursor
+  assinado — o cursor não tem permissão própria na grade, quem o
+  liga é a assinatura do serviço; `ServidorSessao.passo_cursor()`
+  soma as mensagens de todas as sessões;
+- cada sessão conta o que saiu em `mensagens_cursor_enviadas`;
+- sem a fábrica, `passo_cursor()` devolve [] e nada sai.
+
+Validado localmente com 22 verificações junto do cliente de sessão
+real (ver README do cliente). Falta só a prova com a captura do
+cursor de verdade (fonte de cada plataforma) na máquina do
+prestador.
