@@ -74,7 +74,9 @@ O que este módulo faz:
   valem com a permissão de teclado E o serviço de entrada assinado,
   e passam pelo adaptador EntradaSessao da captura (forma do fio,
   segredo recusado) até o ServicoEntrada, que sincroniza
-  modificadores/travas e injeta; tirar o teclado da grade solta as
+  modificadores/travas e injeta — agora também toque e caneta
+  (ESPEC-02 §5.2: TouchEvent/PointerDeviceEvent), que antes nem
+  tinham tipo no adaptador e eram recusados; tirar o teclado da grade solta as
   teclas na hora, cancelar a assinatura de entrada ou encerrar a
   sessão solta tudo que estava apertado. Sem a fábrica, vale o
   comportamento antigo: só a permissão e o callback
