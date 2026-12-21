@@ -323,6 +323,7 @@ class ConfigCliente:
                  fabrica_bloqueio=None, fabrica_troca_lado=None,
                  fabrica_atencao=None, fabrica_bloqueio_tela=None,
                  fabrica_nota=None, fabrica_seguir=None,
+                 fabrica_som=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
                  fabrica_opcoes=None,
@@ -402,6 +403,11 @@ class ConfigCliente:
         # tipo seguir_estado recebe seguir_indisponivel e
         # definir_seguir() monta o pedido cru.
         self.fabrica_seguir = fabrica_seguir
+        # fabrica_som(cliente) -> SomRemoto do controlador
+        # (recriacao/cliente/vd_cliente_som.py); None = o
+        # tipo som_estado recebe som_indisponivel e
+        # definir_som() monta o pedido cru.
+        self.fabrica_som = fabrica_som
         # fabrica_atencao(cliente) -> AtencaoSeguraRemota do
         # controlador (recriacao/cliente/vd_cliente_atencao.py);
         # None = atenção segura do host nao e tratada, como antes.
@@ -608,6 +614,16 @@ class ClienteSessao:
             except Exception:
                 self.seguir = None
                 self._registrar("seguir_indisponivel")
+
+        # SomRemoto desta sessão (ou None sem a fábrica da
+        # configuração): criada uma vez, morre com a sessão.
+        self.som = None
+        if self.config.fabrica_som is not None:
+            try:
+                self.som = self.config.fabrica_som(self)
+            except Exception:
+                self.som = None
+                self._registrar("som_indisponivel")
 
         # NotaSessaoRemota desta sessão (ou None sem a fábrica
         # da configuração): criada uma vez, morre com a sessão.
@@ -936,6 +952,11 @@ class ClienteSessao:
                 self.seguir.encerrar_sessao()
             except Exception:
                 pass
+        if self.som is not None:
+            try:
+                self.som.encerrar_sessao()
+            except Exception:
+                pass
         if self.nota is not None:
             try:
                 self.nota.encerrar_sessao()
@@ -1090,6 +1111,8 @@ class ClienteSessao:
             return self._receber_bloqueio_fim(msg)
         if tipo == "seguir_estado":
             return self._receber_seguir(msg)
+        if tipo == "som_estado":
+            return self._receber_som(msg)
         if tipo == "nota_sessao":
             return self._receber_nota(msg)
         if tipo == "privacidade_estado":
@@ -1918,6 +1941,43 @@ class ClienteSessao:
         if self.seguir is None:
             return None
         return self.seguir.visao()
+
+    # ---------- som da sessão (ESPEC-05 §3.10) ----------
+
+    def _receber_som(self, msg):
+        """Confirmação do som vinda do host: sempre pelo
+        SomRemoto, que valida a forma e só muda o estado com a
+        confirmação do host."""
+        if self.som is None:
+            return self._falhar("som_indisponivel")
+        resultado = self.som.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("som_confirmado",
+                            ativo=resultado.get("ativo"))
+        else:
+            self._registrar("som_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_som(self, ativo):
+        """Pedido local: ligar ou desativar o som da sessão
+        (menu de exibição). Só com a sessão ativa; o estado
+        local só muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.som is not None:
+            pedido = self.som.montar_definicao(ativo)
+            self.som.marcar_definicao()
+            return [pedido]
+        return [{"tipo": "som_definir", "ativo": ativo}]
+
+    def visao_som(self):
+        """Estado confirmado do som pra interface, ou None
+        sem a fábrica de som."""
+        if self.som is None:
+            return None
+        return self.som.visao()
 
     # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
 
