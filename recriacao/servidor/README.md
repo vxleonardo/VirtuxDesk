@@ -278,7 +278,13 @@ da captura do lado controlado: recebe o quadro bruto BGRA, valida
 dimensões/pixels/carimbo e recusa campo com cara de segredo, decide
 o quadro-chave (primeiro, a cada `intervalo_chave` entregues —
 padrão 120 —, em `pedir_chave()`, na troca de resolução e na troca
-de codec), pula quadro idêntico ao último entregue sem gastar
+de codec), backend que falha sem parar é reconstruído sem derrubar
+a sessão (teto `teto_falhas_backend`, padrão 3: hardware H264/H265 é
+desativado e o serviço reinicia em software VP9, contando
+`quedas_software`; nos demais codecs o backend é refeito do zero,
+contando `reconstrucoes`; a reconstrução força quadro-chave e
+sucesso zera as falhas seguidas), pula quadro idêntico ao último
+entregue sem gastar
 sequência e devolve o pacote no formato do decodificador do cliente
 (`codec`, `dados`, `largura`, `altura`, `chroma`, `monitor`, `seq`,
 `carimbo`, `chave`). Backend injetável por codec: sem fábrica pra
