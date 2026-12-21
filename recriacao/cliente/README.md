@@ -544,3 +544,23 @@ host. Validado com 34 verificações locais junto do servidor
 real (pedido confirmado de ponta a ponta com parâmetros do
 QoS, recusas dos dois lados). Pendente de máquina real: ver a
 qualidade/FPS mudarem no vídeo de verdade.
+
+## Resolução do monitor ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:22): a `ConfigCliente` aceita
+`fabrica_resolucao=`, que cria a `ResolucaoRemota` de
+`vd_cliente_resolucao.py` (mesma validação do host; a geometria
+local só muda com a confirmação do host). O pedido local sai
+por `definir_resolucao(monitor, largura, altura)`, só com a
+sessão ativa, o serviço de exibição assinado e um monitor
+conhecido; a resposta `resolucao_estado` do host passa pelo
+módulo, a geometria do monitor conhecido acompanha a
+confirmação, `visao_resolucao()` expõe o confirmado e
+`visao_local()` expõe `resolucao`; fechar a sessão limpa o
+confirmado, porque o host restaura a resolução original no
+fim. Sem a fábrica, `visao_resolucao()` é None e o pedido sai
+só com a forma montada, pra validação do host. Validado com
+31 verificações locais junto do servidor real (login completo,
+pedido confirmado de ponta a ponta, restauração pelo operador,
+recusas dos dois lados). Pendente de máquina real: ver a
+resolução mudar no monitor de verdade.
