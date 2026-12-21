@@ -54,6 +54,15 @@ O que este servidor faz:
   declarado), com a classificação cone/simétrico quando já há
   observações de destinos distintos — a regra mora em
   vd_servidor_nat.TesteNatServidor;
+- ConfigUpdate na resposta do NAT (ESPEC-02 §3.4 e §5.1): com uma
+  lista de servidores de encontro definida pelo operador (parâmetro
+  config_update= já definido, ou servidores_encontro= com a lista), a
+  nat_resposta com resultado ok carrega também o campo config_update
+  ({"servidores": [...], "serial": n}), pra frota aprender os
+  servidores novos sem recompilar — a regra mora em
+  vd_servidor_config_update.ConfiguracaoEncontro, com serial que só
+  anda pra frente. Sem definição, a resposta é a de antes, sem o
+  campo; sem o módulo vizinho, idem;
 - canal cifrado com o aparelho (ESPEC-02 §4.1 passo 3 e §5.1): com
   um assinador do canal injetado (parâmetro canal_assinar= ou
   fabrica_canal=), cada conexão TCP abre com a troca de chaves de
@@ -125,6 +134,11 @@ try:
     from vd_servidor_saude import VerificacaoSaudeEncontro
 except ImportError:  # módulo vizinho indisponível: sem verificação de saúde
     VerificacaoSaudeEncontro = None
+
+try:
+    from vd_servidor_config_update import ConfiguracaoEncontro
+except ImportError:  # módulo vizinho indisponível: sem ConfigUpdate
+    ConfiguracaoEncontro = None
 
 try:
     from vd_servidor_rele_oferta import OfertasRele
@@ -254,7 +268,8 @@ class ServidorEncontro:
                  verificar=None, teste_nat=None, rede_local=None,
                  canal_assinar=None, fabrica_canal=None,
                  ofertas_rele=None, rele_sugerido=None,
-                 distribuidor_rele=None, saude=None):
+                 distribuidor_rele=None, saude=None,
+                 config_update=None, servidores_encontro=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -317,6 +332,17 @@ class ServidorEncontro:
         if saude is None and VerificacaoSaudeEncontro is not None:
             saude = VerificacaoSaudeEncontro()
         self.saude = saude
+        # ConfigUpdate do teste de NAT (§3.4, injetável): aceita uma
+        # ConfiguracaoEncontro pronta (ou dublê com atual());
+        # servidores_encontro= define a lista inicial (serial 1).
+        # Sem o módulo vizinho, fica None e a nat_resposta segue sem
+        # o campo, nunca com uma lista inventada.
+        if config_update is None and ConfiguracaoEncontro is not None:
+            config_update = ConfiguracaoEncontro()
+        self.config_update = config_update
+        if servidores_encontro is not None and \
+                self.config_update is not None:
+            self.config_update.definir(servidores_encontro)
         # Canal cifrado com o aparelho (injetável): `canal_assinar` é
         # o assinador da chave de identidade do servidor sobre a
         # mensagem canônica da troca; `fabrica_canal` devolve um canal
@@ -637,12 +663,22 @@ class ServidorEncontro:
 
         Delega ao TesteNatServidor com o endereço que ESTA conexão
         apresentou ao servidor (o peername), nunca um endereço que a
-        mensagem declare. Sem o módulo, responde indisponível.
+        mensagem declare. Sem o módulo, responde indisponível. Com
+        ConfigUpdate definida, a resposta ok carrega o campo
+        config_update (ver o parâmetro config_update= da montagem).
         """
         if self.teste_nat is None:
             return {"tipo": "nat_resposta", "resultado": "indisponivel"}
-        return self.teste_nat.registrar_pedido(aparelho.id, mensagem,
-                                               endereco)
+        resposta = self.teste_nat.registrar_pedido(aparelho.id, mensagem,
+                                                   endereco)
+        # ConfigUpdate (§3.4): só em resposta ok e só com lista
+        # definida pelo operador; recusada/indisponível não carrega.
+        if resposta.get("resultado") == "ok" \
+                and self.config_update is not None:
+            vigente = self.config_update.atual()
+            if vigente is not None:
+                resposta["config_update"] = vigente
+        return resposta
 
     async def endereco_local(self, alvo, mensagem):
         """O alvo responde com o endereço local dele.
