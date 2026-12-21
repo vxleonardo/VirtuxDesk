@@ -301,3 +301,25 @@ repetir pixels, só visibilidade, segredo e posição atrasada
 recusados, sem fábrica dos dois lados e regressão de test_delay.
 Falta só a prova com a captura/reprodução do cursor de verdade na
 máquina do prestador.
+
+## Entrada da sessão: cliente só envia com o serviço assinado
+
+Rodada de engenharia reversa (ESPEC-03 §4): `enviar_entrada`
+conferia só a permissão efetiva de teclado e mandava o evento
+mesmo sem o serviço de entrada assinado — com o host ligado ao
+`ServicoEntrada` de verdade, esse evento seria recusado na porta
+(`sem_assinatura_entrada`).
+
+Agora `enviar_entrada` exige também `"entrada"` nos serviços
+assinados desta sessão; sem a assinatura, devolve [] e registra
+`sem_assinatura_entrada`, sem emitir nada.
+
+Validado localmente com 32 verificações usando os núcleos reais
+(servidor e cliente de sessão), o adaptador `EntradaSessao` e o
+`ServicoEntrada` com o injetor simulado: login completo, sem
+assinatura nada sai nem entra, tecla/mouse/rolagem/texto de ponta
+a ponta, sincronia de modificador, formas erradas e segredo
+recusados sem injetar nada, tirar o teclado solta as teclas,
+cancelar a assinatura e encerrar soltam tudo, sem fábrica o
+servidor segue pelo callback antigo e regressão de test_delay.
+Falta só a prova com injeção de verdade na máquina do prestador.
