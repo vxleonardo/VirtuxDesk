@@ -40,6 +40,18 @@ O que este módulo faz:
   permissões pendentes e na ativa vale na hora, sempre dentro do
   teto concedido no login (o que o par não recebeu, o operador não
   cria; o que tirou, pode devolver até o teto).
+- clipboard da sessão ligado de verdade (ESPEC-03 §5): com a
+  fábrica de clipboard injetada no servidor, as mensagens
+  clipboard/clipboard_multi/clipboard_arquivos/
+  clipboard_arquivos_limpar do par só valem com a permissão de
+  clipboard E o serviço de clipboard assinado, e passam pelo
+  SincronizadorClipboard da captura (validação, marcador de dono
+  anti-eco e lista de arquivos) antes de tocar no clipboard local;
+  o sentido host -> controlador sai por observar_clipboard() /
+  anunciar_arquivos_clipboard() (chamadas locais do operador), e o
+  fim da sessão esvazia a lista de arquivos do par. Sem a fábrica,
+  vale o comportamento antigo: só o tipo clipboard simples, pelo
+  callback ao_receber_clipboard.
 
 O que ele NÃO faz: não captura tela, não codifica vídeo de verdade
 (o encoder é injetável e o padrão só registra o codec escolhido), não
@@ -68,6 +80,10 @@ PERMISSOES_TODAS = (
 
 SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
             "arquivo", "terminal", "cursor")
+
+# Tipos de mensagem do serviço de clipboard (ESPEC-03 §5).
+TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
+                   "clipboard_arquivos_limpar")
 
 
 def hash_senha(senha):
@@ -222,6 +238,15 @@ class Sessao:
         self._pendente_2fa = None  # dados do login aguardando o codigo
         self._tentativas_2fa = 0
         self.saida = []        # mensagens servidor -> controlador
+        # SincronizadorClipboard desta conexão (ou None sem a fábrica
+        # do servidor): criado uma vez, dono é o lado controlado.
+        self.clipboard = None
+        if servidor.fabrica_clipboard is not None:
+            try:
+                self.clipboard = servidor.fabrica_clipboard(self)
+            except Exception:
+                self.clipboard = None
+                servidor.auditar("clipboard_indisponivel", sessao=self.id)
 
     # ---------- saída e auditoria ----------
     def _emitir(self, msg):
@@ -459,17 +484,53 @@ class Sessao:
             if self.servidor.ao_receber_entrada:
                 self.servidor.ao_receber_entrada(self, msg)
             return [self._emitir({"tipo": "entrada_ok"})]
-        if tipo == "clipboard":
-            if "clipboard" not in self.permissoes:
-                return self._erro("sem_permissao_clipboard")
-            if self.servidor.ao_receber_clipboard:
-                self.servidor.ao_receber_clipboard(self, msg)
-            return [self._emitir({"tipo": "clipboard_ok"})]
+        if tipo in TIPOS_CLIPBOARD:
+            return self._tratar_clipboard(msg, tipo)
         if tipo == "arquivo":
             if "arquivo" not in self.permissoes:
                 return self._erro("sem_permissao_arquivo")
             return [self._emitir({"tipo": "arquivo_ok"})]
         return self._erro("tipo_desconhecido")
+
+    # ---------- clipboard da sessão (ESPEC-03 §5) ----------
+
+    def _tratar_clipboard(self, msg, tipo):
+        if "clipboard" not in self.permissoes:
+            return self._erro("sem_permissao_clipboard")
+        if "clipboard" not in self.servicos:
+            return self._erro("sem_assinatura_clipboard")
+        if self.clipboard is not None:
+            if self.clipboard.receber(msg):
+                return [self._emitir({"tipo": "clipboard_ok",
+                                      "aplicado": True})]
+            return self._erro("clipboard_recusado")
+        if tipo != "clipboard":
+            return self._erro("clipboard_indisponivel")
+        if self.servidor.ao_receber_clipboard:
+            self.servidor.ao_receber_clipboard(self, msg)
+        return [self._emitir({"tipo": "clipboard_ok"})]
+
+    def observar_clipboard(self):
+        """Chamada local do operador: mudança do clipboard do host
+        vira mensagens pro controlador, pela mesma régua do par
+        (permissão + serviço assinado). Sem sincronizador, []."""
+        if self.estado != "ativa" or self.clipboard is None:
+            return []
+        if ("clipboard" not in self.permissoes
+                or "clipboard" not in self.servicos):
+            return []
+        return [self._emitir(m) for m in self.clipboard.observar()]
+
+    def anunciar_arquivos_clipboard(self, caminhos):
+        """Chamada local do operador: anuncia os arquivos copiados
+        no host (só os caminhos) pro controlador."""
+        if self.estado != "ativa" or self.clipboard is None:
+            return []
+        if ("clipboard" not in self.permissoes
+                or "clipboard" not in self.servicos):
+            return []
+        return [self._emitir(m)
+                for m in self.clipboard.anunciar_arquivos(caminhos)]
 
     def _trocar_monitor(self, msg):
         indice = msg.get("indice")
@@ -493,6 +554,11 @@ class Sessao:
     def _encerrar(self, motivo):
         if self.estado == "encerrada":
             return []
+        if self.clipboard is not None:
+            # ESPEC-03 §5: no fim da sessão a lista de arquivos do
+            # clipboard é esvaziada também do lado do par.
+            for msg in self.clipboard.encerrar_sessao():
+                self._emitir(msg)
         self.estado = "encerrada"
         self.servicos.clear()
         self._pendente = None
@@ -519,13 +585,17 @@ class ServidorSessao:
     """Orquestra as conexões atendidas e os serviços por conexão."""
 
     def __init__(self, config=None, ao_receber_entrada=None,
-                 ao_receber_clipboard=None):
+                 ao_receber_clipboard=None, fabrica_clipboard=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
         self.auditoria = []  # linhas simples, sem senha nem prova
         self.ao_receber_entrada = ao_receber_entrada
         self.ao_receber_clipboard = ao_receber_clipboard
+        # fabrica_clipboard(sessao) -> SincronizadorClipboard do host
+        # (recriacao/captura/vd_clipboard.py); None = comportamento
+        # antigo, só pelo callback acima.
+        self.fabrica_clipboard = fabrica_clipboard
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
