@@ -322,6 +322,7 @@ class ConfigCliente:
                  fabrica_gravacao=None, fabrica_tunel=None,
                  fabrica_bloqueio=None, fabrica_troca_lado=None,
                  fabrica_atencao=None, fabrica_bloqueio_tela=None,
+                 fabrica_nota=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
                  fabrica_opcoes=None,
@@ -391,6 +392,11 @@ class ConfigCliente:
         # o tipo bloquear_tela recebe bloqueio_tela_indisponivel
         # e enviar_bloquear_tela() monta o pedido cru.
         self.fabrica_bloqueio_tela = fabrica_bloqueio_tela
+        # fabrica_nota(cliente) -> NotaSessaoRemota do controlador
+        # (recriacao/cliente/vd_cliente_nota.py); None = o tipo
+        # nota_sessao recebe nota_indisponivel e pedir_nota()/
+        # enviar_nota() montam os pedidos crus.
+        self.fabrica_nota = fabrica_nota
         # fabrica_atencao(cliente) -> AtencaoSeguraRemota do
         # controlador (recriacao/cliente/vd_cliente_atencao.py);
         # None = atenção segura do host nao e tratada, como antes.
@@ -587,6 +593,16 @@ class ClienteSessao:
             except Exception:
                 self.bloqueio_tela = None
                 self._registrar("bloqueio_tela_indisponivel")
+
+        # NotaSessaoRemota desta sessão (ou None sem a fábrica
+        # da configuração): criada uma vez, morre com a sessão.
+        self.nota = None
+        if self.config.fabrica_nota is not None:
+            try:
+                self.nota = self.config.fabrica_nota(self)
+            except Exception:
+                self.nota = None
+                self._registrar("nota_indisponivel")
 
         # TrocaLadoRemota desta sessão (ou None sem a fábrica da
         # configuração): criada uma vez, morre com a sessão.
@@ -900,6 +916,11 @@ class ClienteSessao:
                 self.bloqueio_tela.encerrar_sessao()
             except Exception:
                 pass
+        if self.nota is not None:
+            try:
+                self.nota.encerrar_sessao()
+            except Exception:
+                pass
         if self.privacidade is not None:
             try:
                 self.privacidade.encerrar_sessao()
@@ -1045,6 +1066,8 @@ class ClienteSessao:
             return self._receber_atencao(msg)
         if tipo == "bloquear_tela":
             return self._receber_bloqueio_tela(msg)
+        if tipo == "nota_sessao":
+            return self._receber_nota(msg)
         if tipo == "privacidade_estado":
             return self._receber_privacidade(msg)
         if tipo == "reiniciar_estado":
@@ -1790,6 +1813,58 @@ class ClienteSessao:
         if self.bloqueio_tela is None:
             return None
         return self.bloqueio_tela.visao()
+
+    # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
+
+    def _receber_nota(self, msg):
+        """Nota vinda do host (leitura do texto anterior ou
+        confirmação do envio): sempre pela NotaSessaoRemota, que
+        valida a forma e só muda o estado com a confirmação."""
+        if self.nota is None:
+            return self._falhar("nota_indisponivel")
+        resultado = self.nota.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("nota_confirmada")
+        else:
+            self._registrar("nota_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def pedir_nota(self):
+        """Pedido local: carregar a nota anterior da sessão
+        (abrir o diálogo de anotações). Só com a sessão ativa;
+        o texto local só muda quando o host responder."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.nota is not None:
+            pedido = self.nota.montar_pedido_leitura()
+            self.nota.marcar_pedido()
+            return [pedido]
+        return [{"tipo": "nota_pedir"}]
+
+    def enviar_nota(self, texto):
+        """Pedido local: enviar a nota da sessão ao host. Só
+        com a sessão ativa e o texto dentro da forma (texto de
+        verdade, até 4000 caracteres); o estado local só muda
+        quando o host confirmar a gravação."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if not isinstance(texto, str) or len(texto) > 4000:
+            return self._falhar("nota_texto_invalido")
+        if self.nota is not None:
+            pedido = self.nota.montar_envio(texto)
+            self.nota.marcar_pedido()
+            return [pedido]
+        return [{"tipo": "nota_sessao", "texto": texto}]
+
+    def visao_nota(self):
+        """Resumo da nota pra interface (sem o texto), ou None
+        sem a fábrica de nota."""
+        if self.nota is None:
+            return None
+        return self.nota.visao()
 
     # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
 
