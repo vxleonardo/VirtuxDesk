@@ -179,6 +179,19 @@ O que este módulo faz:
   caixa_mensagem_resposta do controlador passa por ela, com a
   confirmação só depois do casamento. Sem a fábrica, o tipo
   recebe caixa_indisponivel.
+- chamada de voz ligada de verdade: com a fábrica de voz injetada
+  no servidor, o tipo chamada_voz_pedir só vale com a sessão
+  ativa, a permissão audio E o serviço de áudio assinado, e passa
+  pela ChamadaVozHost do servidor (vd_servidor_voz.py: uma
+  chamada por vez, estados aguardando/ativa/recusada/encerrada,
+  campo desconhecido ou com cara de segredo recusado sem mudar o
+  estado); a decisão da pessoa no aparelho sai pelos pedidos
+  locais aceitar_chamada_voz_local() / recusar_chamada_voz_local()
+  / encerrar_chamada_voz_local(), o tipo chamada_voz_encerrar do
+  controlador passa pelo mesmo módulo e encerrar a sessão encerra
+  a chamada. Sem a fábrica, os tipos recebem voz_indisponivel.
+  Não é o áudio de reprodução do host: é a conversa entre as duas
+  pessoas, e sem aceite não há canal de voz.
 - pastas do host ligadas de verdade (ESPEC-02 §5.2): com a fábrica de pastas injetada, os tipos pasta_listar/pasta_remover/pasta_renomear só valem com a permissão arquivo E o serviço de arquivo assinado e passam pela PastasHost (vd_servidor_pastas.py: caminho relativo sem '..', remover só com confirmar literal True, resposta só após o backend aceitar). Sem a fábrica, pastas_indisponivel.
 - impressora remota ligada de verdade (ESPEC-02 §5.2): com a
   fábrica de impressora injetada no servidor, o tipo imprimir só
@@ -618,6 +631,17 @@ class Sessao:
                 servidor.auditar("caixa_indisponivel",
                                  sessao=self.id)
 
+        # ChamadaVozHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.voz = None
+        if servidor.fabrica_voz is not None:
+            try:
+                self.voz = servidor.fabrica_voz(self)
+            except Exception:
+                self.voz = None
+                servidor.auditar("voz_indisponivel",
+                                 sessao=self.id)
+
         # ImpressoraHost desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.impressora = None
@@ -1048,6 +1072,10 @@ class Sessao:
             return self._tratar_capturar_monitores(msg)
         if tipo == "caixa_mensagem_resposta":
             return self._tratar_caixa_resposta(msg)
+        if tipo == "chamada_voz_pedir":
+            return self._tratar_voz_pedir(msg)
+        if tipo == "chamada_voz_encerrar":
+            return self._tratar_voz_encerrar(msg)
         if tipo == "imprimir":
             return self._tratar_impressora(msg)
         if tipo == "display_virtual":
@@ -1372,6 +1400,79 @@ class Sessao:
             mensagens = self.caixa.cancelar_local()
         except Exception:
             self.servidor.auditar("caixa_cancelar_falhou",
+                                  sessao=self.id)
+            return []
+        return [self._emitir(m) for m in mensagens or []]
+
+    # ---------- chamada de voz ----------
+
+    def _tratar_voz_pedir(self, msg):
+        if "audio" not in self.permissoes:
+            return self._erro("sem_permissao_audio")
+        if "audio" not in self.servicos:
+            return self._erro("sem_assinatura_audio")
+        if self.voz is None:
+            return self._erro("voz_indisponivel")
+        try:
+            respostas = self.voz.receber(msg)
+        except Exception:
+            return self._erro("voz_recusada")
+        if respostas is None:
+            return self._erro("voz_recusada")
+        return [self._emitir(m) for m in respostas]
+
+    def _tratar_voz_encerrar(self, msg):
+        if self.voz is None:
+            return self._erro("voz_indisponivel")
+        try:
+            respostas = self.voz.receber(msg)
+        except Exception:
+            return self._erro("voz_recusada")
+        if respostas is None:
+            return self._erro("voz_recusada")
+        return [self._emitir(m) for m in respostas]
+
+    def aceitar_chamada_voz_local(self):
+        """Pedido local do host: a pessoa no aparelho aceita a
+        chamada de voz pedida pelo controlador. Só com a sessão
+        ativa e a fábrica de voz; sem pedido aguardando, []."""
+        if self.estado != "ativa" or self.voz is None:
+            return []
+        try:
+            mensagens = self.voz.aceitar_local()
+        except Exception:
+            self.servidor.auditar("voz_aceitar_falhou",
+                                  sessao=self.id)
+            return []
+        if not mensagens:
+            return []
+        return [self._emitir(m) for m in mensagens]
+
+    def recusar_chamada_voz_local(self):
+        """Pedido local do host: a pessoa no aparelho recusa a
+        chamada de voz pedida pelo controlador. Só com a sessão
+        ativa e a fábrica de voz; sem pedido aguardando, []."""
+        if self.estado != "ativa" or self.voz is None:
+            return []
+        try:
+            mensagens = self.voz.recusar_local()
+        except Exception:
+            self.servidor.auditar("voz_recusar_falhou",
+                                  sessao=self.id)
+            return []
+        if not mensagens:
+            return []
+        return [self._emitir(m) for m in mensagens]
+
+    def encerrar_chamada_voz_local(self):
+        """Pedido local do host: encerra a chamada de voz em
+        curso. Sem sessão ativa, sem fábrica ou sem chamada, []."""
+        if self.estado != "ativa" or self.voz is None:
+            return []
+        try:
+            mensagens = self.voz.encerrar_local()
+        except Exception:
+            self.servidor.auditar("voz_encerrar_falhou",
                                   sessao=self.id)
             return []
         return [self._emitir(m) for m in mensagens or []]
@@ -1952,6 +2053,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("audio_encerrar_falhou",
                                       sessao=self.id)
+        if self.voz is not None:
+            # No fim da sessão nenhuma chamada de voz fica aberta
+            # atrás do controlador.
+            try:
+                for msg in self.voz.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("voz_encerrar_falhou",
+                                      sessao=self.id)
         if self.clipboard is not None:
             # ESPEC-03 §5: no fim da sessão a lista de arquivos do
             # clipboard é esvaziada também do lado do par.
@@ -2012,6 +2122,9 @@ class Sessao:
                 "pastas": (
                     self.pastas.visao() if self.pastas
                     is not None else None),
+                "voz": (
+                    self.voz.visao() if self.voz
+                    is not None else None),
                 "pedidos_quadro_chave": self.pedidos_quadro_chave,
                 "desde": self.criada_em}
 
@@ -2032,7 +2145,7 @@ class ServidorSessao:
                  fabrica_pastas=None,
                  fabrica_display=None, ao_pedir_quadro_chave=None,
                  fabrica_gravacao=None, fabrica_monitores=None,
-                 fabrica_caixa=None):
+                 fabrica_caixa=None, fabrica_voz=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -2099,6 +2212,10 @@ class ServidorSessao:
         # tipo caixa_mensagem_resposta recebe
         # caixa_indisponivel e nenhuma caixa sai das sessões.
         self.fabrica_caixa = fabrica_caixa
+        # fabrica_voz(sessao) -> ChamadaVozHost do host
+        # (recriacao/servidor/vd_servidor_voz.py); None = os
+        # tipos de chamada de voz recebem voz_indisponivel.
+        self.fabrica_voz = fabrica_voz
         # fabrica_display(sessao) -> DisplayHost do host
         # (recriacao/servidor/vd_servidor_display.py); None = o
         # tipo display_virtual recebe display_indisponivel.
