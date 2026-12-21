@@ -40,7 +40,17 @@ O que este módulo faz:
   `taxa_bps`, conta o ajuste e repassa pro backend aberto quando ele
   expõe `definir_taxa_bps()` — é o destino que a ligação do QoS
   (`vd_servidor_qos_ligacao`) procura; sem backend aberto, a taxa
-  vale a partir do próximo backend.
+  vale a partir do próximo backend;
+- backend que falha sem parar não fica aberto pra sempre (ESPEC-03
+  §1 passo 1 e §3): falhas seguidas de backend (ao abrir, ao codificar
+  ou devolvendo saída inválida) contam até `teto_falhas_backend`
+  (padrão 3, faixa 1 a 100); ao bater o teto, o backend é fechado e o
+  serviço se reconstrói sem derrubar a sessão — codec de hardware
+  (H264/H265) é desativado e o serviço reinicia em software (VP9),
+  contando `quedas_software`; nos demais codecs o backend é refeito
+  do zero na próxima tentativa, contando `reconstrucoes`. Sucesso
+  zera a contagem de falhas seguidas e a reconstrução força um
+  quadro-chave, pra quem assiste não ficar com delta órfão.
 
 O que ele NÃO faz: não captura (a captura entrega o bruto), não
 negocia codec (isso é do servidor de sessão) e não abre transporte.
@@ -56,6 +66,8 @@ import hashlib
 import struct
 
 CODECS_CONHECIDOS = ("VP8", "VP9", "AV1", "H264", "H265", "CRU")
+CODECS_HARDWARE = ("H264", "H265")
+CODEC_SOFTWARE_PADRAO = "VP9"
 CHROMAS = ("I420", "I444")
 TETO_PACOTE = 16 * 1024 * 1024
 TETO_LARGURA = 7680
@@ -86,13 +98,16 @@ def _backend_cru():
 
 class CodificadorServidor:
     def __init__(self, codec="VP9", fabrica=None, intervalo_chave=120,
-                 chroma="I420", teto_pacote=TETO_PACOTE, taxa_bps=None):
+                 chroma="I420", teto_pacote=TETO_PACOTE, taxa_bps=None,
+                 teto_falhas_backend=3):
         if codec not in CODECS_CONHECIDOS:
             raise ValueError("codec desconhecido")
         if chroma not in CHROMAS:
             raise ValueError("chroma desconhecido")
         if not (1 <= int(intervalo_chave) <= 10000):
             raise ValueError("intervalo_chave fora da faixa")
+        if not (1 <= int(teto_falhas_backend) <= 100):
+            raise ValueError("teto_falhas_backend fora da faixa")
         if teto_pacote <= 0:
             raise ValueError("teto_pacote invalido")
         if taxa_bps is not None and not (256_000 <= int(taxa_bps) <= 50_000_000):
@@ -118,6 +133,10 @@ class CodificadorServidor:
         self.trocas_codec = 0
         self.taxa_bps = int(taxa_bps) if taxa_bps is not None else None
         self.ajustes_taxa = 0
+        self.teto_falhas_backend = int(teto_falhas_backend)
+        self._falhas_backend_seguidas = 0
+        self.reconstrucoes = 0
+        self.quedas_software = 0
 
     def _contar(self, mapa, motivo):
         mapa[motivo] = mapa.get(motivo, 0) + 1
@@ -162,6 +181,30 @@ class CodificadorServidor:
         if not isinstance(parametros, dict) or "taxa_bps" not in parametros:
             raise ValueError("parametros sem taxa_bps")
         return self.definir_taxa(parametros["taxa_bps"])
+
+    def _registrar_falha_backend(self, motivo):
+        """Conta a falha seguida; no teto, reconstrói sem cair.
+
+        Codec de hardware que falha sem parar é desativado e o
+        serviço reinicia em software (VP9); nos outros codecs o
+        backend é fechado pra ser refeito do zero. A reconstrução
+        força quadro-chave e zera a contagem.
+        """
+        self._falhas_backend_seguidas += 1
+        if self._falhas_backend_seguidas >= self.teto_falhas_backend:
+            if self.codec in CODECS_HARDWARE:
+                self._fechar_backend()
+                self.codec = CODEC_SOFTWARE_PADRAO
+                self.trocas_codec += 1
+                self.quedas_software += 1
+            else:
+                self._fechar_backend()
+                self.reconstrucoes += 1
+            self._falhas_backend_seguidas = 0
+            self._precisa_chave = True
+            self._desde_chave = None
+            self._ultimo_hash = None
+        return self._contar(self.recusados, motivo)
 
     def pedir_chave(self):
         """O próximo quadro entregue sai como quadro-chave."""
@@ -211,19 +254,21 @@ class CodificadorServidor:
             self._backend = self._abrir_backend(self.codec)
             if self._backend is None:
                 self.ultimo_erro = "backend_indisponivel"
-                return self._contar(self.recusados, "backend_indisponivel")
+                return self._registrar_falha_backend(
+                    "backend_indisponivel")
         try:
             dados = self._backend.codificar(pixels, largura, altura, chave)
         except Exception:
             self.ultimo_erro = "backend_falhou"
-            return self._contar(self.recusados, "backend_falhou")
+            return self._registrar_falha_backend("backend_falhou")
         if isinstance(dados, (bytearray, memoryview)):
             dados = bytes(dados)
         if not isinstance(dados, bytes) or not dados:
             self.ultimo_erro = "backend_falhou"
-            return self._contar(self.recusados, "backend_falhou")
+            return self._registrar_falha_backend("backend_falhou")
         if len(dados) > self.teto_pacote:
             return self._contar(self.recusados, "acima_do_teto")
+        self._falhas_backend_seguidas = 0
         self._seq += 1
         self.entregues += 1
         if chave:
@@ -254,6 +299,10 @@ class CodificadorServidor:
                 "chaves": self.chaves, "pulados": dict(self.pulados),
                 "recusados": dict(self.recusados),
                 "trocas_codec": self.trocas_codec,
+                "falhas_backend_seguidas": self._falhas_backend_seguidas,
+                "teto_falhas_backend": self.teto_falhas_backend,
+                "reconstrucoes": self.reconstrucoes,
+                "quedas_software": self.quedas_software,
                 "taxa_bps": self.taxa_bps,
                 "ajustes_taxa": self.ajustes_taxa,
                 "precisa_chave": self._precisa_chave,
