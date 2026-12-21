@@ -39,7 +39,7 @@ rodada, fechando a frente.
 | `vd_captura_windows.py` | Backend Windows via GDI (`BitBlt` + `GetDIBits`) só com `ctypes`: captura a tela virtual inteira em BGRA top-down, recria o bitmap se a resolução mudar e libera os recursos GDI na ordem certa. Guarda de plataforma: fora do Windows, instanciar levanta `ErroPlataforma` com mensagem clara. |
 | `vd_captura_ritmo.py` | Laco de captura com 'tente de novo' e ritmo adaptativo: sinal de quadro nao pronto (None ou excecao `quadro_nao_pronto`) com espera crescente ate o teto, FPS que desce com a tela parada e volta ao alvo com mudanca relevante, dormir e relogio injetaveis. |
 | `vd_conversao_cor.py` | Conversão de cor da etapa 2 do pipeline (ESPEC-03 §1/§9): BGRA <-> I420 e BGRA <-> I444 em BT.601 limitado, despacho pelo chroma negociado na sessão, tamanhos e formato de pixel pro FFmpeg (`yuv420p`/`yuv444p`) e a lista de codecs com I444 (VP9, AV1, H265). |
-| `vd_captura_cursor.py` | Captura do cursor do host como canal separado do video: forma (pixels BGRA ou nome do sistema) com id estavel por conteudo, enviada uma vez e reusada por `cursor_usar`, cache de formas enviadas com limite LRU igual ao do cliente (padrao 32, 1..256), posicao com sequencia propria e visibilidade, no formato exato do `CursorRemoto` do cliente; fonte injetavel falhando fechado. |
+| `vd_captura_cursor.py` | Captura do cursor do host como canal separado do video: forma (pixels BGRA ou nome do sistema) com id estavel por conteudo, enviada uma vez e reusada por `cursor_usar`, cache de formas enviadas com limite LRU igual ao do cliente (padrao 32, 1..256), posicao com sequencia propria e visibilidade, reenvio da posicao na troca de monitor pedido por `reenviar_posicao()` (ESPEC-03 §8), no formato exato do `CursorRemoto` do cliente; fonte injetavel falhando fechado. |
 | `vd_entrada_sessao.py` | Adaptador da entrada da sessão (ESPEC-03 §4): `EntradaSessao` recebe a mensagem `entrada` da sessão, valida a forma do fio (mouse_mover/mouse_botao/mouse_rolar/tecla/texto/toque/caneta, inteiros de verdade, texto com teto de 4096, campo com cara de segredo recusado em qualquer nível) e converte pros eventos do `ServicoEntrada`; repassa a grade (`ajustar_permissoes`), o vigia e o soltar tudo do fim da sessão; `visao()` só com contadores e apertados. |
 | `vd_injecao.py` | Injeção de entrada, núcleo independente de plataforma: interface `Injetor`, `InjetorSimulado` e `ServicoEntrada` com permissão (somente ver/teclado), sincronia de modificadores e travas (trava clicada espera pegar, confere de novo e tenta mais uma vez; divergência que fica vai pra `travas_divergentes`), vigia de teclas presas, soltar tudo no fim da sessão ou na queda, mouse relativo por conexão e conversão de coordenadas remoto→host com trava na borda. |
 | `vd_injecao_teclado.py` | Modos de teclado mapa/traduzido/legado com preferência guardada fora do repo (padrão + por aparelho), decisão por evento com queda pro mapa e `VigiaPeriodico` chamando o vigia do serviço. |
@@ -240,3 +240,27 @@ rodada, fechando a frente.
   sob o mesmo limite e regressao de posicao/visibilidade.
   Pendente de maquina real: a leitura do cursor do sistema por
   plataforma (a fonte injetavel), como ja estava.
+
+## Cursor — reenvio da posição na troca de monitor (teste local)
+
+- Auditoria desta rodada: a ESPEC-03 §8 manda que, na troca de
+  monitor, a posição do cursor seja reenviada já no referencial do
+  novo monitor. O cliente tinha o tratamento local
+  (`CursorRemoto.ao_trocar_monitor`, que trava a posição na
+  geometria nova), mas o produtor do host só emitia posição quando
+  posição, monitor ou visibilidade mudavam: com o cursor parado
+  depois da troca, o host nunca reenviava e o controlador ficava
+  com a posição no referencial do monitor anterior até o mouse
+  mexer de novo.
+- Agora `CapturaCursorHost.reenviar_posicao()` marca o reenvio e o
+  próximo passo emite a posição atual como `cursor_posicao` com
+  sequência nova, mesmo sem mudança; pedidos repetidos viram um
+  reenvio só, o pedido sobrevive a um passo com estado inválido e
+  os reenvios são contados em `resumo()` (`reenvios_posicao`).
+  A sessão do servidor chama o reenvio a cada troca de monitor
+  aceita (ver README do servidor).
+- 23 verificações locais passaram, incluindo login completo dos
+  dois núcleos reais com troca de monitor de ponta a ponta e
+  regressão de test_delay. Pendente de máquina real: a leitura do
+  cursor do sistema por plataforma (a fonte injetável), como já
+  estava.
