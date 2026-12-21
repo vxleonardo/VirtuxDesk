@@ -468,3 +468,18 @@ dois modulos novos (este e o do servidor), com
 interoperabilidade entre eles; a ligacao no ClienteEncontro foi
 conferida por leitura e analise estatica de sintaxe. Pendente
 de maquina real: receber a lista nova pela rede de verdade.
+
+## SoftwareUpdate no cliente de encontro
+
+`vd_encontro_software_update.py` — `ValidadorSoftwareUpdate(versao_atual)`:
+confere o anúncio de nova versão da ESPEC-02 §5.1 antes de ele valer.
+Tipo exato e só os campos `tipo`, `versao` e `endereco`; campo
+desconhecido ou com cara de segredo recusa o anúncio inteiro; a versão
+tem que ser maior que a do programa (e maior que um anúncio já aceito);
+o endereço tem que ser https, sem credencial embutida. O
+`ClienteEncontro` aceita `versao_programa=` e trata `SoftwareUpdate` em
+qualquer estado, sem mudar de estado: o anúncio aceito fica em
+`software_update` e a recusa em `motivo_software_recusado`. Sem versão
+do programa ou sem este módulo, todo anúncio é recusado. Baixar e
+instalar seguem fora daqui, no atualizador. `resumo()` mostra só a
+versão, sem o endereço.
