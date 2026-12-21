@@ -1605,3 +1605,21 @@ preferência do novo, interseção de todos, incompatível recusado,
 voto removido ao encerrar, regressão do test_delay). Pendente de
 máquina real: o encoder único de verdade servindo vários
 espectadores na máquina do Leozera.
+
+Feito (ciclo de 21/12/2026 06:22): sessão dedicada de
+transferência de arquivos (ESPEC-03 §6). O login não tinha
+campo de modo: quem quisesse só mover arquivos era obrigado a
+abrir a sessão remota completa, com negociação de codec e a
+grade inteira de permissões. Agora o login aceita
+`"modo": "arquivo"`: a sessão ativa sem negociar codec (não
+há vídeo), com a permissão efetiva reduzida a `arquivo`
+(pastas usam a mesma permissão) e a assinatura de qualquer
+outro serviço recusada com `servico_fora_do_modo_arquivo`;
+modo com outro valor é recusado no login (`modo_invalido`) e
+pedir o modo sem a permissão de arquivo é recusado
+(`sem_permissao_arquivo`). O `login_ok` e a `visao_cm()` trazem
+o `modo`. Sem o campo, vale o modo remoto de sempre. Validado
+com 17 verificações locais junto do cliente real (login
+completo nos dois modos, recusas e regressões). Pendente de
+máquina real: o navegador de pastas dos dois lados sobre o
+disco de verdade na máquina do Leozera.
