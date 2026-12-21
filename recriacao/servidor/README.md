@@ -1319,3 +1319,30 @@ Sem a fábrica, o tipo recebe `elevacao_indisponivel`. Validado
 com 39 verificações locais junto do cliente real. Pendente de
 máquina real: backend que eleva de verdade (UAC/serviço no
 Windows) na máquina do Leozera.
+
+
+## Verificação de saúde da sinalização (ESPEC-02 §3.5)
+
+Feito (ciclo de 21/12/2026 03:42): a ESPEC-02 §3.5 lista o
+HealthCheck, "mensagem de vivacidade com token, usada nas
+verificações de saúde da conexão de sinalização" — mas o núcleo
+do encontro não conhecia tipo nenhum pra isso: o pedido caía em
+`nao_registrado` (antes do registro) ou em `tipo_desconhecido`
+(depois dele). Novo `recriacao/servidor/vd_servidor_saude.py`
+(original, da spec aprofundada na docstring do módulo):
+`VerificacaoSaudeEncontro` responde `saude_resposta` com o
+token exato do pedido `{"tipo": "verificacao_saude", "token":
+...}` (1 a 128 caracteres, nenhum outro campo; campo
+desconhecido, campo com cara de segredo ou token fora da régua
+recusam sem responder ok). O `ServidorEncontro` aceita
+`saude=` (padrão: a classe vizinha), despacha o tipo ANTES da
+trava de registro — saúde é da conexão, não do aparelho — e a
+verificação NÃO renova presença, papel do batimento próprio.
+Sem o módulo vizinho, o pedido recebe `saude_indisponivel`,
+nunca um ok fingido. Validado com 23 verificações locais dos
+dois módulos novos (servidor e cliente), ponta a ponta entre
+eles; a integração no atendimento TCP foi conferida por
+leitura e análise estática de sintaxe, sem executar o núcleo
+baixado nesta rodada. Pendente de máquina real: sondar a saúde
+pela rede de verdade, com dois aparelhos, na máquina do
+Leozera.
