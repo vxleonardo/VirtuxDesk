@@ -38,6 +38,7 @@ rodada, fechando a frente.
 | `vd_captura.py` | Núcleo: `Quadro`, interface `FonteQuadro`, `FonteSimulada` (quadros sintéticos determinísticos) e `DetectorMudancas` (grade + hash por bloco + estatísticas). |
 | `vd_captura_windows.py` | Backend Windows via GDI (`BitBlt` + `GetDIBits`) só com `ctypes`: captura a tela virtual inteira em BGRA top-down, recria o bitmap se a resolução mudar e libera os recursos GDI na ordem certa. Guarda de plataforma: fora do Windows, instanciar levanta `ErroPlataforma` com mensagem clara. |
 | `vd_captura_ritmo.py` | Laco de captura com 'tente de novo' e ritmo adaptativo: sinal de quadro nao pronto (None ou excecao `quadro_nao_pronto`) com espera crescente ate o teto, FPS que desce com a tela parada e volta ao alvo com mudanca relevante, dormir e relogio injetaveis. |
+| `vd_conversao_cor.py` | Conversão de cor da etapa 2 do pipeline (ESPEC-03 §1/§9): BGRA <-> I420 e BGRA <-> I444 em BT.601 limitado, despacho pelo chroma negociado na sessão, tamanhos e formato de pixel pro FFmpeg (`yuv420p`/`yuv444p`) e a lista de codecs com I444 (VP9, AV1, H265). |
 | `vd_captura_cursor.py` | Captura do cursor do host como canal separado do video: forma (pixels BGRA ou nome do sistema) com id estavel por conteudo, enviada uma vez e reusada por `cursor_usar`, posicao com sequencia propria e visibilidade, no formato exato do `CursorRemoto` do cliente; fonte injetavel falhando fechado. |
 | `vd_injecao.py` | Injeção de entrada, núcleo independente de plataforma: interface `Injetor`, `InjetorSimulado` e `ServicoEntrada` com permissão (somente ver/teclado), sincronia de modificadores e travas, vigia de teclas presas, soltar tudo no fim da sessão ou na queda, mouse relativo por conexão e conversão de coordenadas remoto→host com trava na borda. |
 | `vd_injecao_teclado.py` | Modos de teclado mapa/traduzido/legado com preferência guardada fora do repo (padrão + por aparelho), decisão por evento com queda pro mapa e `VigiaPeriodico` chamando o vigia do serviço. |
@@ -90,6 +91,26 @@ rodada, fechando a frente.
   ambiente (`dxgi_indisponivel_neste_ambiente`); a prova com tela e
   GPU de verdade fica pra maquina Windows do prestador.
 
+## Conversão de cor — o que está provado (teste local)
+
+- Arquivo novo `vd_conversao_cor.py`: a sessão negocia chroma I444
+  (vd_servidor_sessao devolve `I444` com `quer_i444` em VP9, AV1 ou
+  H265), mas só havia conversor I420 embutido nos backends de codec —
+  sessão em I444 não tinha como codificar nem decodificar naquele
+  chroma. Agora os dois chromas têm ida e volta próprias.
+- Vetores BT.601 limitado conferidos: preto (16,128,128), branco
+  (235,128,128) e vermelho (82,90,240) nos dois sentidos.
+- I444 guarda croma por pixel (xadrez vermelho/azul mantém U/V
+  distintos por pixel) e aceita dimensão ímpar; I420 segue exigindo
+  par e com croma médio do bloco 2x2.
+- Ida e volta: I444 com diferença máxima de 1 por canal e I420
+  (cor uniforme) também; a parte I420 é byte a byte igual à dos
+  conversores já existentes no servidor e no cliente (3 tamanhos).
+- Chroma desconhecido, tamanho divergente e dimensão inválida
+  falham fechado — nada troca de chroma em silêncio.
+- 24 verificações locais passaram. A prova com FFmpeg de verdade
+  usando `yuv444p` fica pra máquina do prestador, junto das demais.
+
 ## O que falta
 
 - ~~**Backend DXGI Desktop Duplication** no Windows~~: feito
@@ -110,7 +131,7 @@ rodada, fechando a frente.
   so o resto do intervalo com relogio e dormir injetaveis; 21
   verificacoes locais passaram, incluindo interop com FonteSimulada
   e DetectorMudancas reais.
-- Conversão BGRA → YUV (I420/I444) e os codecs (VP8/VP9, AV1, H264/H265).
+- ~~Conversão BGRA → YUV (I420/I444)~~: feita (ciclo de 20/12/2026 21:52, `vd_conversao_cor.py`, seção acima); os codecs (VP8/VP9, AV1, H264/H265) moram nos backends reais de codec do servidor e do cliente.
 - ~~Sincronização da área de transferência (ESPEC-03 §5)~~: feito
   (ciclo de 20/12/2026 19:02, `vd_clipboard.py`): SincronizadorClipboard
   simétrico pros dois lados — texto e imagem (BGRA ou PNG; os dois
