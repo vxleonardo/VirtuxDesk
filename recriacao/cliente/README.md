@@ -585,3 +585,25 @@ verificações locais junto do servidor real (login completo,
 pedido confirmado de ponta a ponta, recusas dos dois lados).
 Pendente de máquina real: ver o documento sair na impressora
 de verdade do aparelho.
+
+## Display virtual ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:42): a `ConfigCliente` aceita
+`fabrica_display=`, que cria o `DisplayRemoto` de
+`vd_cliente_display.py` (mesma validação do host; o monitor
+só entra nos ligados com a confirmação do host: pedido
+pendente não finge que a tela já existe). Os pedidos locais
+saem por `criar_display_virtual(finalidade, largura, altura,
+hz)`, `trocar_modo_display_virtual(indice, largura, altura,
+hz)` e `desligar_display_virtual(indice)`, só com a sessão
+ativa e o serviço de exibição assinado; a resposta
+`display_virtual_estado` do host passa pelo módulo,
+`visao_display()` expõe o confirmado e `visao_local()`
+expõe `display_virtual`; fechar a sessão limpa os ligados
+locais, porque no modo padrão do host o que a sessão criou
+sai junto com ela. Sem a fábrica, `visao_display()` é None
+e o pedido sai só com a forma montada, pra validação do
+host. Validado com 40 verificações locais junto do servidor
+real (login completo, criar/trocar modo/desligar confirmados
+de ponta a ponta, recusas dos dois lados). Pendente de
+máquina real: ver a tela virtual de verdade no aparelho.
