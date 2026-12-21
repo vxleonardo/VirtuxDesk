@@ -1162,3 +1162,35 @@ aceito. Sem a fábrica, o tipo recebe
 nem conteúdo de documento). Validado com 51 verificações
 locais junto do cliente real. Pendente de máquina real: o
 backend que imprime de verdade na máquina do Leozera.
+
+## Display virtual ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:42): o display virtual, que
+vivia isolado no módulo de extras `vd_display_virtual.py`
+(política e ciclo de vida em arquivo, sem consumidor na
+sessão), ganhou motor próprio de sessão,
+`vd_servidor_display.py` — `DisplayHost` sobre um backend
+injetável que declara `suportado` e `tem_fisico`, com o
+`BackendDisplaySimulado` (só registra em memória; criar tela
+de verdade pede o driver de exibição indireto da plataforma
+e é prova de máquina real) de referência. O `ServidorSessao`
+aceita `fabrica_display=`; o tipo `display_virtual` só vale
+com o serviço de exibição assinado e passa pelo motor
+(finalidades headless, extra e privacidade; índice 0
+reservado pro headless e só sem monitor físico; extras a
+partir de 1; modo de tela validado com largura de 640 a
+7680, altura de 480 a 4320 e atualização de 24 a 240 Hz;
+teto de monitores virtuais, padrão 2; campo com cara de
+segredo ou desconhecido recusa sem tocar no backend), e a
+resposta `display_virtual_estado` só sai depois que o
+backend aceita. Display não tem permissão própria na grade:
+quem o liga é o serviço de exibição. No fim da sessão, o
+modo `quando_precisar` (padrão) desliga pelo backend o que
+a sessão criou; no modo `sempre`, os monitores ficam, e o
+operador pode desligar tudo com `desligar_display_local()`.
+Sem a fábrica, o tipo recebe `display_indisponivel`.
+`visao_cm()` expõe `display_virtual` (só suporte, modo,
+teto, presença de monitor físico, monitores com a geometria
+e contadores). Validado com 40 verificações locais junto do
+cliente real. Pendente de máquina real: o backend com o
+driver de verdade na máquina do Leozera.
