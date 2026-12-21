@@ -69,6 +69,16 @@ O que este módulo faz:
   operador). Sem a fábrica, os quatro tipos recebem
   arquivos_indisponivel e o tipo simples arquivo segue como antes
   (só a permissão e o arquivo_ok).
+- entrada da sessão ligada de verdade (ESPEC-03 §4): com a fábrica
+  de entrada injetada no servidor, as mensagens entrada do par só
+  valem com a permissão de teclado E o serviço de entrada assinado,
+  e passam pelo adaptador EntradaSessao da captura (forma do fio,
+  segredo recusado) até o ServicoEntrada, que sincroniza
+  modificadores/travas e injeta; tirar o teclado da grade solta as
+  teclas na hora, cancelar a assinatura de entrada ou encerrar a
+  sessão solta tudo que estava apertado. Sem a fábrica, vale o
+  comportamento antigo: só a permissão e o callback
+  ao_receber_entrada.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -80,7 +90,8 @@ O que este módulo faz:
 
 O que ele NÃO faz: não captura tela, não codifica vídeo de verdade
 (o encoder é injetável e o padrão só registra o codec escolhido), não
-injeta entrada (delega ao serviço injetado) e não cifra o canal — a
+injeta entrada por conta própria (quem injeta é o serviço de entrada
+atrás da fábrica) e não cifra o canal — a
 cifragem de ponta a ponta é frente do transporte.
 
 Uso como biblioteca (o transporte chama tratar() e envia as respostas):
@@ -300,6 +311,16 @@ class Sessao:
             except Exception:
                 self.cursor = None
                 servidor.auditar("cursor_indisponivel", sessao=self.id)
+        # EntradaSessao desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, injeta pelo ServicoEntrada.
+        self.entrada = None
+        self.eventos_entrada_aplicados = 0
+        if servidor.fabrica_entrada is not None:
+            try:
+                self.entrada = servidor.fabrica_entrada(self)
+            except Exception:
+                self.entrada = None
+                servidor.auditar("entrada_indisponivel", sessao=self.id)
 
     # ---------- saída e auditoria ----------
     def _emitir(self, msg):
@@ -499,6 +520,14 @@ class Sessao:
             if grade == list(self.permissoes):
                 return []
             self.permissoes = grade
+            if self.entrada is not None:
+                # Tirar o teclado solta as teclas apertadas na hora.
+                try:
+                    self.entrada.ajustar_permissoes(
+                        "teclado" in grade)
+                except Exception:
+                    self.servidor.auditar("entrada_ajuste_falhou",
+                                          sessao=self.id)
             self.servidor.auditar("permissoes_ajustadas",
                                   sessao=self.id,
                                   permissoes=list(grade))
@@ -526,17 +555,21 @@ class Sessao:
             return [self._emitir({"tipo": "assinatura_ok",
                                   "servico": servico})]
         if tipo == "cancelar_assinatura":
-            self.servicos.discard(msg.get("servico"))
+            servico = msg.get("servico")
+            self.servicos.discard(servico)
+            if servico == "entrada" and self.entrada is not None:
+                # Sem o serviço, nenhum "soltar" chega: solta agora.
+                try:
+                    self.entrada.soltar_tudo()
+                except Exception:
+                    self.servidor.auditar("entrada_soltar_falhou",
+                                          sessao=self.id)
             return [self._emitir({"tipo": "assinatura_cancelada",
-                                  "servico": msg.get("servico")})]
+                                  "servico": servico})]
         if tipo == "trocar_monitor":
             return self._trocar_monitor(msg)
         if tipo == "entrada":
-            if "teclado" not in self.permissoes:
-                return self._erro("sem_permissao_teclado")
-            if self.servidor.ao_receber_entrada:
-                self.servidor.ao_receber_entrada(self, msg)
-            return [self._emitir({"tipo": "entrada_ok"})]
+            return self._tratar_entrada(msg)
         if tipo in TIPOS_CLIPBOARD:
             return self._tratar_clipboard(msg, tipo)
         if tipo in TIPOS_ARQUIVO:
@@ -546,6 +579,23 @@ class Sessao:
                 return self._erro("sem_permissao_arquivo")
             return [self._emitir({"tipo": "arquivo_ok"})]
         return self._erro("tipo_desconhecido")
+
+    # ---------- entrada da sessão (ESPEC-03 §4) ----------
+
+    def _tratar_entrada(self, msg):
+        if "teclado" not in self.permissoes:
+            return self._erro("sem_permissao_teclado")
+        if self.entrada is not None:
+            if "entrada" not in self.servicos:
+                return self._erro("sem_assinatura_entrada")
+            if self.entrada.receber(msg):
+                self.eventos_entrada_aplicados += 1
+                return [self._emitir({"tipo": "entrada_ok",
+                                      "aplicado": True})]
+            return self._erro("entrada_recusada")
+        if self.servidor.ao_receber_entrada:
+            self.servidor.ao_receber_entrada(self, msg)
+        return [self._emitir({"tipo": "entrada_ok"})]
 
     # ---------- clipboard da sessão (ESPEC-03 §5) ----------
 
@@ -719,6 +769,14 @@ class Sessao:
     def _encerrar(self, motivo):
         if self.estado == "encerrada":
             return []
+        if self.entrada is not None:
+            # ESPEC-03 §4: ao encerrar, tudo que estava apertado é
+            # solto — nenhum "soltar" chega depois do fim.
+            try:
+                self.entrada.encerrar_sessao()
+            except Exception:
+                self.servidor.auditar("entrada_encerrar_falhou",
+                                      sessao=self.id)
         if self.clipboard is not None:
             # ESPEC-03 §5: no fim da sessão a lista de arquivos do
             # clipboard é esvaziada também do lado do par.
@@ -751,7 +809,8 @@ class ServidorSessao:
 
     def __init__(self, config=None, ao_receber_entrada=None,
                  ao_receber_clipboard=None, fabrica_clipboard=None,
-                 fabrica_arquivos=None, fabrica_cursor=None):
+                 fabrica_arquivos=None, fabrica_cursor=None,
+                 fabrica_entrada=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -770,6 +829,10 @@ class ServidorSessao:
         # (recriacao/captura/vd_captura_cursor.py); None = nenhuma
         # mensagem de cursor sai das sessões.
         self.fabrica_cursor = fabrica_cursor
+        # fabrica_entrada(sessao) -> EntradaSessao do host
+        # (recriacao/captura/vd_entrada_sessao.py); None = entrada
+        # só pelo callback ao_receber_entrada, como antes.
+        self.fabrica_entrada = fabrica_entrada
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
