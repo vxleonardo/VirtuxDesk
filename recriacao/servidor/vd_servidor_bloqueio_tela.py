@@ -25,7 +25,13 @@ Contrato do fio (protocolo interno da recriação):
 - resposta do host: {"tipo": "bloquear_tela", "bloqueada": true}
   — só sai com o backend aceitando o bloqueio;
 - com a opção ao_encerrar ligada, o fim da sessão pede o bloqueio
-  uma vez (se ainda não bloqueou) e emite a mesma resposta.
+  uma vez (se ainda não bloqueou) e emite a mesma resposta;
+- definição da opção pelo controlador (menu de exibição, ESPEC-05
+  §3.10): {"tipo": "bloqueio_fim_definir", "ativo": true|false}
+  liga ou desliga o ao_encerrar desta sessão; a resposta
+  {"tipo": "bloqueio_fim_estado", "ativo": ...} só sai depois que
+  a definição vale no host — sem esse caminho, a opção do menu do
+  controlador não chegava ao host (só a fábrica local definia).
 
 Regras de falha fechada:
 - campo com cara de segredo ou campo desconhecido recusa o pedido;
@@ -38,6 +44,7 @@ Regras de falha fechada:
 _CAMPOS_SEGREDO = ("senha", "chave", "token", "segredo", "password",
                    "secret")
 _CAMPOS_PEDIDO = ("tipo",)
+_CAMPOS_DEFINICAO = ("tipo", "ativo")
 
 
 def _tem_segredo(valor):
@@ -76,6 +83,7 @@ class BloqueioTelaHost:
         self.bloqueada = False
         self.bloqueios = 0
         self.pedidos = 0
+        self.definicoes = 0
         self.recusas = 0
 
     def _tentar_bloquear(self):
@@ -109,6 +117,27 @@ class BloqueioTelaHost:
             return None
         return [{"tipo": "bloquear_tela", "bloqueada": True}]
 
+    def receber_definicao(self, msg):
+        """Definição do bloquear-ao-fim pelo controlador;
+        devolve [resposta] ou None. Só booleano de verdade vale:
+        inteiro ou texto no lugar recusam sem mudar a opção."""
+        if not isinstance(msg, dict) or _tem_segredo(msg):
+            self.recusas += 1
+            return None
+        if msg.get("tipo") != "bloqueio_fim_definir":
+            self.recusas += 1
+            return None
+        if any(campo not in _CAMPOS_DEFINICAO for campo in msg):
+            self.recusas += 1
+            return None
+        if not isinstance(msg.get("ativo"), bool):
+            self.recusas += 1
+            return None
+        self.ao_encerrar = msg["ativo"]
+        self.definicoes += 1
+        return [{"tipo": "bloqueio_fim_estado",
+                 "ativo": self.ao_encerrar}]
+
     def encerrar_sessao(self):
         """Fim da sessão: com a opção ligada (ESPEC-05 §3.10),
         bloqueia uma vez se ainda não bloqueou e devolve a
@@ -124,6 +153,7 @@ class BloqueioTelaHost:
         return {"bloqueada": self.bloqueada,
                 "bloqueios": self.bloqueios,
                 "pedidos": self.pedidos,
+                "definicoes": self.definicoes,
                 "recusas": self.recusas,
                 "ao_encerrar": self.ao_encerrar,
                 "backend_simulado": bool(
