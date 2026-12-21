@@ -1374,3 +1374,28 @@ reabertura, varredura e resumo); a integração no relé foi conferida
 por leitura e análise estática de sintaxe, sem executar o núcleo
 baixado nesta rodada. Pendente de máquina real: parear dois
 aparelhos de verdade pelo relé na máquina do Leozera.
+
+
+## ConfigUpdate na resposta do teste de NAT (ESPEC-02 §3.4)
+
+Feito (ciclo de 21/12/2026 04:22): a ESPEC-02 §3.4 diz que a
+resposta do teste de NAT "também pode carregar uma ConfigUpdate,
+com a lista atualizada de servidores de rendezvous e um número de
+série" — mas o servidor nunca tinha o que carregar: a
+`nat_resposta` saía sempre sem `config_update`. Novo
+`recriacao/servidor/vd_servidor_config_update.py` (original, da
+spec aprofundada na docstring do módulo):
+`ConfiguracaoEncontro` guarda a lista definida pelo operador
+(endpoints "host:porta", 1 a 16, deduplicada, segredo recusado)
+com serial que só anda pra frente (informado maior que o vigente
+ou vigente + 1; definição inválida recusa sem mudar o vigente).
+O `ServidorEncontro` aceita `config_update=` (padrão: a classe
+vizinha) e `servidores_encontro=` (define a lista inicial) e, no
+`testar_nat` com resultado ok, anexa `config_update` à resposta;
+sem definição, a resposta é a de antes, sem o campo. Validado
+com 42 verificações locais dos dois módulos novos (servidor e
+cliente, com interoperabilidade entre eles); a ligação no
+ServidorEncontro foi conferida por leitura e análise estática
+de sintaxe, sem executar o núcleo baixado nesta rodada.
+Pendente de máquina real: a frota recebendo a lista nova pela
+rede de verdade na máquina do Leozera.
