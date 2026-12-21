@@ -970,3 +970,23 @@ nos núcleos foi conferida por leitura e análise estática de
 sintaxe, sem executar o código baixado do repo. Pendente de
 máquina real: abrir o diálogo de anotações no programa de
 verdade e ver o texto anterior carregado.
+
+## Seguir cursor e janela remota (ESPEC-02 §5.2, ESPEC-05 §3.10)
+
+Novo `vd_cliente_seguir.py` — `SeguirRemoto`:
+`montar_definicao(cursor=None, janela=None)` monta
+`{"tipo": "seguir_definir", ...}` só com os campos pedidos e
+só com booleano de verdade (outro valor levanta ValueError),
+`marcar_definicao()` só registra a saída e `tratar()` só muda
+o estado local com a confirmação `seguir_estado` do host — é
+esse estado confirmado que o menu de exibição marca. Forma
+inválida, campo extra ou campo de segredo recusa sem mudar o
+estado; fechar a sessão limpa o pendente e volta as opções pro
+não confirmado, mantendo os totais. Ligado no
+`vd_cliente_sessao.py` com `fabrica_seguir=`,
+`definir_seguir(cursor=None, janela=None)` (só com a sessão
+ativa) e `visao_seguir()`; sem a fábrica, `seguir_indisponivel`
+nas respostas e o pedido sai cru. 35 verificações locais
+passaram (módulos puros e login completo dos dois núcleos
+reais). Pendente de máquina real: marcar as opções no menu de
+exibição do programa de verdade e ver a tela acompanhar.
