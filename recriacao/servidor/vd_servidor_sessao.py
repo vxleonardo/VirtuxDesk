@@ -616,6 +616,16 @@ class Sessao:
                 self.opcoes = None
                 servidor.auditar("opcoes_indisponivel", sessao=self.id)
 
+        # SondaQosHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.qos_sonda = None
+        if servidor.fabrica_qos_sonda is not None:
+            try:
+                self.qos_sonda = servidor.fabrica_qos_sonda(self)
+            except Exception:
+                self.qos_sonda = None
+                servidor.auditar("qos_indisponivel", sessao=self.id)
+
         # ResolucaoHost desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.resolucao = None
@@ -1033,6 +1043,8 @@ class Sessao:
                 "tipo": "test_delay_resposta",
                 "carimbo": msg.get("carimbo"),
                 "recebido_em": self.config.relogio()})]
+        if tipo == "qos_sonda":
+            return self._tratar_qos_sonda(msg)
         if tipo == "assinar":
             servico = msg.get("servico")
             if servico not in SERVICOS:
@@ -1342,6 +1354,34 @@ class Sessao:
         if respostas is None:
             return self._erro("opcoes_recusado")
         return [self._emitir(m) for m in respostas]
+
+    # ---------- sonda de QoS (ESPEC-03 §7, item 5 do §9) ----------
+
+    def _tratar_qos_sonda(self, msg):
+        if self.qos_sonda is None:
+            return self._erro("qos_indisponivel")
+        try:
+            respostas = self.qos_sonda.receber(msg)
+        except Exception:
+            return self._erro("qos_recusado")
+        if respostas is None:
+            return self._erro("qos_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    def passo_qos_sem_resposta(self):
+        """Chamada local do laço do host: um test_delay sem
+        resposta vira espera registrada na sonda e um ciclo do QoS;
+        o estado novo sai como qos_estado. Sem sonda, []."""
+        if self.estado != "ativa" or self.qos_sonda is None:
+            return []
+        try:
+            estado = self.qos_sonda.passo_sem_resposta()
+        except Exception:
+            self.servidor.auditar("qos_falhou", sessao=self.id)
+            return []
+        if estado is None:
+            return []
+        return [self._emitir(estado)]
 
     # ---------- resolução do monitor (ESPEC-02 §5.2, ESPEC-03 §7) ----------
 
@@ -2052,6 +2092,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("opcoes_encerrar_falhou",
                                       sessao=self.id)
+        if self.qos_sonda is not None:
+            # ESPEC-03 §7: sonda morre com a sessão e o espectador
+            # dela sai do QoS na hora.
+            try:
+                for msg in self.qos_sonda.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("qos_encerrar_falhou",
+                                      sessao=self.id)
         if self.resolucao is not None:
             # ESPEC-03 §7/§8: no fim da sessão o monitor volta pra
             # resolução original pelo backend, sem emitir mensagem.
@@ -2148,6 +2197,9 @@ class Sessao:
                 "opcoes": (
                     self.opcoes.visao() if self.opcoes
                     is not None else None),
+                "qos": (
+                    self.qos_sonda.visao() if self.qos_sonda
+                    is not None else None),
                 "resolucao": (
                     self.resolucao.visao() if self.resolucao
                     is not None else None),
@@ -2193,7 +2245,7 @@ class ServidorSessao:
                  fabrica_display=None, ao_pedir_quadro_chave=None,
                  fabrica_gravacao=None, fabrica_monitores=None,
                  fabrica_caixa=None, fabrica_voz=None,
-                 fabrica_captura_tela=None):
+                 fabrica_captura_tela=None, fabrica_qos_sonda=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -2299,6 +2351,11 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_audio.py); None = nenhuma
         # captura de áudio sai das sessões (publicar_audio segue).
         self.fabrica_audio = fabrica_audio
+        # fabrica_qos_sonda(sessao) -> SondaQosHost do host
+        # (recriacao/servidor/vd_servidor_qos_sonda.py); None = o
+        # tipo qos_sonda recebe qos_indisponivel e o test_delay
+        # segue só medindo no controlador, sem adaptar nada.
+        self.fabrica_qos_sonda = fabrica_qos_sonda
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
@@ -2342,6 +2399,12 @@ class ServidorSessao:
         """Um passo de áudio em cada sessão ativa inscrita;
         devolve quantas mensagens de áudio saíram no total."""
         return sum(len(s.passo_audio()) for s in list(self.sessoes))
+
+    def passo_qos_sem_resposta(self):
+        """Um passo de sonda sem resposta em cada sessão ativa;
+        devolve quantas mensagens qos_estado saíram no total."""
+        return sum(len(s.passo_qos_sem_resposta())
+                   for s in list(self.sessoes))
 
     def publicar_audio(self, pacote):
         """Distribui um pacote de áudio do host pras sessões
