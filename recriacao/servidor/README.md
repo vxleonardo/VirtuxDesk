@@ -1346,3 +1346,31 @@ leitura e análise estática de sintaxe, sem executar o núcleo
 baixado nesta rodada. Pendente de máquina real: sondar a saúde
 pela rede de verdade, com dois aparelhos, na máquina do
 Leozera.
+
+## Guarda da janela de pareamento do relé
+
+Auditoria de 21/12/2026 (ESPEC-RECRIACAO-02 §4.4, passos 9 a 11):
+o `ServidorRele` guardava `expira_em` na sessão, mas só aplicava o
+prazo em `varrer()` — e nada chamava `varrer()` sozinho. O
+`anexar()` aceitava um lado a qualquer tempo depois do registro e
+a sessão virava ativa com a janela vencida havia muito: um código
+de pareamento velho ou vazado ressuscitava sessão que ninguém
+pediu agora. Novo `recriacao/servidor/vd_servidor_rele_guarda.py`
+(original, da spec aprofundada na docstring do módulo):
+`GuardaPareamentoRele` é a régua única da janela — `abrir()` nasce
+a janela (padrão 120 s, faixa 1 a 3600), `anexar()` registra o
+lado dentro da janela e pareia com os dois, janela vencida é
+marcada expirada na hora da consulta, `encerrar()` fecha junto da
+sessão e `varrer()` devolve os códigos vencidos. O `ServidorRele`
+aceita `guarda_pareamento=` (padrão: a classe vizinha, com o mesmo
+relógio e o mesmo prazo do relé): registrar abre a janela, anexar
+fora dela encerra a sessão com `prazo_pareamento`, fecha os
+transportes e recusa `prazo_pareamento_expirado`; o
+`ServidorReleTcp` ganhou varredura periódica de 30 s. Sem o módulo
+vizinho, o relé segue com o comportamento anterior (prazo só na
+varredura), nunca fingindo a guarda. Validado com 31 verificações
+locais do módulo novo (relógio falso: prazos, pareamento, expiração,
+reabertura, varredura e resumo); a integração no relé foi conferida
+por leitura e análise estática de sintaxe, sem executar o núcleo
+baixado nesta rodada. Pendente de máquina real: parear dois
+aparelhos de verdade pelo relé na máquina do Leozera.
