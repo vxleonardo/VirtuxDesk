@@ -687,6 +687,18 @@ class Sessao:
                 servidor.auditar("mostrar_cursor_indisponivel",
                                  sessao=self.id)
 
+        # AreaTransferenciaHost desta conexão (ou None sem a
+        # fábrica do servidor): criada uma vez, morre com a sessão.
+        self.area_transferencia = None
+        if servidor.fabrica_area_transferencia is not None:
+            try:
+                self.area_transferencia = \
+                    servidor.fabrica_area_transferencia(self)
+            except Exception:
+                self.area_transferencia = None
+                servidor.auditar("area_transferencia_indisponivel",
+                                 sessao=self.id)
+
         # NotaSessaoHost desta conexão (ou None sem a fábrica
         # do servidor): criada uma vez, morre com a sessão.
         self.nota = None
@@ -1287,6 +1299,8 @@ class Sessao:
             return self._tratar_som(msg)
         if tipo == "cursor_mostrar_definir":
             return self._tratar_mostrar_cursor(msg)
+        if tipo == "clipboard_definir":
+            return self._tratar_area_transferencia(msg)
         if tipo in ("nota_pedir", "nota_sessao"):
             return self._tratar_nota(msg)
         if tipo == "privacidade":
@@ -1968,7 +1982,36 @@ class Sessao:
 
     # ---------- clipboard da sessão (ESPEC-03 §5) ----------
 
+    def _tratar_area_transferencia(self, msg):
+        # Itens "Desabilitar área de transferência" e "Permitir
+        # copiar e colar arquivos" do menu de exibição do
+        # controlador (ESPEC-05 §3.10): só com a permissão de
+        # clipboard E o serviço de clipboard assinado, e só pela
+        # AreaTransferenciaHost — sem a fábrica,
+        # area_transferencia_indisponivel.
+        if "clipboard" not in self.permissoes:
+            return self._erro("sem_permissao_clipboard")
+        if "clipboard" not in self.servicos:
+            return self._erro("sem_assinatura_clipboard")
+        if self.area_transferencia is None:
+            return self._erro("area_transferencia_indisponivel")
+        try:
+            respostas = self.area_transferencia.receber(msg)
+        except Exception:
+            return self._erro("clipboard_definir_recusado")
+        if respostas is None:
+            return self._erro("clipboard_definir_recusado")
+        return [self._emitir(m) for m in respostas]
+
     def _tratar_clipboard(self, msg, tipo):
+        if self.area_transferencia is not None \
+                and not self.area_transferencia.ativa:
+            return self._erro("clipboard_desativado")
+        if self.area_transferencia is not None \
+                and not self.area_transferencia.arquivos \
+                and tipo in ("clipboard_arquivos",
+                             "clipboard_arquivos_limpar"):
+            return self._erro("clipboard_arquivos_desativado")
         if "clipboard" not in self.permissoes:
             return self._erro("sem_permissao_clipboard")
         if "clipboard" not in self.servicos:
@@ -2051,6 +2094,9 @@ class Sessao:
         (permissão + serviço assinado). Sem sincronizador, []."""
         if self.estado != "ativa" or self.clipboard is None:
             return []
+        if self.area_transferencia is not None \
+                and not self.area_transferencia.ativa:
+            return []
         if ("clipboard" not in self.permissoes
                 or "clipboard" not in self.servicos):
             return []
@@ -2060,6 +2106,10 @@ class Sessao:
         """Chamada local do operador: anuncia os arquivos copiados
         no host (só os caminhos) pro controlador."""
         if self.estado != "ativa" or self.clipboard is None:
+            return []
+        if self.area_transferencia is not None \
+                and (not self.area_transferencia.ativa
+                     or not self.area_transferencia.arquivos):
             return []
         if ("clipboard" not in self.permissoes
                 or "clipboard" not in self.servicos):
@@ -2419,6 +2469,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("mostrar_cursor_encerrar_falhou",
                                       sessao=self.id)
+        if self.area_transferencia is not None:
+            # ESPEC-05 §3.10: desabilitar a área morre com a
+            # sessão — volta pro padrão (ativa, arquivos ligados).
+            try:
+                self.area_transferencia.encerrar_sessao()
+            except Exception:
+                self.servidor.auditar(
+                    "area_transferencia_encerrar_falhou",
+                    sessao=self.id)
         if self.privacidade is not None:
             # ESPEC-01/ESPEC-02 §5.2: no fim da sessão a tela local
             # nunca fica preta atrás do controlador.
@@ -2573,6 +2632,10 @@ class Sessao:
                 "mostrar_cursor": (
                     self.mostrar_cursor.visao() if self.mostrar_cursor
                     is not None else None),
+                "area_transferencia": (
+                    self.area_transferencia.visao()
+                    if self.area_transferencia
+                    is not None else None),
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
@@ -2632,6 +2695,7 @@ class ServidorSessao:
                  fabrica_bloqueio_tela=None, fabrica_nota=None,
                  fabrica_seguir=None, fabrica_som=None,
                  fabrica_mostrar_cursor=None,
+                 fabrica_area_transferencia=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2712,6 +2776,12 @@ class ServidorSessao:
         # None = o tipo cursor_mostrar_definir recebe
         # mostrar_cursor_indisponivel.
         self.fabrica_mostrar_cursor = fabrica_mostrar_cursor
+        # fabrica_area_transferencia(sessao) ->
+        # AreaTransferenciaHost do host
+        # (recriacao/servidor/vd_servidor_area_transferencia.py);
+        # None = o tipo clipboard_definir recebe
+        # area_transferencia_indisponivel.
+        self.fabrica_area_transferencia = fabrica_area_transferencia
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
