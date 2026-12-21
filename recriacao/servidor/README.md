@@ -1667,3 +1667,21 @@ análise estática de sintaxe, sem executar o código baixado do
 repo. Pendente de máquina real: a entrega de verdade da
 sequência (SAS no Windows / caminho do sistema no Linux) na
 máquina do Leozera.
+
+## Bloqueio de tela do computador (ESPEC-02 §5.2, ESPEC-05 §3.9 item 12 e §3.10)
+
+Novo `vd_servidor_bloqueio_tela.py` — `BloqueioTelaHost`: pedido
+`{"tipo": "bloquear_tela"}` sem campo extra (segredo ou campo
+desconhecido recusa), entrega delegada a backend injetável
+(simulado honesto declara isso na visão), resposta
+`bloqueada: true` só depois que o backend aceita, segundo
+bloqueio na mesma sessão recusado sem chamar o backend. Com
+`ao_encerrar=True`, o fim da sessão bloqueia uma vez (opção
+"Bloquear o computador ao fim da sessão"). Distinto do bloqueio
+de entrada local (item 13). Ligado no `vd_servidor_sessao.py`
+com `fabrica_bloqueio_tela=`, permissão `teclado`,
+`bloqueios_tela` na `visao_cm()` e o bloqueio ao encerrar no
+fechamento da sessão; sem a fábrica,
+`bloqueio_tela_indisponivel`. 25 verificações locais passaram
+nos dois módulos novos. Pendente de máquina real: o bloqueio de
+verdade pelo mecanismo do sistema na máquina do Leozera.
