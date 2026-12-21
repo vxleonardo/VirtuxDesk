@@ -160,7 +160,8 @@ class ConfigCliente:
                  ao_receber_quadro=None, codigo_2fa=None,
                  fabrica_clipboard=None, fabrica_arquivos=None,
                  fabrica_audio=None, fabrica_cursor=None,
-                 fabrica_terminal=None, fabrica_chat=None):
+                 fabrica_terminal=None, fabrica_chat=None,
+                 fabrica_gravacao=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -204,6 +205,10 @@ class ConfigCliente:
         # (recriacao/cliente/vd_cliente_chat.py); None = chat do
         # host nao e tratado, como antes.
         self.fabrica_chat = fabrica_chat
+        # fabrica_gravacao(cliente) -> GravadorSessao do controlador
+        # (recriacao/cliente/vd_cliente_gravacao.py); None = gravacao
+        # da sessao nao tratada, como antes.
+        self.fabrica_gravacao = fabrica_gravacao
 
 
 class ClienteSessao:
@@ -284,6 +289,16 @@ class ClienteSessao:
             except Exception:
                 self.chat = None
                 self._registrar("chat_indisponivel")
+
+        # GravadorSessao desta sessão (ou None sem a fábrica da
+        # configuração): criado uma vez, morre com a sessão.
+        self.gravacao = None
+        if self.config.fabrica_gravacao is not None:
+            try:
+                self.gravacao = self.config.fabrica_gravacao(self)
+            except Exception:
+                self.gravacao = None
+                self._registrar("gravacao_indisponivel")
 
     # ---------- apoio ----------
     def _registrar(self, evento, **campos):
@@ -410,6 +425,11 @@ class ClienteSessao:
         if self.terminal is not None:
             try:
                 self.terminal.fechar_todos()
+            except Exception:
+                pass
+        if self.gravacao is not None:
+            try:
+                self.gravacao.encerrar()
             except Exception:
                 pass
         self.servicos.clear()
@@ -680,6 +700,11 @@ class ClienteSessao:
         self.quadros_recebidos += 1
         if self.config.ao_receber_quadro:
             self.config.ao_receber_quadro(quadro)
+        if self.gravacao is not None and self.gravacao.gravando:
+            try:
+                self.gravacao.gravar_quadro(quadro)
+            except Exception:
+                self._registrar("gravacao_recusou_quadro")
         return []
 
     def _receber_test_delay(self, msg):
@@ -829,6 +854,49 @@ class ClienteSessao:
             return [self.chat.enviar_local(texto)]
         except Exception as exc:
             return self._falhar(str(exc) or "chat_recusado")
+
+    def iniciar_gravacao(self):
+        """Pedido local: ligar a gravação da sessão (ESPEC-03 §1/§7).
+
+        Só com a sessão ativa, a permissão `gravacao` concedida pelo
+        host, o serviço de vídeo assinado e o gravador criado pela
+        fábrica; fora disso, falha fechado e nada é gravado."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return False
+        if "gravacao" not in self.permissoes:
+            self._falhar("sem_permissao_gravacao")
+            return False
+        if "video" not in self.servicos:
+            self._falhar("sem_assinatura_video")
+            return False
+        if self.gravacao is None:
+            self._falhar("gravacao_indisponivel")
+            return False
+        try:
+            self.gravacao.iniciar(sessao=self.sessao_id, codec=self.codec,
+                                  chroma=self.chroma,
+                                  monitor=self.monitor_atual)
+        except Exception as exc:
+            motivo = getattr(exc, "motivo", None) or str(exc) or "gravacao_recusada"
+            self._falhar(motivo)
+            return False
+        self._registrar("gravacao_iniciada")
+        return True
+
+    def parar_gravacao(self):
+        """Pedido local: parar a gravação e devolver o resumo."""
+        if self.gravacao is None:
+            self._falhar("gravacao_indisponivel")
+            return None
+        resumo = self.gravacao.parar()
+        self._registrar("gravacao_parada", pacotes=resumo["pacotes"])
+        return resumo
+
+    def visao_gravacao(self):
+        if self.gravacao is None:
+            return None
+        return self.gravacao.resumo()
 
     def visao_local(self):
         """Resumo seguro da sessão pra interface (sem senha nem prova)."""
