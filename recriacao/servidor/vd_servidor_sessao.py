@@ -157,6 +157,17 @@ O que este módulo faz:
   aceito uma vez, o trabalho não se desfaz ao tirar a permissão
   nem ao encerrar). Sem a fábrica, o tipo recebe
   impressora_indisponivel.
+- display virtual ligado de verdade (ESPEC-03 §2/§7): com a
+  fábrica de display injetada no servidor, o tipo display_virtual
+  só vale com o serviço de exibição assinado e passa pela
+  DisplayHost do servidor (vd_servidor_display.py: finalidades
+  headless/extra/privacidade, índice 0 só sem monitor físico, modo
+  de tela e teto validados, campo com cara de segredo ou
+  desconhecido recusado, resposta só depois que o backend aceita;
+  no fim da sessão, o modo quando_precisar desliga o que a sessão
+  criou). Display não tem permissão própria na grade — quem o liga
+  é o serviço de exibição. Sem a fábrica, o tipo recebe
+  display_indisponivel.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -522,6 +533,17 @@ class Sessao:
                 servidor.auditar("impressora_indisponivel",
                                  sessao=self.id)
 
+        # DisplayHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.display = None
+        if servidor.fabrica_display is not None:
+            try:
+                self.display = servidor.fabrica_display(self)
+            except Exception:
+                self.display = None
+                servidor.auditar("display_indisponivel",
+                                 sessao=self.id)
+
         # ConversaChat desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.chat = None
@@ -870,6 +892,8 @@ class Sessao:
             return self._tratar_resolucao(msg)
         if tipo == "imprimir":
             return self._tratar_impressora(msg)
+        if tipo == "display_virtual":
+            return self._tratar_display(msg)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -1137,6 +1161,35 @@ class Sessao:
         if respostas is None:
             return self._erro("impressora_recusada")
         return [self._emitir(m) for m in respostas]
+
+    # ---------- display virtual (ESPEC-03 §2/§7) ----------
+
+    def _tratar_display(self, msg):
+        if "exibicao" not in self.servicos:
+            return self._erro("sem_assinatura_exibicao")
+        if self.display is None:
+            return self._erro("display_indisponivel")
+        try:
+            respostas = self.display.receber(msg)
+        except Exception:
+            return self._erro("display_recusado")
+        if respostas is None:
+            return self._erro("display_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    def desligar_display_local(self):
+        """Chamada local do operador: desliga todos os monitores
+        virtuais desta sessão; sem sessão ativa ou sem fábrica,
+        []. As confirmações vão pro controlador."""
+        if self.estado != "ativa" or self.display is None:
+            return []
+        try:
+            mensagens = self.display.desligar_local()
+        except Exception:
+            self.servidor.auditar("display_desligar_falhou",
+                                  sessao=self.id)
+            return []
+        return [self._emitir(m) for m in mensagens or []]
 
     # ---------- clipboard da sessão (ESPEC-03 §5) ----------
 
@@ -1490,6 +1543,16 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("impressora_encerrar_falhou",
                                       sessao=self.id)
+        if self.display is not None:
+            # ESPEC-03 §2/§7: no fim da sessão, o modo
+            # quando_precisar desliga pelo backend o que a sessão
+            # criou, sem emitir mensagem.
+            try:
+                for msg in self.display.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("display_encerrar_falhou",
+                                      sessao=self.id)
         if self.audio_host is not None:
             # ESPEC-03 §3: no fim da sessão a captura de áudio do
             # host é fechada — nenhum pacote sai depois do fim.
@@ -1543,6 +1606,9 @@ class Sessao:
                 "impressora": (
                     self.impressora.visao() if self.impressora
                     is not None else None),
+                "display_virtual": (
+                    self.display.visao() if self.display
+                    is not None else None),
                 "desde": self.criada_em}
 
 
@@ -1557,7 +1623,8 @@ class ServidorSessao:
                  fabrica_tunel=None, fabrica_bloqueio=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
-                 fabrica_impressora=None, fabrica_audio=None):
+                 fabrica_impressora=None, fabrica_audio=None,
+                 fabrica_display=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -1611,6 +1678,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_resolucao.py); None = o
         # tipo resolucao recebe resolucao_indisponivel.
         self.fabrica_resolucao = fabrica_resolucao
+        # fabrica_display(sessao) -> DisplayHost do host
+        # (recriacao/servidor/vd_servidor_display.py); None = o
+        # tipo display_virtual recebe display_indisponivel.
+        self.fabrica_display = fabrica_display
         # fabrica_impressora(sessao) -> ImpressoraHost do host
         # (recriacao/servidor/vd_servidor_impressora.py); None = o
         # tipo imprimir recebe impressora_indisponivel.
