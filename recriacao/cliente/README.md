@@ -582,6 +582,26 @@ pedido confirmado de ponta a ponta, restauração pelo operador,
 recusas dos dois lados). Pendente de máquina real: ver a
 resolução mudar no monitor de verdade.
 
+## Recaptura de monitores ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 05:12): a `ConfigCliente` aceita
+`fabrica_monitores=`, que cria os `MonitoresRemotos` de
+`vd_cliente_monitores.py` (mesma validação do host; a lista
+local só muda com a confirmação do host). O pedido local sai
+por `capturar_monitores()`, só com a sessão ativa e o serviço
+de exibição assinado; a resposta `monitores_estado` do host
+passa pelo módulo, a lista conhecida e o monitor atual
+acompanham a confirmação, `visao_monitores()` expõe o
+confirmado e `visao_local()` expõe `monitores_recaptura`;
+fechar a sessão limpa o confirmado, porque a abertura da
+próxima sessão anuncia a lista de novo. Sem a fábrica,
+`visao_monitores()` é None e o pedido sai só com a forma
+montada, pra validação do host. Validado com 25 verificações
+locais junto do servidor real (login completo, recaptura
+confirmada de ponta a ponta, recusas dos dois lados). Pendente
+de máquina real: ver a lista mudar ao ligar/desligar um monitor
+de verdade no host.
+
 ## Impressora remota ligada nos dois núcleos
 
 Feito (ciclo de 21/12/2026 01:32): a `ConfigCliente` aceita
