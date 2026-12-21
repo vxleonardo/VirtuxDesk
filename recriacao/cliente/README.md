@@ -734,3 +734,28 @@ O resumo só traz contadores e a última latência, nunca um
 token. Validado com 23 verificações locais junto do módulo do
 servidor, ponta a ponta entre os dois. Pendente de máquina
 real: ver a sondagem na conexão de sinalização de verdade.
+
+
+## Consulta de presença de aparelhos (ESPEC-02 §3.5)
+
+Feito (ciclo de 21/12/2026 04:12): o servidor de encontro já
+respondia a consulta de presença (`consultar` ->
+`presenca_resposta` com o mapa id -> online), mas nenhum
+módulo do cliente montava o pedido nem conferia a resposta —
+os indicadores de presença da lista de aparelhos não tinham
+lado de cliente no núcleo. Novo
+`recriacao/cliente/vd_cliente_presenca.py` (original, da
+spec): `ConsultaPresencaCliente` monta
+`{"tipo": "consultar", "ids": [...]}` validando os IDs
+(numéricos de 4 a 12 dígitos, duplicados fora, teto de 200),
+guarda um único pedido pendente (montar outro substitui e
+conta) e só aceita `presenca_resposta` dentro do prazo
+(padrão 10 s, faixa 0,1..120, relógio injetável) com
+exatamente os IDs pedidos e valores booleanos de verdade;
+`esta_online()` devolve None pra ID não consultado, nunca
+um False inventado. O resumo só traz contadores, a última
+latência e quantos estavam online. Validado com 32
+verificações locais no módulo novo; a interoperação com o
+servidor foi conferida por leitura dos campos da consulta e
+da resposta. Pendente de máquina real: ver os indicadores
+de presença na lista de aparelhos de verdade.
