@@ -447,3 +447,24 @@ passaram (plano com teto, recusas, ordem/destino/seq, backoff,
 falha de canal, parar, confirmacao). Pendente de maquina real:
 disparar a rajada por UDP/TCP de verdade contra o NAT do
 prestador.
+
+## ConfigUpdate validada no cliente de encontro (ESPEC-02 secao 3.4)
+
+Feito (ciclo de 21/12/2026 04:22): a resposta do teste de NAT
+pode carregar uma ConfigUpdate (lista de servidores de encontro
++ serial), mas o `ClienteEncontro` guardava o campo cru, do
+jeito que viesse — resposta velha ou forjada trocava a lista sem
+conferencia nenhuma. Novo `recriacao/transporte/vd_encontro_config.py`
+(original): `ValidadorConfigUpdate` so aceita dict com
+`servidores` e `serial`, serial inteiro MAIOR que o ultimo
+aplicado (igual ou menor e `serial_antigo` e nao muda nada),
+lista de 1 a 16 endpoints "host:porta" validos e deduplicados,
+campo desconhecido ou com cara de segredo recusado. O
+`ClienteEncontro` aplica pela validadora quando o modulo
+vizinho esta presente (`config_update` so guarda o aceito e
+`motivo_config_recusada` registra a recusa); sem o vizinho,
+guarda cru como antes. 42 verificacoes locais passaram nos
+dois modulos novos (este e o do servidor), com
+interoperabilidade entre eles; a ligacao no ClienteEncontro foi
+conferida por leitura e analise estatica de sintaxe. Pendente
+de maquina real: receber a lista nova pela rede de verdade.
