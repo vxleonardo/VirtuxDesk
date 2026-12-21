@@ -702,3 +702,41 @@ completa com o canal real dos dois lados, resposta lacrada com o
 público observado, claro após a troca recusado e replay de envelope
 de outra conexão recusado. Pendente de prova na máquina do
 Leozera: dois aparelhos de verdade medindo o NAT pela 21115.
+
+## Clipboard da sessão ligado nos dois núcleos
+
+Arquivos: `vd_servidor_sessao.py` e `vd_cliente_sessao.py`
+(biblioteca padrão), escritos do zero a partir da ESPEC-03 §5 e da
+auditoria desta rodada: o `SincronizadorClipboard` da captura
+existia isolado, mas os núcleos de sessão não passavam por ele — o
+servidor aceitava o tipo `clipboard` só com a permissão (sem exigir
+o serviço assinado), entregava o conteúdo cru ao callback sem
+validação nem anti-eco, e o cliente nem tratava clipboard vindo do
+host (caía em `tipo_desconhecido`): o sentido host -> controlador
+não existia e a lista de arquivos nunca era esvaziada no fim.
+
+A ligação é por injeção, no padrão das outras frentes:
+`ServidorSessao(..., fabrica_clipboard=lambda sessao:
+SincronizadorClipboard(backend=..., dono="host"))` e
+`ConfigCliente(..., fabrica_clipboard=lambda cliente:
+SincronizadorClipboard(backend=..., dono="controlador"))`. Com a
+fábrica ligada, os tipos `clipboard`, `clipboard_multi`,
+`clipboard_arquivos` e `clipboard_arquivos_limpar` só valem com a
+permissão de clipboard E o serviço de clipboard assinado, e passam
+pelo sincronizador (validação de conteúdo, marcador de dono
+anti-eco, lista de arquivos) antes de tocar no clipboard local; o
+sentido de saída de cada lado sai por `observar_clipboard()` /
+`anunciar_arquivos_clipboard()` (no servidor, chamadas locais do
+operador, como `aprovar()`), e o fim da sessão — dos dois lados —
+emite `clipboard_arquivos_limpar` pro par. Sem a fábrica, o
+comportamento antigo fica intacto: no servidor, só o tipo
+`clipboard` simples pelo callback `ao_receber_clipboard` (os
+demais tipos recusam com `clipboard_indisponivel`); no cliente,
+clipboard do host recusa com `clipboard_indisponivel`. Validado
+localmente com 32 verificações, incluindo os dois sentidos de
+ponta a ponta entre os núcleos reais com o sincronizador e os
+backends em memória reais, anti-eco nos dois lados, conteúdo com
+cara de segredo recusado, limpeza da lista no fim pelos dois
+lados e regressão sem fábrica, de quadro e de test_delay. Falta
+só a prova com o clipboard de verdade do sistema na máquina do
+prestador.
