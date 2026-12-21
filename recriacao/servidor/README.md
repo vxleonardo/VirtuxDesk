@@ -923,3 +923,18 @@ Agora o servidor guarda a conversa por fábrica injetável:
 Validado localmente com 23 verificações junto do cliente de sessão
 real (ver README do cliente). Falta só a prova com a interface de
 verdade ligada na máquina do prestador.
+
+## Ver todos os monitores de uma vez (ESPEC-03 §7/§8)
+
+Feito (ciclo de 21/12/2026 00:02): `trocar_monitor` aceita o índice
+especial `"todos"` no `vd_servidor_sessao.py`. A sessão entra no modo
+`ver_todos`: `receber_quadro()` distribui quadros de qualquer monitor
+anunciado (monitor fora da lista segue recusado) e a resposta
+`exibicao_alterada` sai com `monitor.indice == "todos"` e a lista de
+monitores. Pedir um índice único sai do modo e volta à distribuição
+só daquele monitor. `monitor_atual` fica como referência única
+(cursor/gravação) e `visao_cm()` expõe `ver_todos`. Validado com 25
+verificações locais junto do cliente real (login completo, quadros
+dos dois monitores, monitor não anunciado recusado, volta ao modo
+único e regressão de test_delay). Pendente de máquina real: a
+interface desenhar os monitores lado a lado na máquina do Leozera.
