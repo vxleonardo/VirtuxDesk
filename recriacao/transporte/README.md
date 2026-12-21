@@ -483,3 +483,23 @@ qualquer estado, sem mudar de estado: o anúncio aceito fica em
 do programa ou sem este módulo, todo anúncio é recusado. Baixar e
 instalar seguem fora daqui, no atualizador. `resumo()` mostra só a
 versão, sem o endereço.
+
+## IceCandidate no cliente de encontro
+
+`vd_encontro_ice.py` — `ColetorIceCandidate`: confere os candidatos
+ICE da ESPEC-02 §4.4/§5.1 que chegam pela sinalização. Tipo exato e
+só os campos `tipo`, `de`, `candidato`, `sdp_mid`, `sdp_mline_index`
+e `fim`; campo desconhecido ou com cara de segredo recusa; a linha
+tem que ser `candidate:` com tipo host/srflx/prflx/relay; duplicado
+recusado, teto de 64 por remetente e candidato depois do marco de
+fim (`fim=True`) recusado. `candidatos()` devolve os aceitos na
+preferência host > srflx > prflx > relay. O `ClienteEncontro` trata
+`IceCandidate` em qualquer estado, sem mudar de estado: os aceitos
+ficam em `candidatos_ice` e a recusa em `motivo_ice_recusado`;
+`enviar_candidato_ice()` manda candidato ou fim pro alvo em curso,
+conferindo a linha antes de sair. Sem o módulo vizinho, todo
+candidato é recusado. `resumo()` traz só contadores, sem linha nem
+endereço. 23 verificações locais passaram nos dois módulos novos
+(este e o do servidor), com interoperabilidade servidor→cliente
+pelos núcleos reais. Pendente de máquina real: troca ICE de verdade
+na negociação WebRTC na máquina do Leozera.
