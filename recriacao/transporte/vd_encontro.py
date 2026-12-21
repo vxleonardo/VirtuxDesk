@@ -3,7 +3,10 @@
 Recriação própria (método REA) a partir do comportamento descrito na
 ESPEC-RECRIACAO-02: registro de chave e de presença, teste de tipo de NAT,
 pedido de furo (punch hole) para conexão direta, atalho para a mesma rede
-local e pedido de relay como reserva quando o direto não fecha.
+local e pedido de relay como reserva quando o direto não fecha. Se a
+sinalização cair no meio de uma tentativa, o registro é refeito e a
+tentativa é retomada sozinha (ESPEC-02 §4.5); sessão já aberta não é
+derrubada pela queda.
 
 Este módulo é só a **máquina de estados e a lógica de decisão**. As
 mensagens são dicionários com a chave ``"tipo"`` nomeando a família da
@@ -165,6 +168,10 @@ class ClienteEncontro:
 
         self._serial = itertools.count(1)
         self._tentativas_registro = 0
+        # Tentativa interrompida pela queda da sinalização, pra retomar
+        # sozinha quando o registro refeito terminar: "furo", "relay"
+        # ou "nat" (ESPEC-02 §4.5). None quando não há nada pendente.
+        self._retomar: Optional[str] = None
 
     # ------------------------------------------------------------------
     # Infraestrutura de estados
@@ -186,6 +193,7 @@ class ClienteEncontro:
             )
 
     def _falhar(self, motivo: str) -> None:
+        self._retomar = None
         self.motivo_falha = motivo
         self._mudar(Estado.FALHA, motivo)
 
@@ -252,17 +260,43 @@ class ClienteEncontro:
             self._enviar_registro_chave("servidor pediu a chave (request_pk)")
             return
         self._mudar(Estado.ONLINE, "presença registrada")
+        if self._retomar is not None:
+            # A queda da sinalização interrompeu uma tentativa: retoma
+            # por conta própria, sem quem chamou precisar repetir nada
+            # (ESPEC-02 §4.5).
+            retomar, self._retomar = self._retomar, None
+            if retomar == "nat":
+                self.testar_nat()
+            elif retomar == "relay":
+                self._pedir_relay(
+                    "sinalização reconectada; retomando o pedido de relay"
+                )
+            else:
+                self._enviar_pedido_furo(
+                    "sinalização reconectada; retomando o pedido de furo"
+                )
 
     def sinalizacao_caiu(self) -> None:
         """A conexão de sinalização caiu: refaz o registro, como o mediador.
 
         Sessão já aberta não é derrubada (a especificação é explícita:
-        queda da sinalização não derruba sessão em curso).
+        queda da sinalização não derruba sessão em curso). Tentativa em
+        andamento (furo, corrida direta, pedido de relay ou teste de
+        NAT) não se perde: fica marcada e é retomada sozinha quando o
+        registro refeito termina, em ``_ao_register_peer_response``.
         """
         if self.estado in (Estado.CONECTADO_DIRETO, Estado.CONECTADO_RELAY):
             return
         if self.estado in (Estado.PARADO, Estado.ENCERRADO):
             return
+        if self.estado in (Estado.AGUARDANDO_FURO, Estado.TENTANDO_DIRETO):
+            self._retomar = "furo"
+        elif self.estado is Estado.PEDINDO_RELAY:
+            self._retomar = "relay"
+        elif self.estado is Estado.TESTANDO_NAT:
+            self._retomar = "nat"
+        else:
+            self._retomar = None
         self._tentativas_registro = 0
         self._enviar_registro_chave("sinalização caiu; registrando de novo")
 
@@ -320,16 +354,21 @@ class ClienteEncontro:
         self.alvo = alvo
         self.tipo_conexao = tipo_conexao
         self.motivo_falha = None
+        self._retomar = None
         if forcar_relay:
             self._pedir_relay("relay forçado pelo usuário")
             return
-        self._mudar(Estado.AGUARDANDO_FURO, f"pedido de furo para {alvo}")
+        self._enviar_pedido_furo(f"pedido de furo para {alvo}")
+
+    def _enviar_pedido_furo(self, motivo: str) -> None:
+        """Manda o PunchHoleRequest do alvo atual e espera a resposta."""
+        self._mudar(Estado.AGUARDANDO_FURO, motivo)
         self._transporte.enviar(
             {
                 "tipo": "PunchHoleRequest",
-                "id": alvo,
+                "id": self.alvo,
                 "nat_type": self.tipo_nat.value,
-                "conn_type": tipo_conexao,
+                "conn_type": self.tipo_conexao,
             }
         )
 
@@ -422,5 +461,6 @@ class ClienteEncontro:
 
     def encerrar(self) -> None:
         """Encerra o cliente de encontro (não manda nada pela rede)."""
+        self._retomar = None
         if self.estado is not Estado.ENCERRADO:
             self._mudar(Estado.ENCERRADO, "encerrado pelo usuário")
