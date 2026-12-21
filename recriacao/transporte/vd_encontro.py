@@ -35,6 +35,11 @@ import itertools
 import uuid as _uuid
 from typing import Callable, NamedTuple, Optional
 
+try:
+    from vd_encontro_config import ValidadorConfigUpdate
+except ImportError:  # módulo vizinho indisponível: guarda o campo cru
+    ValidadorConfigUpdate = None
+
 __all__ = [
     "ClienteEncontro",
     "ErroEncontro",
@@ -157,6 +162,14 @@ class ClienteEncontro:
         self.tipo_nat = NatType.DESCONHECIDO
         self.keep_alive: Optional[int] = None
         self.config_update: Optional[dict] = None
+        # ConfigUpdate (§3.4) só entra validada: serial crescente e
+        # lista de endpoints conferida por vd_encontro_config; sem o
+        # módulo vizinho, o campo é guardado cru, como antes.
+        self._validador_config = (
+            ValidadorConfigUpdate() if ValidadorConfigUpdate is not None
+            else None
+        )
+        self.motivo_config_recusada: Optional[str] = None
 
         self.alvo: Optional[str] = None
         self.tipo_conexao = "sessao"
@@ -329,7 +342,19 @@ class ClienteEncontro:
         portas = list(mensagem.get("portas_observadas") or [])
         self.tipo_nat = self.classificar_nat(portas)
         if mensagem.get("config_update") is not None:
-            self.config_update = mensagem["config_update"]
+            if self._validador_config is not None:
+                ok, motivo, config = self._validador_config.aplicar(
+                    mensagem["config_update"]
+                )
+                if ok:
+                    self.config_update = config
+                    self.motivo_config_recusada = None
+                else:
+                    # Velha ou inválida: a lista vigente NÃO muda e o
+                    # motivo fica registrado pra diagnóstico.
+                    self.motivo_config_recusada = motivo
+            else:
+                self.config_update = mensagem["config_update"]
         self._mudar(
             Estado.ONLINE, f"teste de NAT concluído: {self.tipo_nat.value}"
         )
