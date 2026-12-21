@@ -24,6 +24,11 @@ O que este módulo faz:
   este cliente decodifica de verdade e guarda permissões efetivas,
   plataforma e monitores do par (o monitor atual começa no primeiro
   monitor anunciado);
+- sessão dedicada de transferência de arquivos (ESPEC-03 §6): com
+  modo_sessao="arquivo" na configuração, o login pede esse modo e a
+  sessão ativa sem codec de vídeo, só com a permissão de arquivo;
+  assinar outro serviço falha aqui mesmo
+  (servico_fora_do_modo_arquivo) antes de sair pro host;
 - respeita as permissões efetivas no próprio lado: sem a permissão
   correspondente, entrada, clipboard e arquivo nem saem daqui;
 - assina e cancela serviços (vídeo, áudio, entrada, clipboard,
@@ -322,7 +327,7 @@ class ConfigCliente:
                  fabrica_display=None, fabrica_gravacao_host=None,
                  fabrica_pastas=None, fabrica_monitores=None,
                  fabrica_caixa=None, fabrica_voz=None,
-                 fabrica_captura_tela=None):
+                 fabrica_captura_tela=None, modo_sessao="remoto"):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -429,6 +434,10 @@ class ConfigCliente:
         # (recriacao/cliente/vd_cliente_pastas.py); None = pastas
         # do host nao sao tratadas, como antes.
         self.fabrica_pastas = fabrica_pastas
+        # modo_sessao: "remoto" (sessão completa, padrão) ou
+        # "arquivo" (sessão dedicada de transferência de arquivos,
+        # ESPEC-03 §6: nasce só de arquivos, sem codec de vídeo).
+        self.modo_sessao = modo_sessao
         # fabrica_tunel(cliente) -> TunelRemoto do controlador
         # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
         # do host nao e tratado, como antes.
@@ -442,6 +451,7 @@ class ClienteSessao:
         self.config = config or ConfigCliente()
         self.estado = "ocioso"
         self.sessao_id = None
+        self.modo = "remoto"
         self.codec = None
         self.chroma = None
         self.permissoes = []
@@ -759,6 +769,7 @@ class ClienteSessao:
         self._registrar("login_enviado")
         return [{"tipo": "login", "nome": cfg.nome,
                  "sistema": cfg.sistema, "prova": prova,
+                 "modo": cfg.modo_sessao,
                  "decodifica": list(cfg.decodifica),
                  "prefere_codec": cfg.prefere_codec,
                  "quer_i444": cfg.quer_i444,
@@ -778,7 +789,8 @@ class ClienteSessao:
 
     def _ativar(self, msg):
         codec = msg.get("codec")
-        if codec not in self.config.decodifica:
+        self.modo = msg.get("modo") or "remoto"
+        if self.modo != "arquivo" and codec not in self.config.decodifica:
             return self._fechar("codec_nao_decodificavel")
         self.sessao_id = msg.get("sessao")
         self.codec = codec
@@ -1349,6 +1361,9 @@ class ClienteSessao:
             return []
         if servico not in SERVICOS:
             self._falhar("servico_desconhecido")
+            return []
+        if self.modo == "arquivo" and servico != "arquivo":
+            self._falhar("servico_fora_do_modo_arquivo")
             return []
         self.servicos.add(servico)
         return [{"tipo": "assinar", "servico": servico}]
@@ -2258,6 +2273,7 @@ class ClienteSessao:
     def visao_local(self):
         """Resumo seguro da sessão pra interface (sem senha nem prova)."""
         return {"sessao": self.sessao_id, "estado": self.estado,
+                "modo": self.modo,
                 "codec": self.codec, "chroma": self.chroma,
                 "permissoes": list(self.permissoes),
                 "monitor": self.monitor_atual,
