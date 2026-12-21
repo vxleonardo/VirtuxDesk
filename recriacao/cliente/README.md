@@ -323,3 +323,40 @@ recusados sem injetar nada, tirar o teclado solta as teclas,
 cancelar a assinatura e encerrar soltam tudo, sem fábrica o
 servidor segue pelo callback antigo e regressão de test_delay.
 Falta só a prova com injeção de verdade na máquina do prestador.
+
+## Terminal da sessão ligado nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-01 §3.2 e ESPEC-02,
+TerminalAction/TerminalResponse): o cliente nem despachava
+mensagem de terminal — `terminal_aberto`, `terminal_saida` e
+`terminal_fechado` caíam em `tipo_desconhecido`, e não existia
+visão local dos terminais pra interface desenhar.
+
+Agora o cliente trata o terminal por fábrica injetável:
+
+- novo `vd_cliente_terminal.py`: `TerminalRemoto` guarda, por
+  terminal, o tamanho confirmado pelo host, o estado e o texto que
+  já saiu do processo (com teto de 200 mil caracteres por
+  terminal, cortando o começo como um terminal que rola);
+- `ConfigCliente(..., fabrica_terminal=...)` cria a visão uma vez
+  por sessão; as mensagens do host só valem com a permissão
+  efetiva de terminal E o serviço de terminal assinado, e campo
+  com cara de segredo é recusado;
+- os pedidos locais saem por `abrir_terminal()`,
+  `enviar_dados_terminal()`, `redimensionar_terminal()` e
+  `fechar_terminal()`, pela mesma régua (ativa + permissão +
+  assinatura), e `visao_terminal()` devolve o estado pra
+  interface;
+- o fim da sessão marca todos os terminais como fechados;
+- sem a fábrica, a mensagem marca `terminal_indisponivel`.
+
+Validado localmente com 27 verificações usando os núcleos reais
+e o terminal simulado do servidor: login completo, sem
+assinatura nada abre, prompt e eco de ponta a ponta,
+redimensionar valendo no host, segredo e formas recusados sem
+tocar no processo, teto de 4 terminais, processo que encerra
+sozinho avisando no passo, sem fábrica dos dois lados, tirar a
+permissão e cancelar a assinatura fechando tudo, encerrar a
+sessão fechando antes do fim e regressão de test_delay. Falta só
+a prova com o pseudo-terminal de verdade na máquina do
+prestador.
