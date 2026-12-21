@@ -1194,3 +1194,31 @@ teto, presença de monitor físico, monitores com a geometria
 e contadores). Validado com 40 verificações locais junto do
 cliente real. Pendente de máquina real: o backend com o
 driver de verdade na máquina do Leozera.
+
+## Pedido de quadro-chave ligado no núcleo (ESPEC-03 §1, §3 e §8)
+
+Feito (ciclo de 21/12/2026 01:52): o `CodificadorServidor` já
+sabia forçar um quadro-chave (`pedir_chave()`, "o cliente
+perdeu um delta") e o `DecodificadorCliente` já marcava
+`precisa_chave` ao receber delta sem chave ou buraco na
+sequência, mas nenhum tipo da sessão ligava os dois — o vídeo
+de quem perdeu um pacote só voltava no próximo quadro-chave
+do intervalo (padrão 120 quadros). O `ServidorSessao` aceita
+`ao_pedir_quadro_chave(sessao, monitor, motivo)`, o retorno
+que a montagem liga no `pedir_chave()` do codificador daquela
+sessão: o tipo `pedir_quadro_chave` só vale com o serviço de
+vídeo assinado, valida o monitor (o atual, um anunciado ou
+"todos" no modo ver todos) e campo com cara de segredo, e a
+confirmação `quadro_chave_pedido` só sai depois que o retorno
+aceita (contada em `pedidos_quadro_chave`, também na
+`visao_cm()`). Assinar o vídeo, trocar de monitor e trocar a
+fonte também solicitam um quadro-chave pelo mesmo retorno
+(motivos `assinatura_video`, `troca_monitor` e `troca_fonte`),
+porque espectador novo e troca de exibição pedem um quadro
+completo (ESPEC-03 §8). Sem o retorno, o tipo recebe
+`quadro_chave_indisponivel` e nenhuma solicitação automática
+sai — nada é contado nem fingido. Validado com 21
+verificações locais junto do cliente, do codificador e do
+decodificador reais. Pendente de máquina real: ver o quadro
+forçado chegar com o encoder de verdade (libvpx/FFmpeg) na
+máquina do prestador.
