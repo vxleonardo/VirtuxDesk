@@ -1030,6 +1030,26 @@ fábrica, o tipo recebe `bloqueio_indisponivel`. `visao_cm()` expõe
 cliente real. Pendente de máquina real: o backend de plataforma
 que trava teclado e mouse de verdade na máquina do Leozera.
 
+## Troca de lado ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 06:32): o item 14 do menu de ações
+(ESPEC-05 §3.7, "Trocar de lado"), que não tinha tipo nenhum nos
+dois núcleos, ganhou motor próprio, `vd_servidor_troca_lado.py` —
+`TrocaLadoHost`, que só aceita com TODAS as condições da
+especificação juntas: confirmação literal `True`, versão do par
+inteira e >= `VERSAO_MINIMA_TROCA` (1) e uma única sessão ativa
+daquele par (a contagem vem do núcleo, pelas sessões do mesmo
+endereço no servidor); campo com cara de segredo recusa e troca
+já aceita não aceita de novo. O `ServidorSessao` aceita
+`fabrica_troca_lado=`; o tipo `trocar_lado` só vale com a
+permissão `teclado`. Aceita, o núcleo emite a confirmação e
+encerra a sessão com o motivo `troca_lado` — os papéis reabrem
+invertidos numa sessão nova. Sem a fábrica, o tipo recebe
+`troca_lado_indisponivel`. `visao_cm()` expõe
+`troca_lado_aceita`. Validado com 29 verificações locais junto
+do cliente real. Pendente de máquina real: reabrir os papéis
+invertidos no programa de verdade, na máquina do Leozera.
+
 ## Modo privacidade ligado nos dois núcleos
 
 Feito (ciclo de 21/12/2026 00:32): a permissão `privacidade`, que
