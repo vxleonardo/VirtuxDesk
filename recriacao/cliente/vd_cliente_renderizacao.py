@@ -40,6 +40,18 @@ O que este modulo faz:
   ponto da superficie pro referencial remoto usando o ultimo
   destino; ponto na faixa (letterbox) ou fora devolve None — clique
   na faixa nunca vira clique no remoto;
+- ordem de apresentacao guardada na ultima milha: o quadro bruto
+  do decodificador traz `seq` e `monitor`; quadro com `seq` menor
+  ou igual a ultima apresentada DAQUELE monitor e atrasado ou
+  repetido e e descartado sem tocar na superficie
+  (`fora_de_ordem` no resumo) — sem isso, um quadro velho do
+  monitor anterior chegando depois da troca (ESPEC-03 §8) era
+  desenhado por cima do novo e devolvia destino/cursor pro
+  referencial errado. Troca de monitor recomeca a sequencia
+  daquele monitor (cada servico de video tem a sua); quadro sem
+  `seq` segue aceito (quadro bruto direto), `seq` que nao e
+  inteiro e recusada, e `seq`/`monitor`/`carimbo` validos ficam
+  registrados em `ultimo_apresentado`, sem pixels;
 - troca de superficie (resize) ou de modo recalcula no proximo
   quadro, sem derrubar a sessao; erro da superficie encerra o
   renderizador fechado e o motivo fica em `ultimo_erro`;
@@ -156,6 +168,9 @@ class RenderizadorCliente:
         self._cursor = None
         self._apresentados = 0
         self._recusados = 0
+        self._fora_de_ordem = 0
+        self._ultima_seq = {}
+        self._ultimo_monitor = None
         self._trocas = 0
         self.ultimo_apresentado = None
 
@@ -236,6 +251,22 @@ class RenderizadorCliente:
             self._recusados += 1
             self.ultimo_erro = motivo
             return False
+        seq = quadro.get("seq")
+        if seq is not None and (not isinstance(seq, int)
+                                or isinstance(seq, bool)):
+            self._recusados += 1
+            self.ultimo_erro = "seq_invalida"
+            return False
+        monitor = quadro.get("monitor", 0)
+        if not isinstance(monitor, int) or isinstance(monitor, bool):
+            monitor = 0
+        if seq is not None:
+            ultima = self._ultima_seq.get(monitor)
+            if ultima is not None and seq <= ultima:
+                self._recusados += 1
+                self._fora_de_ordem += 1
+                self.ultimo_erro = "quadro_fora_de_ordem"
+                return False
         qw, qh = quadro["largura"], quadro["altura"]
         destino = calcular_destino(qw, qh, self._largura_tela,
                                    self._altura_tela, self._modo)
@@ -250,9 +281,13 @@ class RenderizadorCliente:
                 self.fechar()
                 return False
         self._apresentados += 1
+        if seq is not None:
+            self._ultima_seq[monitor] = seq
+        self._ultimo_monitor = monitor
         self.ultimo_apresentado = {
             "largura": qw, "altura": qh, "destino": dict(destino),
-            "cursor": cursor,
+            "cursor": cursor, "seq": seq, "monitor": monitor,
+            "carimbo": quadro.get("carimbo"),
         }
         return True
 
@@ -302,6 +337,9 @@ class RenderizadorCliente:
             "superficie": [self._largura_tela, self._altura_tela],
             "apresentados": self._apresentados,
             "recusados": self._recusados,
+            "fora_de_ordem": self._fora_de_ordem,
+            "ultimo_monitor": self._ultimo_monitor,
+            "ultimas_seq": dict(self._ultima_seq),
             "trocas": self._trocas,
             "fechado": self._fechado,
             "ultimo_erro": self.ultimo_erro,
