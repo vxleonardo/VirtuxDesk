@@ -39,7 +39,7 @@ rodada, fechando a frente.
 | `vd_captura_windows.py` | Backend Windows via GDI (`BitBlt` + `GetDIBits`) só com `ctypes`: captura a tela virtual inteira em BGRA top-down, recria o bitmap se a resolução mudar e libera os recursos GDI na ordem certa. Guarda de plataforma: fora do Windows, instanciar levanta `ErroPlataforma` com mensagem clara. |
 | `vd_captura_ritmo.py` | Laco de captura com 'tente de novo' e ritmo adaptativo: sinal de quadro nao pronto (None ou excecao `quadro_nao_pronto`) com espera crescente ate o teto, FPS que desce com a tela parada e volta ao alvo com mudanca relevante, dormir e relogio injetaveis. |
 | `vd_conversao_cor.py` | Conversão de cor da etapa 2 do pipeline (ESPEC-03 §1/§9): BGRA <-> I420 e BGRA <-> I444 em BT.601 limitado, despacho pelo chroma negociado na sessão, tamanhos e formato de pixel pro FFmpeg (`yuv420p`/`yuv444p`) e a lista de codecs com I444 (VP9, AV1, H265). |
-| `vd_captura_cursor.py` | Captura do cursor do host como canal separado do video: forma (pixels BGRA ou nome do sistema) com id estavel por conteudo, enviada uma vez e reusada por `cursor_usar`, posicao com sequencia propria e visibilidade, no formato exato do `CursorRemoto` do cliente; fonte injetavel falhando fechado. |
+| `vd_captura_cursor.py` | Captura do cursor do host como canal separado do video: forma (pixels BGRA ou nome do sistema) com id estavel por conteudo, enviada uma vez e reusada por `cursor_usar`, cache de formas enviadas com limite LRU igual ao do cliente (padrao 32, 1..256), posicao com sequencia propria e visibilidade, no formato exato do `CursorRemoto` do cliente; fonte injetavel falhando fechado. |
 | `vd_entrada_sessao.py` | Adaptador da entrada da sessão (ESPEC-03 §4): `EntradaSessao` recebe a mensagem `entrada` da sessão, valida a forma do fio (mouse_mover/mouse_botao/mouse_rolar/tecla/texto/toque/caneta, inteiros de verdade, texto com teto de 4096, campo com cara de segredo recusado em qualquer nível) e converte pros eventos do `ServicoEntrada`; repassa a grade (`ajustar_permissoes`), o vigia e o soltar tudo do fim da sessão; `visao()` só com contadores e apertados. |
 | `vd_injecao.py` | Injeção de entrada, núcleo independente de plataforma: interface `Injetor`, `InjetorSimulado` e `ServicoEntrada` com permissão (somente ver/teclado), sincronia de modificadores e travas (trava clicada espera pegar, confere de novo e tenta mais uma vez; divergência que fica vai pra `travas_divergentes`), vigia de teclas presas, soltar tudo no fim da sessão ou na queda, mouse relativo por conexão e conversão de coordenadas remoto→host com trava na borda. |
 | `vd_injecao_teclado.py` | Modos de teclado mapa/traduzido/legado com preferência guardada fora do repo (padrão + por aparelho), decisão por evento com queda pro mapa e `VigiaPeriodico` chamando o vigia do serviço. |
@@ -216,3 +216,27 @@ rodada, fechando a frente.
   erradas/segredo sem injetar, soltura ao tirar o teclado, ao
   cancelar a assinatura e ao encerrar. Prova com backend real
   fica pra máquina do prestador.
+
+## Cursor — limite de formas guardadas (teste local)
+
+- Auditoria desta rodada: a ESPEC-03 §4 manda cache de formas do
+  cursor "com limite de formas guardadas" e o consumidor
+  `CursorRemoto` do cliente guarda no maximo 32 (LRU, faixa 1..256),
+  mas o produtor `CapturaCursorHost` guardava as formas ja enviadas
+  num conjunto sem limite nenhum. Com mais de 32 formas na sessao,
+  o cliente esquecia a mais antiga e o host, achando que ela ja
+  tinha sido enviada, mandava so `cursor_usar` — o cliente recusava
+  com `forma_nao_guardada` e o cursor remoto quebrava.
+- Agora o produtor tem o mesmo limite e a mesma politica: parametro
+  `limite_formas` (padrao 32, faixa 1..256, bool/texto recusados),
+  cache LRU em que usar uma forma a torna recente, esquecimento da
+  menos recente contado em `resumo()` (`formas_esquecidas`) e forma
+  esquecida que volta a ser a atual sai de novo como `cursor_forma`
+  completa, nunca como `cursor_usar`.
+- 103 verificacoes locais passaram, incluindo interoperacao com o
+  `CursorRemoto` real do cliente: ciclo de 40 formas distintas com
+  limite 32 dos dois lados sem nenhuma recusa, reenvio completo da
+  forma esquecida, LRU renovando a forma usada, formas do sistema
+  sob o mesmo limite e regressao de posicao/visibilidade.
+  Pendente de maquina real: a leitura do cursor do sistema por
+  plataforma (a fonte injetavel), como ja estava.
