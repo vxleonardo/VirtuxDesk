@@ -52,6 +52,18 @@ O que este módulo faz:
   fim da sessão esvazia a lista de arquivos do par. Sem a fábrica,
   vale o comportamento antigo: só o tipo clipboard simples, pelo
   callback ao_receber_clipboard.
+- transferência de arquivos ligada de verdade (ESPEC-03 §6): com a
+  fábrica de arquivos injetada no servidor, as mensagens
+  arquivo_inicio/arquivo_bloco/arquivo_confirmacao/
+  arquivo_cancelar do par só valem com a permissão de arquivo E o
+  serviço de arquivo assinado, e passam pelo GerenciadorArquivos
+  do transporte (trabalhos com blocos, confirmação por
+  deslocamento, retomada e cancelamento por trabalho); o sentido
+  host -> controlador sai por iniciar_envio_arquivo() /
+  proximo_bloco_arquivo() / cancelar_arquivo() (chamadas locais do
+  operador). Sem a fábrica, os quatro tipos recebem
+  arquivos_indisponivel e o tipo simples arquivo segue como antes
+  (só a permissão e o arquivo_ok).
 
 O que ele NÃO faz: não captura tela, não codifica vídeo de verdade
 (o encoder é injetável e o padrão só registra o codec escolhido), não
@@ -84,6 +96,10 @@ SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
 # Tipos de mensagem do serviço de clipboard (ESPEC-03 §5).
 TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
                    "clipboard_arquivos_limpar")
+
+# Tipos de mensagem da transferência de arquivos (ESPEC-03 §6).
+TIPOS_ARQUIVO = ("arquivo_inicio", "arquivo_bloco",
+                 "arquivo_confirmacao", "arquivo_cancelar")
 
 
 def hash_senha(senha):
@@ -247,6 +263,15 @@ class Sessao:
             except Exception:
                 self.clipboard = None
                 servidor.auditar("clipboard_indisponivel", sessao=self.id)
+        # GerenciadorArquivos desta conexão (ou None sem a fábrica
+        # do servidor): criado uma vez, trabalhos dos dois sentidos.
+        self.arquivos = None
+        if servidor.fabrica_arquivos is not None:
+            try:
+                self.arquivos = servidor.fabrica_arquivos(self)
+            except Exception:
+                self.arquivos = None
+                servidor.auditar("arquivos_indisponivel", sessao=self.id)
 
     # ---------- saída e auditoria ----------
     def _emitir(self, msg):
@@ -486,6 +511,8 @@ class Sessao:
             return [self._emitir({"tipo": "entrada_ok"})]
         if tipo in TIPOS_CLIPBOARD:
             return self._tratar_clipboard(msg, tipo)
+        if tipo in TIPOS_ARQUIVO:
+            return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
             if "arquivo" not in self.permissoes:
                 return self._erro("sem_permissao_arquivo")
@@ -509,6 +536,67 @@ class Sessao:
         if self.servidor.ao_receber_clipboard:
             self.servidor.ao_receber_clipboard(self, msg)
         return [self._emitir({"tipo": "clipboard_ok"})]
+
+    # ---------- transferência de arquivos (ESPEC-03 §6) ----------
+
+    def _tratar_arquivo(self, msg, tipo):
+        if "arquivo" not in self.permissoes:
+            return self._erro("sem_permissao_arquivo")
+        if "arquivo" not in self.servicos:
+            return self._erro("sem_assinatura_arquivo")
+        if self.arquivos is None:
+            return self._erro("arquivos_indisponivel")
+        try:
+            if tipo == "arquivo_inicio":
+                conf = self.arquivos.receber_inicio(msg)
+                return [self._emitir(conf)]
+            if tipo == "arquivo_bloco":
+                conf = self.arquivos.receber_bloco(msg)
+                return [self._emitir(conf)]
+            if tipo == "arquivo_confirmacao":
+                self.arquivos.receber_confirmacao(msg.get("id"), msg)
+                return []
+            self.arquivos.receber_cancelamento(msg)
+            return []
+        except Exception as exc:
+            return self._erro(str(exc) or "arquivo_recusado")
+
+    def _arquivos_local_ok(self):
+        return (self.estado == "ativa" and self.arquivos is not None
+                and "arquivo" in self.permissoes
+                and "arquivo" in self.servicos)
+
+    def iniciar_envio_arquivo(self, tid, caminho, tamanho, resumo=None):
+        """Chamada local do operador: começa o envio de um arquivo
+        do host pro controlador; devolve a mensagem de início."""
+        if not self._arquivos_local_ok():
+            return []
+        try:
+            return [self._emitir(self.arquivos.iniciar_envio(
+                tid, caminho, tamanho, resumo))]
+        except Exception as exc:
+            return self._erro(str(exc) or "arquivo_recusado")
+
+    def proximo_bloco_arquivo(self, tid):
+        """Chamada local do operador: próximo bloco do envio, ou
+        [] quando o trabalho já foi todo enviado."""
+        if not self._arquivos_local_ok():
+            return []
+        try:
+            bloco = self.arquivos.proximo_bloco(tid)
+        except Exception as exc:
+            return self._erro(str(exc) or "arquivo_recusado")
+        return [self._emitir(bloco)] if bloco is not None else []
+
+    def cancelar_arquivo(self, tid):
+        """Chamada local do operador: cancela um trabalho e avisa
+        o par pelo fio."""
+        if not self._arquivos_local_ok():
+            return []
+        try:
+            return [self._emitir(self.arquivos.cancelar(tid))]
+        except Exception as exc:
+            return self._erro(str(exc) or "arquivo_recusado")
 
     def observar_clipboard(self):
         """Chamada local do operador: mudança do clipboard do host
@@ -585,7 +673,8 @@ class ServidorSessao:
     """Orquestra as conexões atendidas e os serviços por conexão."""
 
     def __init__(self, config=None, ao_receber_entrada=None,
-                 ao_receber_clipboard=None, fabrica_clipboard=None):
+                 ao_receber_clipboard=None, fabrica_clipboard=None,
+                 fabrica_arquivos=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -596,6 +685,10 @@ class ServidorSessao:
         # (recriacao/captura/vd_clipboard.py); None = comportamento
         # antigo, só pelo callback acima.
         self.fabrica_clipboard = fabrica_clipboard
+        # fabrica_arquivos(sessao) -> GerenciadorArquivos do host
+        # (recriacao/transporte/vd_arquivos.py); None = os tipos da
+        # transferência recebem arquivos_indisponivel.
+        self.fabrica_arquivos = fabrica_arquivos
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
