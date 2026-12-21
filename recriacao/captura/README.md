@@ -192,6 +192,24 @@ rodada, fechando a frente.
   `VigiaPeriodico` solta tecla presa no laço com dormir injetável.
   Total desta frente: 22 verificações locais passaram.
 
+## Modo de teclado da sessão ligado na entrada (ESPEC-03 §4)
+
+- Auditoria: `vd_injecao_teclado.py` (mapa/traduzido/legado) existia
+  isolado, sem consumidor: `EntradaSessao` montava o `EventoTecla`
+  direto com código e caractere e a escolha do controlador nunca
+  chegava ao host.
+- Agora a mensagem `entrada` pode trazer `modo_teclado` no nível da
+  mensagem: o adaptador valida com `normalizar_modo`, guarda o modo
+  da conexão (persiste pras teclas seguintes) e passa cada evento
+  `tecla` por `traduzir()` — traduzido digita o imprimível como
+  texto e cai pro mapa em atalho/especial, legado injeta por
+  caractere com especiais por código, mapa exige o código físico.
+  Modo desconhecido recusa o evento inteiro sem trocar o modo
+  vigente; sem `modo_teclado`, o comportamento é o de sempre.
+  `visao()` expõe o modo. 27 verificações locais passaram, incluindo
+  o login completo cliente/servidor reais com a fábrica de entrada.
+  Pendente de máquina real: injeção de verdade no Windows do host.
+
 ## Backends POSIX/Android — o que está provado
 
 - Novo `vd_injecao_posix.py`: guardas de plataforma, coordenadas presas na tela, camada baixa injetavel falhando fechado, tecla/estado, fabrica por plataforma e Android recusando tecla fisica. 35 verificacoes locais passaram, incluindo interop com o ServicoEntrada real. Prova nativa fica pra maquina de cada plataforma.
