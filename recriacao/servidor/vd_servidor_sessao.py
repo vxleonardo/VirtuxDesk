@@ -1459,9 +1459,28 @@ class Sessao:
                 self.monitor_atual = indice
                 self.ver_todos = False
                 self._solicitar_quadro_chave(indice, "troca_monitor")
+                self._reenviar_cursor()
                 return [self._emitir({
                     "tipo": "exibicao_alterada", "monitor": m})]
         return self._erro("monitor_invalido")
+
+    def _reenviar_cursor(self):
+        """Pede ao produtor do cursor o reenvio da posição.
+
+        ESPEC-03 §8: na troca de monitor a posição é reenviada já
+        no referencial do novo monitor. Sem este pedido, o produtor
+        só emite quando o cursor muda e um cursor parado nunca era
+        reenviado pelo host. Sem produtor ou sem o método, nada é
+        fingido: o próximo passo do cursor segue a régua normal."""
+        metodo = getattr(self.cursor, "reenviar_posicao", None) \
+            if self.cursor is not None else None
+        if metodo is None:
+            return
+        try:
+            metodo()
+        except Exception:
+            self.servidor.auditar("cursor_reenvio_falhou",
+                                  sessao=self.id)
 
     def _trocar_fonte_video(self, msg):
         """Troca a fonte do serviço de vídeo (ESPEC-03 §1/§2).
