@@ -654,6 +654,17 @@ class Sessao:
                 servidor.auditar("bloqueio_tela_indisponivel",
                                  sessao=self.id)
 
+        # NotaSessaoHost desta conexão (ou None sem a fábrica
+        # do servidor): criada uma vez, morre com a sessão.
+        self.nota = None
+        if servidor.fabrica_nota is not None:
+            try:
+                self.nota = servidor.fabrica_nota(self)
+            except Exception:
+                self.nota = None
+                servidor.auditar("nota_indisponivel",
+                                 sessao=self.id)
+
         # TrocaLadoHost desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.troca_lado = None
@@ -1235,6 +1246,8 @@ class Sessao:
             return self._tratar_atencao(msg)
         if tipo == "bloquear_tela":
             return self._tratar_bloqueio_tela(msg)
+        if tipo in ("nota_pedir", "nota_sessao"):
+            return self._tratar_nota(msg)
         if tipo == "privacidade":
             return self._tratar_privacidade(msg)
         if tipo == "reiniciar":
@@ -1467,6 +1480,19 @@ class Sessao:
             return self._erro("bloqueio_tela_recusado")
         if respostas is None:
             return self._erro("bloqueio_tela_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
+
+    def _tratar_nota(self, msg):
+        if self.nota is None:
+            return self._erro("nota_indisponivel")
+        try:
+            respostas = self.nota.receber(msg)
+        except Exception:
+            return self._erro("nota_recusada")
+        if respostas is None:
+            return self._erro("nota_recusada")
         return [self._emitir(m) for m in respostas]
 
     # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
@@ -2393,6 +2419,9 @@ class Sessao:
                 "bloqueios_tela": (
                     self.bloqueio_tela.bloqueios if self.bloqueio_tela
                     is not None else None),
+                "nota": (
+                    self.nota.visao() if self.nota
+                    is not None else None),
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
@@ -2449,7 +2478,7 @@ class ServidorSessao:
                  ao_receber_chat=None, fabrica_chat=None,
                  fabrica_tunel=None, fabrica_bloqueio=None,
                  fabrica_troca_lado=None, fabrica_atencao=None,
-                 fabrica_bloqueio_tela=None,
+                 fabrica_bloqueio_tela=None, fabrica_nota=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2513,6 +2542,10 @@ class ServidorSessao:
         # None = o tipo bloquear_tela recebe
         # bloqueio_tela_indisponivel.
         self.fabrica_bloqueio_tela = fabrica_bloqueio_tela
+        # fabrica_nota(sessao) -> NotaSessaoHost do host
+        # (recriacao/servidor/vd_servidor_nota.py); None = os
+        # tipos nota_pedir/nota_sessao recebem nota_indisponivel.
+        self.fabrica_nota = fabrica_nota
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
