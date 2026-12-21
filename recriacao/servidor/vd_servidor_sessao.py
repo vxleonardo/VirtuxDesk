@@ -130,6 +130,17 @@ O que este módulo faz:
   resposta só depois que o backend aceita; aceito uma vez, o
   reinício não se desfaz ao tirar a permissão nem ao encerrar).
   Sem a fábrica, o tipo recebe reinicio_indisponivel.
+- elevação de privilégio ligada de verdade (ESPEC-02 §5.2 e
+  ESPEC-05 §3.7 item 1/§3.11/§6.5): com a fábrica de elevação
+  injetada no servidor, o tipo elevar só vale com a permissão
+  teclado e passa pela ElevacaoHost do servidor
+  (vd_servidor_elevacao.py: pedido sem credencial nenhuma — quem
+  confirma é a pessoa no aparelho, na caixa do sistema —, campo
+  com cara de segredo recusado, plataforma sem suporte ou programa
+  em modo portátil sem instalação recusa, resposta só depois que
+  o backend eleva; elevado uma vez, tirar a permissão ou encerrar
+  a sessão não desfaz). Sem a fábrica, o tipo recebe
+  elevacao_indisponivel.
 - opções de exibição ligadas de verdade (ESPEC-02 §5.2 e ESPEC-03
   §7): com a fábrica de opções injetada no servidor, o tipo opcoes
   passa pela OpcoesSessaoHost do servidor (vd_servidor_opcoes.py:
@@ -534,6 +545,17 @@ class Sessao:
                 servidor.auditar("reinicio_indisponivel",
                                  sessao=self.id)
 
+        # ElevacaoHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.elevacao = None
+        if servidor.fabrica_elevacao is not None:
+            try:
+                self.elevacao = servidor.fabrica_elevacao(self)
+            except Exception:
+                self.elevacao = None
+                servidor.auditar("elevacao_indisponivel",
+                                 sessao=self.id)
+
         # OpcoesSessaoHost desta conexão (ou None sem a fábrica
         # do servidor): criada uma vez, morre com a sessão.
         self.opcoes = None
@@ -861,6 +883,16 @@ class Sessao:
                 except Exception:
                     self.servidor.auditar("reinicio_ajuste_falhou",
                                           sessao=self.id)
+            if self.elevacao is not None \
+                    and "teclado" not in grade:
+                # Tirar o teclado não desfaz elevação já concedida;
+                # o ajuste só registra a fronteira no motor.
+                try:
+                    for msg in self.elevacao.ajustar_permissao(False):
+                        self._emitir(msg)
+                except Exception:
+                    self.servidor.auditar("elevacao_ajuste_falhou",
+                                          sessao=self.id)
             if self.impressora is not None \
                     and "impressora" not in grade:
                 # Tirar a permissão não cancela trabalho já aceito;
@@ -965,6 +997,8 @@ class Sessao:
             return self._tratar_privacidade(msg)
         if tipo == "reiniciar":
             return self._tratar_reinicio(msg)
+        if tipo == "elevar":
+            return self._tratar_elevacao(msg)
         if tipo == "opcoes":
             return self._tratar_opcoes(msg)
         if tipo == "resolucao":
@@ -1175,6 +1209,21 @@ class Sessao:
             return self._erro("reinicio_recusado")
         if respostas is None:
             return self._erro("reinicio_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- elevação de privilégio (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
+
+    def _tratar_elevacao(self, msg):
+        if "teclado" not in self.permissoes:
+            return self._erro("sem_permissao_teclado")
+        if self.elevacao is None:
+            return self._erro("elevacao_indisponivel")
+        try:
+            respostas = self.elevacao.receber(msg)
+        except Exception:
+            return self._erro("elevacao_recusada")
+        if respostas is None:
+            return self._erro("elevacao_recusada")
         return [self._emitir(m) for m in respostas]
 
     # ---------- opções de exibição (ESPEC-02 §5.2, ESPEC-03 §7) ----------
@@ -1705,6 +1754,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("reinicio_encerrar_falhou",
                                       sessao=self.id)
+        if self.elevacao is not None:
+            # Elevação já concedida não se desfaz no fim da sessão:
+            # ela é do processo do host, não da sessão.
+            try:
+                for msg in self.elevacao.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("elevacao_encerrar_falhou",
+                                      sessao=self.id)
         if self.opcoes is not None:
             # ESPEC-03 §7: opção de exibição morre com a sessão e o
             # espectador sai do QoS na hora.
@@ -1795,6 +1853,9 @@ class Sessao:
                 "reinicio_estado": (
                     self.reinicio.estado if self.reinicio
                     is not None else None),
+                "elevacao_estado": (
+                    self.elevacao.estado if self.elevacao
+                    is not None else None),
                 "opcoes": (
                     self.opcoes.visao() if self.opcoes
                     is not None else None),
@@ -1827,6 +1888,7 @@ class ServidorSessao:
                  ao_receber_chat=None, fabrica_chat=None,
                  fabrica_tunel=None, fabrica_bloqueio=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
+                 fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
                  fabrica_impressora=None, fabrica_audio=None,
                  fabrica_pastas=None,
@@ -1877,6 +1939,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_reinicio.py); None = o
         # tipo reiniciar recebe reinicio_indisponivel.
         self.fabrica_reinicio = fabrica_reinicio
+        # fabrica_elevacao(sessao) -> ElevacaoHost do host
+        # (recriacao/servidor/vd_servidor_elevacao.py); None = o
+        # tipo elevar recebe elevacao_indisponivel.
+        self.fabrica_elevacao = fabrica_elevacao
         # fabrica_opcoes(sessao) -> OpcoesSessaoHost do host
         # (recriacao/servidor/vd_servidor_opcoes.py); None = o
         # tipo opcoes recebe opcoes_indisponivel.
