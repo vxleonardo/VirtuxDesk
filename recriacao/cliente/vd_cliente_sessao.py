@@ -165,7 +165,8 @@ class ConfigCliente:
                  fabrica_clipboard=None, fabrica_arquivos=None,
                  fabrica_audio=None, fabrica_cursor=None,
                  fabrica_terminal=None, fabrica_chat=None,
-                 fabrica_gravacao=None, fabrica_tunel=None):
+                 fabrica_gravacao=None, fabrica_tunel=None,
+                 fabrica_bloqueio=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -213,6 +214,10 @@ class ConfigCliente:
         # (recriacao/cliente/vd_cliente_gravacao.py); None = gravacao
         # da sessao nao tratada, como antes.
         self.fabrica_gravacao = fabrica_gravacao
+        # fabrica_bloqueio(cliente) -> BloqueioRemoto do
+        # controlador (recriacao/cliente/vd_cliente_bloqueio.py);
+        # None = bloqueio do host nao e tratado, como antes.
+        self.fabrica_bloqueio = fabrica_bloqueio
         # fabrica_tunel(cliente) -> TunelRemoto do controlador
         # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
         # do host nao e tratado, como antes.
@@ -308,6 +313,16 @@ class ClienteSessao:
             except Exception:
                 self.tunel = None
                 self._registrar("tunel_indisponivel")
+
+        # BloqueioRemoto desta sessão (ou None sem a fábrica da
+        # configuração): criado uma vez, morre com a sessão.
+        self.bloqueio = None
+        if self.config.fabrica_bloqueio is not None:
+            try:
+                self.bloqueio = self.config.fabrica_bloqueio(self)
+            except Exception:
+                self.bloqueio = None
+                self._registrar("bloqueio_indisponivel")
 
         # GravadorSessao desta sessão (ou None sem a fábrica da
         # configuração): criado uma vez, morre com a sessão.
@@ -456,6 +471,11 @@ class ClienteSessao:
                 self.gravacao.encerrar()
             except Exception:
                 pass
+        if self.bloqueio is not None:
+            try:
+                self.bloqueio.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -529,6 +549,8 @@ class ClienteSessao:
             return self._receber_terminal(msg, tipo)
         if tipo in TIPOS_TUNEL:
             return self._receber_tunel(msg, tipo)
+        if tipo == "bloqueio_entrada":
+            return self._receber_bloqueio(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -942,6 +964,47 @@ class ClienteSessao:
             return []
         return [{"tipo": "tunel_fechar", "canal": cid}]
 
+    # ---------- bloqueio da entrada (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
+
+    def _receber_bloqueio(self, msg):
+        """Confirmação do bloqueio vinda do host: só com a
+        permissão efetiva e sempre pelo BloqueioRemoto (que valida
+        a forma e só muda o estado com a confirmação)."""
+        if "bloquear_entrada" not in self.permissoes:
+            return self._falhar("sem_permissao_bloquear_entrada")
+        if self.bloqueio is None:
+            return self._falhar("bloqueio_indisponivel")
+        resultado = self.bloqueio.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("bloqueio_confirmado",
+                            bloqueado=resultado.get("bloqueado"))
+        else:
+            self._registrar("bloqueio_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_bloqueio_entrada(self, bloquear):
+        """Pedido local: bloquear ou desbloquear a entrada local
+        do host. Só com a sessão ativa e a permissão efetiva; o
+        estado local só muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "bloquear_entrada" not in self.permissoes:
+            return self._falhar("sem_permissao_bloquear_entrada")
+        if not isinstance(bloquear, bool):
+            return self._falhar("bloqueio_invalido")
+        if self.bloqueio is not None:
+            self.bloqueio.marcar_pedido(bloquear)
+        return [{"tipo": "bloquear_entrada", "bloquear": bloquear}]
+
+    def visao_bloqueio(self):
+        """Estado confirmado do bloqueio pra interface desenhar,
+        ou None sem a fábrica de bloqueio."""
+        if self.bloqueio is None:
+            return None
+        return self.bloqueio.visao()
+
     # ---------- chat da sessão (ESPEC-01, ESPEC-05 §3.15) ----------
 
     def _receber_chat(self, msg):
@@ -1024,6 +1087,9 @@ class ClienteSessao:
                 "permissoes": list(self.permissoes),
                 "monitor": self.monitor_atual,
                 "ver_todos": self.ver_todos,
+                "entrada_bloqueada": (
+                    self.bloqueio.bloqueado if self.bloqueio
+                    is not None else None),
                 "servicos": sorted(self.servicos),
                 "quadros_recebidos": self.quadros_recebidos,
                 "quadros_ignorados": self.quadros_ignorados,
