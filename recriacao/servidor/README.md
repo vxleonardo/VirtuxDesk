@@ -1498,3 +1498,30 @@ fluxo completo host → cliente → resposta → confirmação; a ligação
 nos núcleos foi conferida por leitura e análise estática de
 sintaxe, sem executar o código baixado do repo. Pendente de
 máquina real: a caixa desenhada na interface de verdade.
+
+## Chamada de voz (conversa entre controlador e host)
+
+Feito (ciclo de 21/12/2026 05:32): a chamada de voz da sessão não
+existia em nenhum dos dois núcleos — busca zerada por voz/voice/
+chamada_voz nos núcleos de sessão do servidor e do cliente; o
+áudio que existia é o de reprodução (o som do host), não a
+conversa. `vd_servidor_voz.py` — `ChamadaVozHost`: o pedido do
+controlador (`chamada_voz_pedir`) deixa a chamada aguardando, a
+decisão da pessoa no aparelho sai por `aceitar_local()` /
+`recusar_local()` gerando `chamada_voz_estado` (ativa/recusada),
+e qualquer lado encerra — o controlador por
+`chamada_voz_encerrar`, o host por `encerrar_local()` — com o
+estado encerrada; uma chamada por vez, estados aguardando/ativa/
+recusada/encerrada, campo desconhecido ou com cara de segredo
+recusa sem mudar o estado. Ligada no `vd_servidor_sessao.py` com
+`fabrica_voz=`, pedido só com a sessão ativa, a permissão audio e
+o serviço de áudio assinado, pedidos locais
+`aceitar_chamada_voz_local()` / `recusar_chamada_voz_local()` /
+`encerrar_chamada_voz_local()` e a chamada encerrada junto com a
+sessão; sem a fábrica, `voz_indisponivel`. A visão só traz o
+estado e contadores. 47 verificações locais passaram nos dois
+módulos novos e na integração com login completo entre os
+núcleos reais (pedir → aceitar → ativa → encerrar, recusar, sem
+permissão, sem assinatura, sem fábrica, campo com segredo e
+regressão de test_delay). Pendente de máquina real: microfone e
+alto-falante de verdade e a captura/reprodução da voz.
