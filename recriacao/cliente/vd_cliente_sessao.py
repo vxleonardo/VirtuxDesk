@@ -90,6 +90,17 @@ O que este módulo faz:
   permissão efetiva e o serviço de áudio assinado; o fim da sessão
   drena a fila e fecha o tocador. Sem a fábrica, o tipo áudio
   segue desconhecido, como antes.
+- permissões atualizadas no meio da sessão (ESPEC-02 §5.2 e
+  ESPEC-03 §7): com a fábrica de permissões injetada na
+  configuração, a grade do login semeia as PermissoesRemotas do
+  cliente (vd_cliente_permissoes.py) e o tipo
+  permissoes_atualizadas que o host emite ao ajustar a grade na
+  ativa é validado por ela (nomes conhecidos, ordem canônica,
+  campo desconhecido ou com cara de segredo recusa sem mudar
+  nada) e copiado pra grade do núcleo — é essa grade que trava
+  teclado, clipboard, arquivo, terminal, túnel e o resto nas
+  verificações locais, então revogar e conceder valem na hora.
+  Sem a fábrica, o tipo recebe permissoes_indisponivel.
 
 - terminal da sessão ligado de verdade (ESPEC-01 §3.2 e ESPEC-02,
   TerminalAction/TerminalResponse): com a fábrica de terminal
@@ -325,6 +336,7 @@ class ConfigCliente:
                  fabrica_nota=None, fabrica_seguir=None,
                  fabrica_som=None, fabrica_mostrar_cursor=None,
                  fabrica_area_transferencia=None,
+                 fabrica_permissoes=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
                  fabrica_opcoes=None,
@@ -422,6 +434,11 @@ class ConfigCliente:
         # area_transferencia_indisponivel e
         # definir_area_transferencia() sai cru, como antes.
         self.fabrica_area_transferencia = fabrica_area_transferencia
+        # fabrica_permissoes(cliente) -> PermissoesRemotas do
+        # controlador (recriacao/cliente/vd_cliente_permissoes.py);
+        # None = o tipo permissoes_atualizadas recebe
+        # permissoes_indisponivel e a grade local fica a do login.
+        self.fabrica_permissoes = fabrica_permissoes
         # fabrica_atencao(cliente) -> AtencaoSeguraRemota do
         # controlador (recriacao/cliente/vd_cliente_atencao.py);
         # None = atenção segura do host nao e tratada, como antes.
@@ -658,6 +675,17 @@ class ClienteSessao:
             except Exception:
                 self.area_transferencia = None
                 self._registrar("area_transferencia_indisponivel")
+
+        # PermissoesRemotas desta sessão (ou None sem a fábrica):
+        # criada uma vez, semeada no login, morre com a sessão.
+        self.permissoes_remotas = None
+        if self.config.fabrica_permissoes is not None:
+            try:
+                self.permissoes_remotas = \
+                    self.config.fabrica_permissoes(self)
+            except Exception:
+                self.permissoes_remotas = None
+                self._registrar("permissoes_indisponivel")
 
         # NotaSessaoRemota desta sessão (ou None sem a fábrica
         # da configuração): criada uma vez, morre com a sessão.
@@ -923,6 +951,12 @@ class ClienteSessao:
         self.codec = codec
         self.chroma = msg.get("chroma")
         self.permissoes = list(msg.get("permissoes") or [])
+        if self.permissoes_remotas is not None:
+            try:
+                self.permissoes = self.permissoes_remotas \
+                    .definir_iniciais(self.permissoes)
+            except Exception:
+                self._registrar("permissoes_indisponivel")
         self.par_info = msg.get("par_info") or {}
         self.monitores = list(self.par_info.get("monitores") or [])
         self.monitor_atual = (self.monitores[0].get("indice", 0)
@@ -999,6 +1033,11 @@ class ClienteSessao:
         if self.area_transferencia is not None:
             try:
                 self.area_transferencia.encerrar_sessao()
+            except Exception:
+                pass
+        if self.permissoes_remotas is not None:
+            try:
+                self.permissoes_remotas.encerrar_sessao()
             except Exception:
                 pass
         if self.nota is not None:
@@ -1161,6 +1200,8 @@ class ClienteSessao:
             return self._receber_mostrar_cursor(msg)
         if tipo == "clipboard_estado":
             return self._receber_area_transferencia(msg)
+        if tipo == "permissoes_atualizadas":
+            return self._receber_permissoes_atualizadas(msg)
         if tipo == "nota_sessao":
             return self._receber_nota(msg)
         if tipo == "privacidade_estado":
@@ -2052,6 +2093,28 @@ class ClienteSessao:
                             motivo=resultado.get("motivo"))
         return []
 
+    def _receber_permissoes_atualizadas(self, msg):
+        # Ajuste de grade do host no meio da sessão: validado
+        # pelas PermissoesRemotas e copiado pra grade do núcleo,
+        # que é a que as travas locais consultam.
+        if self.permissoes_remotas is None:
+            return self._falhar("permissoes_indisponivel")
+        resultado = self.permissoes_remotas.tratar(msg)
+        if resultado.get("ok"):
+            self.permissoes = list(resultado.get("permissoes") or [])
+            self._registrar("permissoes_atualizadas",
+                            ganhas=resultado.get("ganhas"),
+                            perdidas=resultado.get("perdidas"))
+        else:
+            self._registrar("permissoes_recusadas",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def visao_permissoes(self):
+        if self.permissoes_remotas is None:
+            return None
+        return self.permissoes_remotas.visao()
+
     def definir_mostrar_cursor(self, visivel):
         if not self._exigir_ativa():
             self._falhar("sessao_nao_ativa")
@@ -2878,6 +2941,9 @@ class ClienteSessao:
                 "pastas": (
                     self.pastas.visao() if self.pastas
                     is not None else None),
+                "permissoes_remotas": (
+                    self.permissoes_remotas.visao()
+                    if self.permissoes_remotas is not None else None),
                 "voz": (
                     self.voz.resumo() if self.voz
                     is not None else None),
