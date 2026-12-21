@@ -55,6 +55,11 @@ try:
 except ImportError:  # módulo vizinho indisponível: pedido é recusado
     RespostaEnderecoLocal = None
 
+try:
+    from vd_encontro_proxy_http import ProxyHttpCliente
+except ImportError:  # módulo vizinho indisponível: pedido é recusado
+    ProxyHttpCliente = None
+
 __all__ = [
     "ClienteEncontro",
     "ErroEncontro",
@@ -217,6 +222,15 @@ class ClienteEncontro:
             else None
         )
         self.motivo_endereco_local: Optional[str] = None
+        # Proxy HTTP (§5.1): pedido HttpProxyRequest sai validado e a
+        # resposta HttpProxyResponse só entra casada com um pedido
+        # pendente, pela regra de vd_encontro_proxy_http; sem o módulo
+        # vizinho, pedir levanta erro e a resposta é recusada.
+        self._proxy_http = (
+            ProxyHttpCliente() if ProxyHttpCliente is not None else None
+        )
+        self.resposta_http_proxy: Optional[dict] = None
+        self.motivo_http_proxy: Optional[str] = None
 
         self.alvo: Optional[str] = None
         self.tipo_conexao = "sessao"
@@ -552,6 +566,48 @@ class ClienteEncontro:
                     "recusados": 0, "substituidos": 0}
         return self._resposta_endereco_local.resumo()
 
+    def pedir_http_proxy(self, metodo: str, caminho: str, *,
+                         cabecalhos=None, corpo=None) -> dict:
+        """Pede um serviço HTTP pela sinalização (HttpProxyRequest).
+
+        O pedido sai validado por vd_encontro_proxy_http (método da
+        lista, caminho relativo, sem cabeçalho de segredo) e fica
+        pendente até a HttpProxyResponse voltar com o mesmo
+        identificador. Pedido inválido levanta ErroEncontro e nada é
+        enviado. Vale em qualquer estado: é serviço da sinalização,
+        não passo da abertura de conexão.
+        """
+        if self._proxy_http is None:
+            raise ErroEncontro("proxy HTTP indisponível")
+        ok, motivo, mensagem = self._proxy_http.montar_pedido(
+            metodo, caminho, cabecalhos, corpo)
+        if not ok:
+            self.motivo_http_proxy = motivo
+            raise ErroEncontro(f"pedido HTTP recusado: {motivo}")
+        self.motivo_http_proxy = None
+        self._transporte.enviar(mensagem)
+        return mensagem
+
+    def _ao_http_proxy_response(self, mensagem: dict) -> None:
+        # Resposta do proxy HTTP vale em qualquer estado e não muda o
+        # estado: só entra casada com um pedido pendente deste cliente.
+        if self._proxy_http is None:
+            self.motivo_http_proxy = "proxy_indisponivel"
+            return
+        ok, motivo, resposta = self._proxy_http.aplicar(mensagem)
+        if ok:
+            self.resposta_http_proxy = resposta
+            self.motivo_http_proxy = None
+        else:
+            self.motivo_http_proxy = motivo
+
+    def proxy_http_resumo(self) -> dict:
+        """Contadores do proxy HTTP, sem caminho, cabeçalho ou corpo."""
+        if self._proxy_http is None:
+            return {"montados": 0, "pendentes": 0, "respondidos": 0,
+                    "recusados": 0}
+        return self._proxy_http.resumo()
+
     @property
     def candidatos_ice(self) -> list:
         """Candidatos ICE aceitos, na preferência host>srflx>prflx>relay."""
@@ -597,6 +653,9 @@ class ClienteEncontro:
             return
         if tipo == "pedir_endereco_local":
             self._ao_pedir_endereco_local(mensagem)
+            return
+        if tipo == "HttpProxyResponse":
+            self._ao_http_proxy_response(mensagem)
             return
         if self.estado is Estado.REGISTRANDO_CHAVE and tipo == "RegisterPkResponse":
             self._ao_register_pk_response(mensagem)
