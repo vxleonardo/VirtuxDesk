@@ -31,6 +31,11 @@ O que este módulo faz:
 - mantém o registro de serviços por conexão (vídeo, áudio, entrada,
   clipboard, exibição, arquivo, terminal) e distribui quadros de vídeo
   só pras conexões ativas inscritas naquele monitor;
+- distribui pacotes de áudio do host (ESPEC-03 §3 e §8): o áudio
+  viaja em serviço próprio, separado do vídeo, em pacotes curtos
+  com sequência própria; publicar_audio() entrega o pacote só pras
+  conexões ativas com a permissão de áudio E o serviço de áudio
+  assinado, sem misturar com o quadro de vídeo;
 - mede atraso com test_delay e troca de monitor validada contra a
   lista anunciada, devolvendo a nova geometria;
 - lista as sessões pro gerenciador de conexões (quem está conectado,
@@ -248,6 +253,7 @@ class Sessao:
         self.monitor_atual = 0
         self.servicos = set()
         self.quadros_recebidos = 0
+        self.pacotes_audio_recebidos = 0
         self._sal = None
         self._desafio = None
         self._pendente = None  # dados do login aguardando aprovação
@@ -639,6 +645,35 @@ class Sessao:
         self._emitir({"tipo": "quadro", "quadro": quadro})
         return True
 
+    def receber_audio(self, pacote):
+        """Entrega um pacote de áudio do host pra esta sessão.
+
+        Só vale com a sessão ativa, a permissão de áudio concedida e
+        o serviço de áudio assinado; a forma completa do pacote
+        (codec, taxa, canais, teto) quem confere é o tocador do
+        controlador — aqui só a forma mínima do fio: sequência
+        inteira não negativa e dados em hexadecimal."""
+        if self.estado != "ativa" or "audio" not in self.servicos:
+            return False
+        if "audio" not in self.permissoes:
+            return False
+        if not isinstance(pacote, dict):
+            return False
+        seq = pacote.get("sequencia")
+        if not isinstance(seq, int) or isinstance(seq, bool) or seq < 0:
+            return False
+        if not isinstance(pacote.get("dados_hex"), str) \
+                or not pacote.get("dados_hex"):
+            return False
+        msg = {"tipo": "audio"}
+        for campo in ("codec", "taxa", "canais", "sequencia",
+                      "dados_hex"):
+            if campo in pacote:
+                msg[campo] = pacote[campo]
+        self.pacotes_audio_recebidos += 1
+        self._emitir(msg)
+        return True
+
     def _encerrar(self, motivo):
         if self.estado == "encerrada":
             return []
@@ -712,6 +747,12 @@ class ServidorSessao:
         """Distribui um quadro pras sessões ativas inscritas nele."""
         return sum(1 for s in list(self.sessoes)
                    if s.receber_quadro(quadro))
+
+    def publicar_audio(self, pacote):
+        """Distribui um pacote de áudio do host pras sessões
+        ativas inscritas no serviço de áudio."""
+        return sum(1 for s in list(self.sessoes)
+                   if s.receber_audio(pacote))
 
     def listar_cm(self):
         return [s.visao_cm() for s in self.sessoes]
