@@ -231,3 +231,18 @@ servidor (`recriacao/servidor/README.md`). Validado localmente
 com 32 verificações junto do servidor de sessão real. Falta só a
 prova com o clipboard de verdade do sistema na máquina do
 prestador.
+
+## Transferência de arquivos ligada nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-03 §6): o GerenciadorArquivos
+do transporte existia pronto, mas nenhum núcleo de sessão levava as
+mensagens dele — aqui, `arquivo_inicio` vindo do host caía em
+`tipo_desconhecido` e o servidor só respondia `arquivo_ok` pro tipo
+simples. A ligação completa (fábrica injetável
+`ConfigCliente(fabrica_arquivos=...)`, permissão + serviço assinado,
+saída por `iniciar_envio_arquivo()` / `proximo_bloco_arquivo()` /
+`cancelar_arquivo()`) está descrita na seção de mesmo nome do
+README do servidor (`recriacao/servidor/README.md`). Validado
+localmente com 26 verificações junto do servidor de sessão real.
+Falta só a prova com disco e rede de verdade na máquina do
+prestador.
