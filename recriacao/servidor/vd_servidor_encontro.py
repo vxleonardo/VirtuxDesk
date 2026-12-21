@@ -141,6 +141,11 @@ except ImportError:  # módulo vizinho indisponível: sem ConfigUpdate
     ConfiguracaoEncontro = None
 
 try:
+    from vd_servidor_software_update import AnuncioSoftwareUpdate
+except ImportError:  # módulo vizinho indisponível: sem SoftwareUpdate
+    AnuncioSoftwareUpdate = None
+
+try:
     from vd_servidor_rele_oferta import OfertasRele
 except ImportError:  # módulo vizinho indisponível: sem trava de oferta
     OfertasRele = None
@@ -269,7 +274,8 @@ class ServidorEncontro:
                  canal_assinar=None, fabrica_canal=None,
                  ofertas_rele=None, rele_sugerido=None,
                  distribuidor_rele=None, saude=None,
-                 config_update=None, servidores_encontro=None):
+                 config_update=None, servidores_encontro=None,
+                 software_update=None, anuncio_software=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -343,6 +349,16 @@ class ServidorEncontro:
         if servidores_encontro is not None and \
                 self.config_update is not None:
             self.config_update.definir(servidores_encontro)
+        # SoftwareUpdate (§5.1, injetável): aceita um
+        # AnuncioSoftwareUpdate pronto (ou dublê com mensagem());
+        # anuncio_software=(versao, endereco) define na hora. Sem
+        # definição, nenhum anúncio sai; sem o módulo vizinho, idem.
+        if software_update is None and AnuncioSoftwareUpdate is not None:
+            software_update = AnuncioSoftwareUpdate()
+        self.software_update = software_update
+        if anuncio_software is not None and \
+                self.software_update is not None:
+            self.software_update.definir(*anuncio_software)
         # Canal cifrado com o aparelho (injetável): `canal_assinar` é
         # o assinador da chave de identidade do servidor sobre a
         # mensagem canônica da troca; `fabrica_canal` devolve um canal
@@ -564,6 +580,12 @@ class ServidorEncontro:
         aparelho.ultimo_visto = time.monotonic()
         return {"tipo": "presenca_ok",
                 "expira_em_segundos": int(self.ttl_presenca)}
+
+    def anuncio_software_update(self):
+        """Mensagem SoftwareUpdate definida, ou None sem anúncio."""
+        if self.software_update is None:
+            return None
+        return self.software_update.mensagem()
 
     def verificar_saude(self, mensagem):
         """Saúde da conexão de sinalização (ESPEC-02 §3.5).
@@ -906,6 +928,13 @@ class ServidorEncontro:
                     if resposta.get("resultado") == "ok":
                         aparelho = self.aparelhos[str(mensagem.get("id"))]
                     await self.enviar(escritor, resposta)
+                    if resposta.get("resultado") == "ok":
+                        # SoftwareUpdate (§5.1): registro feito, o
+                        # anúncio de nova versão (se definido) vai
+                        # logo atrás, na mesma conexão.
+                        anuncio = self.anuncio_software_update()
+                        if anuncio is not None:
+                            await self.enviar(escritor, anuncio)
                     continue
                 if tipo == "verificacao_saude":
                     # Saúde da conexão vale antes do registro e não
