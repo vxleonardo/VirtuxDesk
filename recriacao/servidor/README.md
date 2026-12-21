@@ -1222,3 +1222,37 @@ verificações locais junto do cliente, do codificador e do
 decodificador reais. Pendente de máquina real: ver o quadro
 forçado chegar com o encoder de verdade (libvpx/FFmpeg) na
 máquina do prestador.
+
+## Gravação automática do host ligada no núcleo (ESPEC-03 §1 passo 5 e §7, ESPEC-02 §5.2)
+
+Feito (ciclo de 21/12/2026 02:02): a ESPEC-03 §7 separa
+"gravar a sessão (lado controlador)" — que já existia — da
+"gravação automática de sessões recebidas (lado host)", com o
+host permitindo ou não pela permissão `gravacao`. O núcleo do
+host não tinha nada disso: a permissão existia na grade dos
+dois lados, mas o `ServidorSessao` não tinha fábrica, não
+gravava quadro nenhum e o controlador nunca ficava sabendo
+que o host estava gravando. Novo
+`recriacao/servidor/vd_servidor_gravacao.py` (original, da
+spec): `GravacaoHost` com backend injetável (`iniciar`/
+`gravar`/`fechar`), padrão `BackendGravacaoSimulada` em
+dry-run honesto (conta pacotes e bytes, `arquivo` None — a
+muxagem pra WebM é do FFmpeg/libvpx na máquina do aparelho,
+atrás desta fronteira). Com `fabrica_gravacao=` no servidor e
+a fábrica criando com `automatica` ligada, a gravação começa
+sozinha na ativação da sessão quando a permissão `gravacao`
+foi concedida, grava cada quadro que `receber_quadro()` aceita
+distribuir (mesma régua de fonte/monitor; quadro inválido,
+vazio, acima de 16 MB, com codec divergente, seq repetida/
+atrasada ou campo com cara de segredo é recusado e contado;
+buraco de seq é contado) e avisa o controlador pelo tipo
+`gravacao_host_estado` ao começar e ao parar (parada com
+pacotes e bytes finais). Tirar a permissão para na hora;
+devolver não religa — o operador retoma por
+`retomar_gravacao_local()` e para por `parar_gravacao_local()`;
+o fim da sessão fecha o backend e emite os totais.
+`visao_cm()` traz `gravacao_host` (estado, codec, contadores
+e modo, sem dado de quadro). Sem a fábrica, nenhuma gravação
+de host acontece. Validado com 50 verificações locais junto
+do cliente real. Pendente de máquina real: backend que grava
+e muxa pra WebM de verdade na máquina do Leozera.
