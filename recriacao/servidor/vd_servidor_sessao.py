@@ -711,6 +711,17 @@ class Sessao:
                 servidor.auditar("monitor_qualidade_indisponivel",
                                  sessao=self.id)
 
+        # RolagemHost desta conexão (ou None sem a fábrica
+        # do servidor): criada uma vez, morre com a sessão.
+        self.rolagem = None
+        if servidor.fabrica_rolagem is not None:
+            try:
+                self.rolagem = servidor.fabrica_rolagem(self)
+            except Exception:
+                self.rolagem = None
+                servidor.auditar("rolagem_indisponivel",
+                                 sessao=self.id)
+
         # NotaSessaoHost desta conexão (ou None sem a fábrica
         # do servidor): criada uma vez, morre com a sessão.
         self.nota = None
@@ -1309,6 +1320,8 @@ class Sessao:
             return self._tratar_seguir(msg)
         if tipo == "som_definir":
             return self._tratar_som(msg)
+        if tipo == "rolagem_definir":
+            return self._tratar_rolagem(msg)
         if tipo == "cursor_mostrar_definir":
             return self._tratar_mostrar_cursor(msg)
         if tipo in ("monitor_qualidade_definir",
@@ -1604,6 +1617,22 @@ class Sessao:
             return self._erro("som_recusado")
         if respostas is None:
             return self._erro("som_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- estilo de rolagem (ESPEC-05 §3.5/§3.10) ----------
+
+    def _tratar_rolagem(self, msg):
+        # Item "Estilo de rolagem" do menu de exibição do
+        # controlador: só pelo RolagemHost — sem a fábrica,
+        # rolagem_indisponivel.
+        if self.rolagem is None:
+            return self._erro("rolagem_indisponivel")
+        try:
+            respostas = self.rolagem.receber(msg)
+        except Exception:
+            return self._erro("rolagem_recusado")
+        if respostas is None:
+            return self._erro("rolagem_recusado")
         return [self._emitir(m) for m in respostas]
 
     # ---------- monitor de qualidade (ESPEC-05 §3.10) ----------
@@ -2506,6 +2535,14 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("mostrar_cursor_encerrar_falhou",
                                       sessao=self.id)
+        if self.rolagem is not None:
+            # ESPEC-05 §3.5/§3.10: o estilo de rolagem morre com
+            # a sessão — volta pro padrão (automática, 100).
+            try:
+                self.rolagem.encerrar_sessao()
+            except Exception:
+                self.servidor.auditar("rolagem_encerrar_falhou",
+                                      sessao=self.id)
         if self.monitor_qualidade is not None:
             # ESPEC-05 §3.10: a sobreposição morre com a sessão.
             try:
@@ -2681,6 +2718,9 @@ class Sessao:
                     self.monitor_qualidade.visao()
                     if self.monitor_qualidade
                     is not None else None),
+                "rolagem": (
+                    self.rolagem.visao() if self.rolagem
+                    is not None else None),
                 "area_transferencia": (
                     self.area_transferencia.visao()
                     if self.area_transferencia
@@ -2746,6 +2786,7 @@ class ServidorSessao:
                  fabrica_mostrar_cursor=None,
                  fabrica_area_transferencia=None,
                  fabrica_monitor_qualidade=None,
+                 fabrica_rolagem=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2838,6 +2879,10 @@ class ServidorSessao:
         # monitor_qualidade_* recebem
         # monitor_qualidade_indisponivel.
         self.fabrica_monitor_qualidade = fabrica_monitor_qualidade
+        # fabrica_rolagem(sessao) -> RolagemHost do host
+        # (recriacao/servidor/vd_servidor_rolagem.py); None = o
+        # tipo rolagem_definir recebe rolagem_indisponivel.
+        self.fabrica_rolagem = fabrica_rolagem
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
