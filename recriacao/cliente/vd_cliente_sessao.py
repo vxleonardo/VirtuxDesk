@@ -251,6 +251,9 @@ class ClienteSessao:
         self.monitores = []
         self.monitor_atual = None
         self.ver_todos = False
+        self.cameras = []
+        self.fonte_video = "monitor"
+        self.camera_atual = None
         self.servicos = set()
         self.quadros_recebidos = 0
         self.quadros_ignorados = 0
@@ -463,6 +466,9 @@ class ClienteSessao:
         self.monitores = list(self.par_info.get("monitores") or [])
         self.monitor_atual = (self.monitores[0].get("indice", 0)
                               if self.monitores else 0)
+        self.cameras = list(self.par_info.get("cameras") or [])
+        self.fonte_video = "monitor"
+        self.camera_atual = None
         self.estado = "ativa"
         self._esperando_desde = None
         self._registrar("sessao_ativa", codec=codec)
@@ -529,6 +535,8 @@ class ClienteSessao:
             return self._receber_quadro(msg.get("quadro") or {})
         if tipo == "test_delay_resposta":
             return self._receber_test_delay(msg)
+        if tipo == "fonte_video_alterada":
+            return self._receber_fonte_video(msg)
         if tipo == "exibicao_alterada":
             monitor = msg.get("monitor") or {}
             if monitor.get("indice") == "todos" and self.monitores:
@@ -775,8 +783,75 @@ class ClienteSessao:
             return []
         return self.clipboard.anunciar_arquivos(caminhos)
 
+    def _receber_fonte_video(self, msg):
+        """Confirmação da troca de fonte de vídeo (ESPEC-03 §1/§2).
+
+        O estado local só muda com fonte e índice que o host
+        anunciou no login; confirmação desconhecida é ignorada sem
+        mudar nada."""
+        fonte = msg.get("fonte")
+        indice = msg.get("indice")
+        if fonte == "camera":
+            if any(c.get("indice") == indice for c in self.cameras):
+                self.fonte_video = "camera"
+                self.camera_atual = indice
+                self.ver_todos = False
+                self._registrar("fonte_video_alterada",
+                                fonte="camera", camera=indice)
+            return []
+        if fonte == "monitor":
+            if any(m.get("indice") == indice for m in self.monitores):
+                self.fonte_video = "monitor"
+                self.camera_atual = None
+                self.monitor_atual = indice
+                self.ver_todos = False
+                self._registrar("fonte_video_alterada",
+                                fonte="monitor", monitor=indice)
+            return []
+        return []
+
+    def trocar_fonte_video(self, fonte, indice=None):
+        """Pedido local: ver um monitor ou a câmera do aparelho.
+
+        Câmera exige a permissão efetiva `camera` e uma câmera
+        anunciada no login; sem isso o pedido nem sai daqui."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if fonte == "camera":
+            if "camera" not in self.permissoes:
+                self._falhar("sem_permissao_camera")
+                return []
+            if not any(c.get("indice") == indice for c in self.cameras):
+                self._falhar("camera_invalida")
+                return []
+            return [{"tipo": "trocar_fonte_video", "fonte": "camera",
+                     "indice": indice}]
+        if fonte == "monitor":
+            alvo = self.monitor_atual if indice is None else indice
+            if not any(m.get("indice") == alvo for m in self.monitores):
+                self._falhar("monitor_invalido")
+                return []
+            return [{"tipo": "trocar_fonte_video", "fonte": "monitor",
+                     "indice": alvo}]
+        self._falhar("fonte_video_invalida")
+        return []
+
     def _receber_quadro(self, quadro):
         if "video" not in self.servicos:
+            self.quadros_ignorados += 1
+            return []
+        if self.fonte_video == "camera":
+            if quadro.get("fonte") != "camera" or \
+                    quadro.get("camera", quadro.get("monitor")) \
+                    != self.camera_atual:
+                self.quadros_ignorados += 1
+                return []
+            self.quadros_recebidos += 1
+            if self.config.ao_receber_quadro:
+                self.config.ao_receber_quadro(quadro)
+            return []
+        if quadro.get("fonte") == "camera":
             self.quadros_ignorados += 1
             return []
         monitor_quadro = quadro.get("monitor", 0)
@@ -1159,6 +1234,8 @@ class ClienteSessao:
                 "permissoes": list(self.permissoes),
                 "monitor": self.monitor_atual,
                 "ver_todos": self.ver_todos,
+                "fonte_video": self.fonte_video,
+                "camera": self.camera_atual,
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
