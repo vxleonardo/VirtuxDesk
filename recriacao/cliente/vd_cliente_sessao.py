@@ -324,6 +324,7 @@ class ConfigCliente:
                  fabrica_atencao=None, fabrica_bloqueio_tela=None,
                  fabrica_nota=None, fabrica_seguir=None,
                  fabrica_som=None, fabrica_mostrar_cursor=None,
+                 fabrica_area_transferencia=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
                  fabrica_opcoes=None,
@@ -414,6 +415,13 @@ class ConfigCliente:
         # mostrar_cursor_indisponivel e definir_mostrar_cursor()
         # monta o pedido cru.
         self.fabrica_mostrar_cursor = fabrica_mostrar_cursor
+        # fabrica_area_transferencia(cliente) ->
+        # AreaTransferenciaRemota do controlador
+        # (recriacao/cliente/vd_cliente_area_transferencia.py);
+        # None = o tipo clipboard_estado recebe
+        # area_transferencia_indisponivel e
+        # definir_area_transferencia() sai cru, como antes.
+        self.fabrica_area_transferencia = fabrica_area_transferencia
         # fabrica_atencao(cliente) -> AtencaoSeguraRemota do
         # controlador (recriacao/cliente/vd_cliente_atencao.py);
         # None = atenção segura do host nao e tratada, como antes.
@@ -639,6 +647,17 @@ class ClienteSessao:
             except Exception:
                 self.mostrar_cursor = None
                 self._registrar("mostrar_cursor_indisponivel")
+
+        # AreaTransferenciaRemota desta sessão (ou None sem a
+        # fábrica): criada uma vez, morre com a sessão.
+        self.area_transferencia = None
+        if self.config.fabrica_area_transferencia is not None:
+            try:
+                self.area_transferencia = \
+                    self.config.fabrica_area_transferencia(self)
+            except Exception:
+                self.area_transferencia = None
+                self._registrar("area_transferencia_indisponivel")
 
         # NotaSessaoRemota desta sessão (ou None sem a fábrica
         # da configuração): criada uma vez, morre com a sessão.
@@ -977,6 +996,11 @@ class ClienteSessao:
                 self.mostrar_cursor.encerrar_sessao()
             except Exception:
                 pass
+        if self.area_transferencia is not None:
+            try:
+                self.area_transferencia.encerrar_sessao()
+            except Exception:
+                pass
         if self.nota is not None:
             try:
                 self.nota.encerrar_sessao()
@@ -1135,6 +1159,8 @@ class ClienteSessao:
             return self._receber_som(msg)
         if tipo == "cursor_mostrar_estado":
             return self._receber_mostrar_cursor(msg)
+        if tipo == "clipboard_estado":
+            return self._receber_area_transferencia(msg)
         if tipo == "nota_sessao":
             return self._receber_nota(msg)
         if tipo == "privacidade_estado":
@@ -1170,6 +1196,14 @@ class ClienteSessao:
         """Clipboard vindo do host: só com permissão efetiva e
         serviço assinado, e sempre pelo sincronizador (que valida,
         barra o eco pelo dono e escreve no clipboard local)."""
+        if self.area_transferencia is not None \
+                and self.area_transferencia.ativa is False:
+            return self._falhar("clipboard_desativado")
+        if self.area_transferencia is not None \
+                and self.area_transferencia.arquivos is False \
+                and tipo in ("clipboard_arquivos",
+                             "clipboard_arquivos_limpar"):
+            return self._falhar("clipboard_arquivos_desativado")
         if "clipboard" not in self.permissoes:
             return self._falhar("sem_permissao_clipboard")
         if "clipboard" not in self.servicos:
@@ -1343,6 +1377,9 @@ class ClienteSessao:
         """Mudança do clipboard local vira mensagens pro host, pela
         mesma régua (sessão ativa, permissão e serviço assinado)."""
         if not self._exigir_ativa() or self.clipboard is None:
+            return []
+        if self.area_transferencia is not None \
+                and self.area_transferencia.ativa is False:
             return []
         if ("clipboard" not in self.permissoes
                 or "clipboard" not in self.servicos):
@@ -2029,6 +2066,42 @@ class ClienteSessao:
         if self.mostrar_cursor is None:
             return None
         return self.mostrar_cursor.visao()
+
+    # ---------- área de transferência (ESPEC-05 §3.10) ----------
+
+    def _receber_area_transferencia(self, msg):
+        if self.area_transferencia is None:
+            return self._falhar("area_transferencia_indisponivel")
+        resultado = self.area_transferencia.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("area_transferencia_confirmada",
+                            ativa=resultado.get("ativa"),
+                            arquivos=resultado.get("arquivos"))
+        else:
+            self._registrar("area_transferencia_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_area_transferencia(self, ativa=None, arquivos=None):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.area_transferencia is not None:
+            pedido = self.area_transferencia.montar_definicao(
+                ativa=ativa, arquivos=arquivos)
+            self.area_transferencia.marcar_definicao()
+            return [pedido]
+        msg = {"tipo": "clipboard_definir"}
+        if ativa is not None:
+            msg["ativa"] = ativa
+        if arquivos is not None:
+            msg["arquivos"] = arquivos
+        return [msg]
+
+    def visao_area_transferencia(self):
+        if self.area_transferencia is None:
+            return None
+        return self.area_transferencia.visao()
 
     # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
 
