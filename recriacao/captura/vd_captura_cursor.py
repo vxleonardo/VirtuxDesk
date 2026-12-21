@@ -34,6 +34,13 @@ O que este módulo faz:
 - posição sai como `cursor_posicao` com sequência própria que só
   avança quando posição, monitor ou visibilidade mudam de verdade;
   mudança só de visibilidade sai como `cursor_visivel`;
+- na troca de monitor, quem chama pede `reenviar_posicao()` e o
+  próximo passo reenvia a posição atual como `cursor_posicao` nova
+  (sequência avançada), já no referencial do monitor novo, mesmo
+  sem o cursor ter se mexido (ESPEC-03 §8); sem esse reenvio, um
+  cursor parado depois da troca nunca era reenviado pelo host e o
+  controlador ficava com a posição no referencial do monitor
+  anterior até o mouse mexer de novo. Reenvios contados no resumo;
 - valida a forma nos mesmos limites do consumidor (dimensões de 1 a
   256, hotspot dentro da forma, pixels BGRA com o tamanho exato,
   nomes do sistema conhecidos) e recusa estado com campo com cara de
@@ -99,6 +106,8 @@ class CapturaCursorHost:
         self.formas_esquecidas = 0
         self._forma_atual = None
         self._posicao = None  # (x, y, monitor, visivel)
+        self._reenvio_pendente = False
+        self.reenvios_posicao = 0
         self._sequencia = 0
         self.emitidas = 0
         self.recusadas = {}
@@ -111,6 +120,16 @@ class CapturaCursorHost:
         while len(self._formas_enviadas) > self._limite_formas:
             self._formas_enviadas.popitem(last=False)
             self.formas_esquecidas += 1
+
+    def reenviar_posicao(self):
+        """Marca a posição atual pra ser reenviada no próximo passo.
+
+        Chamado pela sessão quando o monitor exibido troca
+        (ESPEC-03 §8): a posição sai de novo como `cursor_posicao`
+        com sequência nova, no referencial que a fonte ler nesse
+        passo (o monitor novo), mesmo que nada tenha mudado.
+        Pedidos repetidos antes do passo viram um reenvio só."""
+        self._reenvio_pendente = True
 
     def _contar_recusa(self, motivo):
         self.recusadas[motivo] = self.recusadas.get(motivo, 0) + 1
@@ -184,6 +203,8 @@ class CapturaCursorHost:
         visivel = estado.get("visivel", True)
         if not isinstance(visivel, bool):
             return self._contar_recusa("visibilidade_invalida")
+        reenviar = self._reenvio_pendente
+        self._reenvio_pendente = False
         mensagens = []
         forma = estado.get("forma")
         if forma is not None:
@@ -216,6 +237,15 @@ class CapturaCursorHost:
                                   "visivel": visivel,
                                   "sequencia": self._sequencia})
             self._posicao = atual
+        elif reenviar:
+            # ESPEC-03 §8: troca de monitor com o cursor parado —
+            # reenvia a mesma posição com sequência nova, já no
+            # referencial do monitor novo.
+            self._sequencia += 1
+            mensagens.append({"tipo": "cursor_posicao", "x": x, "y": y,
+                              "monitor": monitor, "visivel": visivel,
+                              "sequencia": self._sequencia})
+            self.reenvios_posicao += 1
         self.emitidas += len(mensagens)
         return mensagens
 
@@ -225,6 +255,7 @@ class CapturaCursorHost:
                 "formas_esquecidas": self.formas_esquecidas,
                 "formas_enviadas": len(self._formas_enviadas),
                 "forma_atual": self._forma_atual,
+                "reenvios_posicao": self.reenvios_posicao,
                 "sequencia": self._sequencia,
                 "recusadas": dict(self.recusadas),
                 "ultimo_erro": self.ultimo_erro}
