@@ -503,3 +503,28 @@ endereço. 23 verificações locais passaram nos dois módulos novos
 (este e o do servidor), com interoperabilidade servidor→cliente
 pelos núcleos reais. Pendente de máquina real: troca ICE de verdade
 na negociação WebRTC na máquina do Leozera.
+
+## Endereço local do lado controlado (FetchLocalAddr)
+
+`vd_encontro_endereco_local.py` — `RespostaEnderecoLocal`: o lado
+controlado do atalho de mesma rede da ESPEC-02 §4.2 passo 6. O
+servidor já pedia o endereço local (`pedir_endereco_local`) e já
+validava a resposta, mas nenhum módulo do cliente respondia: o aviso
+caía em mensagem inesperada no `ClienteEncontro`. O módulo valida o
+aviso de forma fechada (tipo exato, controlador diferente do próprio
+aparelho, pedido em texto até 64, tipo de conexão da lista da spec,
+campo desconhecido ou com cara de segredo recusado) e monta a
+resposta nos campos exatos que o servidor espera (`endereco_local`
+com `para`, `pedido` e `endereco_local`), com o endereço vindo de
+fonte injetável e conferido aqui também: só IP privado, loopback ou
+link-local de verdade, porta de 1 a 65535 — endereço público
+declarado como local é recusado e nada é respondido. Resposta certa
+consome o pedido; `resumo()` traz só contadores, sem endereço. O
+`ClienteEncontro` trata `pedir_endereco_local` em qualquer estado,
+sem mudar de estado (`fonte_endereco_local=`, recusa em
+`motivo_endereco_local`, contadores em `endereco_local_resumo()`);
+sem o módulo vizinho ou sem a fonte, nada é respondido. 24
+verificações locais passaram no módulo novo; a ligação no
+ClienteEncontro foi conferida por leitura e análise estática de
+sintaxe, sem executar o código baixado do repo. Pendente de máquina
+real: o atalho fechando pela LAN de verdade com dois aparelhos.
