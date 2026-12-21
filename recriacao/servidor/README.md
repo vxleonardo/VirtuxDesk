@@ -603,3 +603,29 @@ seguindo, troca com prova, reemissão e vencimento. Falta o
 integrador fazer a volta TCP/UDP do relé chamar `anexar` da guarda
 em vez do núcleo e a camada de pareamento distribuir as provas pela
 sinalização — registrado como pendência, sem fingir ligação.
+
+## Teste de NAT sob a troca Kx (21115)
+
+Arquivo: `vd_servidor_nat_canal.py` (biblioteca padrão), escrito do
+zero a partir da ESPEC-02 §3.4, §4.1 passo 3 e §5.1 e da auditoria do
+núcleo: o `TesteNatServidor` aceitava o pedido como dict em claro,
+sem a fronteira da troca de chaves — numa conexão do handler de
+21115, pedido e resposta (endereço público observado + classificação)
+viajariam em claro mesmo com o servidor oferecendo cifragem.
+`GuardaNatCanal(teste_nat, assinar=...)` fecha isso sem mudar o
+núcleo: cada `nova_conexao()` abre com `parametros()` (kx_parametros
+assinados de `vd_encontro_canal`), só aceita `kx_troca` em claro e
+daí em diante só atende pedido dentro do envelope lacrado de
+`vd_encontro_canal_volta`, com a resposta lacrada pelo mesmo canal.
+Pedido em claro antes ou depois da troca, envelope
+adulterado/repetido/fora de ordem e parâmetros repetidos recusam
+com motivo simples e nada chega ao núcleo. Sem `assinar`, não há
+cifragem pra oferecer: `oferece_cifragem` é False, `parametros()`
+falha fechado e a conexão atende em claro pelo núcleo, sem fingir
+proteção. O público continua sendo sempre o `endereco_observado`
+passado pelo handler, nunca o declarado. Validado localmente com
+21 verificações, incluindo troca completa dos dois lados,
+classificação lacrada, replay/adulteração recusados e regressão do
+modo claro. Falta o handler principal de 21115 criar uma conexão da
+guarda por conexão de rede — registrado como pendência, sem fingir
+ligação; prova com NAT e chave real fica pra máquina do prestador.
