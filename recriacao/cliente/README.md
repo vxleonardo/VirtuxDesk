@@ -526,3 +526,21 @@ None. Validado com 28 verificações locais junto do servidor
 real (pedido confirmado de ponta a ponta, sem confirmação e sem
 permissão recusados dos dois lados). Pendente de máquina real:
 ver o aparelho reiniciar e a sessão cair de verdade.
+
+## Opções de exibição ligadas nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:12): a `ConfigCliente` aceita
+`fabrica_opcoes=`, que cria as `OpcoesRemotas` de
+`vd_cliente_opcoes.py` (mesma validação do host; estado que só
+muda com a confirmação do host: pedido pendente não finge que
+já valeu, e sem confirmação o estado é desconhecido). O pedido
+local sai por `definir_opcoes(qualidade, fps, codec, croma)`,
+só com a sessão ativa; a resposta `opcoes_estado` do host
+passa pelo módulo, `visao_opcoes()` expõe o estado e
+`visao_local()` expõe `opcoes`; fechar a sessão volta o
+estado pra desconhecido. Sem a fábrica, `visao_opcoes()` é
+None e o pedido sai só com a forma montada, pra validação do
+host. Validado com 34 verificações locais junto do servidor
+real (pedido confirmado de ponta a ponta com parâmetros do
+QoS, recusas dos dois lados). Pendente de máquina real: ver a
+qualidade/FPS mudarem no vídeo de verdade.
