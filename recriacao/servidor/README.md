@@ -804,6 +804,42 @@ Agora o servidor distribui o áudio na mesma régua do vídeo:
   forma completa do pacote (codec, taxa, canais, teto) quem
   confere é o tocador do controlador.
 
+## Captura de áudio do host ligada no servidor de sessão
+
+Rodada de engenharia reversa (ESPEC-03 §3 e §8): a distribuição de
+áudio existia (`publicar_audio`), mas nenhum módulo do host produzia
+o pacote — não havia captura, codificação, sequência nem validação
+do lado controlado; o pacote nascia pronto em quem chamasse
+`publicar_audio()`. O produtor que faltava é
+`vd_servidor_audio.py`:
+
+- `CapturaAudioHost(fonte=..., codec=..., fabrica_codec=...)`: a
+  fonte injetável devolve taxa, canais e PCM int16 por passo; o
+  codec sai da fábrica injetável (OPUS sem fábrica falha fechado —
+  a libopus de verdade entra atrás dela na máquina do prestador) e
+  o CRU embutido (cabeçalho taxa/canais + PCM) é o mesmo formato que
+  o backend cru do tocador do cliente decodifica;
+- valida nos limites do consumidor (taxas da lista, 1 ou 2 canais,
+  PCM alinhado, pacote até 64 KiB, campo com cara de segredo
+  recusado), quadro vazio não vira pacote, a sequência só avança
+  quando um pacote sai e troca de formato no meio da sessão é
+  recusada; fonte ou backend que explode é contado em `resumo()`
+  e o passo devolve None sem derrubar o laço;
+- `ServidorSessao(..., fabrica_audio=...)` cria a captura uma vez
+  por sessão; `Sessao.passo_audio()` (chamada local do laço do
+  host) só entrega com a sessão ativa, a permissão de áudio e o
+  serviço de áudio assinado, pelo mesmo `receber_audio()` de
+  `publicar_audio()`; encerrar a sessão fecha a captura.
+  `ServidorSessao.passo_audio()` soma as mensagens de todas as
+  sessões; sem a fábrica, devolve 0 e `publicar_audio()` segue
+  como antes.
+
+Validado localmente com 27 verificações (unidade do produtor,
+interoperação CRU com o tocador real do cliente e áudio de ponta a
+ponta entre os núcleos reais da sessão). Falta só a prova com a
+captura de som de verdade (fonte de cada plataforma e libopus) na
+máquina do prestador.
+
 ## Cursor da sessão ligado nos dois núcleos
 
 Rodada de engenharia reversa (ESPEC-03 §3, §4 e §8): o cursor viaja
