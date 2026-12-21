@@ -18,7 +18,10 @@ O que este módulo faz:
   eventos do serviço moram aqui.
 - Forma do fio: ``{"tipo": "entrada", "evento": {...}}`` com
   ``evento["tipo_evento"]`` em ``mouse_mover``, ``mouse_botao``,
-  ``mouse_rolar``, ``tecla`` ou ``texto``. Inteiro precisa ser inteiro
+  ``mouse_rolar``, ``tecla``, ``texto``, ``toque`` ou ``caneta``.
+  Toque e caneta (TouchEvent/PointerDeviceEvent da ESPEC-02 §5.2)
+  não existiam: caíam em tipo desconhecido e eram recusados, mesmo
+  com a sessão ativa e a permissão de teclado valendo. Inteiro precisa ser inteiro
   (bool não vale), texto precisa ser texto, lista de modificadores/
   travas só com textos, e campo com cara de segredo em qualquer nível
   do evento recusa o evento inteiro antes de injetar qualquer coisa.
@@ -43,7 +46,9 @@ O que ele NÃO faz: não injeta de verdade (isso é do backend do
 from __future__ import annotations
 
 TIPOS_EVENTO = ("mouse_mover", "mouse_botao", "mouse_rolar",
-                "tecla", "texto")
+                "tecla", "texto", "toque", "caneta")
+
+FASES_TOQUE = ("iniciar", "mover", "encerrar", "cancelar")
 
 TETO_TEXTO = 4096
 
@@ -124,8 +129,9 @@ class EntradaSessao:
             return False
         # Import tardio do vizinho, como nos demais módulos da
         # captura: quem carrega decide a ordem do sys.path.
-        from vd_injecao import (ErroEntrada, EventoBotao, EventoMouse,
-                                EventoRolagem, EventoTecla)
+        from vd_injecao import (ErroEntrada, EventoBotao, EventoCaneta,
+                                EventoMouse, EventoRolagem, EventoTecla,
+                                EventoToque)
         try:
             if tipo == "mouse_mover":
                 x, y = evento.get("x", 0), evento.get("y", 0)
@@ -169,6 +175,40 @@ class EntradaSessao:
                     apertada=apertada, codigo=codigo.strip(),
                     caractere=caractere, modificadores=modificadores,
                     travas=travas))
+            if tipo == "toque":
+                identificador = evento.get("identificador")
+                fase = evento.get("fase")
+                x, y = evento.get("x", 0), evento.get("y", 0)
+                if not _inteiro(identificador) or identificador < 0:
+                    return False
+                if fase not in FASES_TOQUE:
+                    return False
+                if not (_inteiro(x) and _inteiro(y)):
+                    return False
+                return self.servico.toque_evento(EventoToque(
+                    identificador=identificador, fase=fase, x=x, y=y))
+            if tipo == "caneta":
+                x, y = evento.get("x", 0), evento.get("y", 0)
+                pressao = evento.get("pressao", 0)
+                apertada = evento.get("apertada", False)
+                inclinacao_x = evento.get("inclinacao_x", 0)
+                inclinacao_y = evento.get("inclinacao_y", 0)
+                borracha = evento.get("borracha", False)
+                if not all(_inteiro(v) for v in
+                           (x, y, pressao, inclinacao_x, inclinacao_y)):
+                    return False
+                if not isinstance(apertada, bool) \
+                        or not isinstance(borracha, bool):
+                    return False
+                if not 0 <= pressao <= 1000:
+                    return False
+                if not (-90 <= inclinacao_x <= 90
+                        and -90 <= inclinacao_y <= 90):
+                    return False
+                return self.servico.caneta_evento(EventoCaneta(
+                    x=x, y=y, pressao=pressao, apertada=apertada,
+                    inclinacao_x=inclinacao_x, inclinacao_y=inclinacao_y,
+                    borracha=borracha))
             # texto
             texto = evento.get("texto")
             if not isinstance(texto, str) or not texto \
