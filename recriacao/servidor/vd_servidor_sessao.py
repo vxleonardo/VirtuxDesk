@@ -147,6 +147,16 @@ O que este módulo faz:
   resposta só depois que o backend aplica, geometria anunciada
   atualizada e restauração da resolução original no fim da
   sessão). Sem a fábrica, o tipo recebe resolucao_indisponivel.
+- impressora remota ligada de verdade (ESPEC-02 §5.2): com a
+  fábrica de impressora injetada no servidor, o tipo imprimir só
+  vale com a permissão impressora e passa pela ImpressoraHost do
+  servidor (vd_servidor_impressora.py: documento só nome, formato
+  e cópias validados, impressora pedida precisa estar entre as
+  disponíveis do backend, campo com cara de segredo ou
+  desconhecido recusado, resposta só depois que o backend aceita;
+  aceito uma vez, o trabalho não se desfaz ao tirar a permissão
+  nem ao encerrar). Sem a fábrica, o tipo recebe
+  impressora_indisponivel.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -501,6 +511,17 @@ class Sessao:
                 servidor.auditar("resolucao_indisponivel",
                                  sessao=self.id)
 
+        # ImpressoraHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.impressora = None
+        if servidor.fabrica_impressora is not None:
+            try:
+                self.impressora = servidor.fabrica_impressora(self)
+            except Exception:
+                self.impressora = None
+                servidor.auditar("impressora_indisponivel",
+                                 sessao=self.id)
+
         # ConversaChat desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.chat = None
@@ -754,6 +775,16 @@ class Sessao:
                 except Exception:
                     self.servidor.auditar("reinicio_ajuste_falhou",
                                           sessao=self.id)
+            if self.impressora is not None \
+                    and "impressora" not in grade:
+                # Tirar a permissão não cancela trabalho já aceito;
+                # o ajuste só registra a fronteira no motor.
+                try:
+                    for msg in self.impressora.ajustar_permissao(False):
+                        self._emitir(msg)
+                except Exception:
+                    self.servidor.auditar("impressora_ajuste_falhou",
+                                          sessao=self.id)
             if self.terminal is not None and "terminal" not in grade:
                 # Tirar a permissão fecha os terminais na hora.
                 try:
@@ -837,6 +868,8 @@ class Sessao:
             return self._tratar_opcoes(msg)
         if tipo == "resolucao":
             return self._tratar_resolucao(msg)
+        if tipo == "imprimir":
+            return self._tratar_impressora(msg)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -1089,6 +1122,21 @@ class Sessao:
                     m["largura"] = resposta.get("largura")
                     m["altura"] = resposta.get("altura")
         return [self._emitir(m) for m in mensagens or []]
+
+    # ---------- impressora remota (ESPEC-02 §5.2) ----------
+
+    def _tratar_impressora(self, msg):
+        if "impressora" not in self.permissoes:
+            return self._erro("sem_permissao_impressora")
+        if self.impressora is None:
+            return self._erro("impressora_indisponivel")
+        try:
+            respostas = self.impressora.receber(msg)
+        except Exception:
+            return self._erro("impressora_recusada")
+        if respostas is None:
+            return self._erro("impressora_recusada")
+        return [self._emitir(m) for m in respostas]
 
     # ---------- clipboard da sessão (ESPEC-03 §5) ----------
 
@@ -1433,6 +1481,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("resolucao_encerrar_falhou",
                                       sessao=self.id)
+        if self.impressora is not None:
+            # Trabalho de impressão já aceito não se desfaz no fim
+            # da sessão: já está com o backend do aparelho.
+            try:
+                for msg in self.impressora.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("impressora_encerrar_falhou",
+                                      sessao=self.id)
         if self.audio_host is not None:
             # ESPEC-03 §3: no fim da sessão a captura de áudio do
             # host é fechada — nenhum pacote sai depois do fim.
@@ -1483,6 +1540,9 @@ class Sessao:
                 "resolucao": (
                     self.resolucao.visao() if self.resolucao
                     is not None else None),
+                "impressora": (
+                    self.impressora.visao() if self.impressora
+                    is not None else None),
                 "desde": self.criada_em}
 
 
@@ -1497,7 +1557,7 @@ class ServidorSessao:
                  fabrica_tunel=None, fabrica_bloqueio=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
-                 fabrica_audio=None):
+                 fabrica_impressora=None, fabrica_audio=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -1551,6 +1611,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_resolucao.py); None = o
         # tipo resolucao recebe resolucao_indisponivel.
         self.fabrica_resolucao = fabrica_resolucao
+        # fabrica_impressora(sessao) -> ImpressoraHost do host
+        # (recriacao/servidor/vd_servidor_impressora.py); None = o
+        # tipo imprimir recebe impressora_indisponivel.
+        self.fabrica_impressora = fabrica_impressora
         # fabrica_tunel(sessao) -> GerenciadorTuneis do host
         # (recriacao/servidor/vd_servidor_tunel.py); None = os
         # tipos de túnel recebem tunel_indisponivel.
