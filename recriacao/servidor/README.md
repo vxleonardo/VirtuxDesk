@@ -1412,3 +1412,21 @@ sem definição, `mensagem()` devolve None e nada é anunciado.
 endereco)` e, depois de um registro com resultado ok, envia o anúncio
 logo atrás da resposta, na mesma conexão. Sem o módulo vizinho, nenhum
 anúncio sai.
+
+## IceCandidate (roteamento de candidatos ICE)
+
+`vd_servidor_ice.py` — `RoteadorIce`: a regra do repasse de
+candidatos ICE da ESPEC-02 §4.4/§5.1 do lado do servidor. O servidor
+não interpreta o candidato: confere tipo e campos exatos (campo
+desconhecido ou com cara de segredo recusa), `de` igual ao remetente
+da conexão, destino diferente e presente, linha `candidate:` com
+tipo válido, duplicado e teto de 64 por par recusados e o marco de
+fim repassado uma vez. O `ServidorEncontro` aceita `roteador_ice=`
+e expõe `encaminhar_ice(remetente, mensagem)`: devolve a mensagem
+pronta pra entregar só ao aparelho `para` (sem o campo `para`), ou
+`ice_resposta` com o motivo (inclusive `alvo_offline`, sem guardar
+nada como entregue). Sem o módulo vizinho, responde
+`ice_indisponivel`. `resumo()` traz só contadores. 23 verificações
+locais passaram nos dois módulos novos (servidor e cliente), com
+interoperabilidade pelos núcleos reais. Pendente de máquina real:
+troca ICE de verdade na negociação WebRTC.
