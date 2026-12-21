@@ -1010,3 +1010,7 @@ verificações locais passaram (módulos puros e login completo
 dos dois núcleos reais). Pendente de máquina real: desativar
 o som no menu do programa de verdade e o áudio parar de
 chegar.
+
+## Mostrar cursor remoto (ESPEC-02 §5.2, ESPEC-05 §3.10)
+
+Novo `vd_cliente_mostrar_cursor.py` — `MostrarCursorRemoto`: `montar_definicao(visivel)` monta `{"tipo": "cursor_mostrar_definir", "visivel": ...}` só com booleano de verdade, `marcar_definicao()` só registra a saída e `tratar()` só muda o estado local com a confirmação `cursor_mostrar_estado` do host — é esse estado confirmado que o menu marca em "Mostrar cursor remoto". Forma inválida, campo extra ou segredo recusa sem mudar o estado; fechar a sessão limpa o pendente. Ligado no `vd_cliente_sessao.py` com `fabrica_mostrar_cursor=`, `definir_mostrar_cursor(visivel)` e `visao_mostrar_cursor()`; sem a fábrica, `mostrar_cursor_indisponivel` nas respostas e o pedido sai cru. 28 verificações locais passaram. Pendente de máquina real: ocultar/mostrar o cursor no programa de verdade.
