@@ -649,6 +649,38 @@ sequestro TCP/UDP recusado com o legítimo repassando, repasse nos
 dois sentidos e provas apagadas no fim. Falta só a prova com dois
 aparelhos de verdade na rede do prestador.
 
+## Distribuição das provas do relé pela sinalização
+
+Arquivo: `vd_servidor_rele_sinalizacao.py` (biblioteca padrão),
+escrito do zero a partir da ESPEC-02 §4.4 e da pendência das rodadas
+das 21:02 e 21:22: a guarda emitia as provas e as voltas guardadas
+já as exigiam, mas a sinalização não distribuía prova nenhuma — o
+`relay_entrar` do encontro montava os dois `relay_pareado` sem
+`prova_rele`, e o `PareamentoComProvas` do integrador não era
+chamado por caminho de sinalização nenhum (e, quando chamado,
+avisava o criador antes de existir prova). `DistribuidorProvasRele`
+é o adaptador da guarda no contrato que o encontro espera, e
+`ligar(encontro, guarda)` o instala no núcleo
+(`distribuidor_rele=` na montagem ou `definir_distribuidor_rele()`).
+Com ele ligado, o `relay_entrar` registra o pareamento pela guarda
+ANTES de avisar qualquer lado e cada `relay_pareado` leva só a
+prova daquele lado em `prova_rele` — a do criador sai pelo escritor
+dele (com o canal cifrado do encontro configurado, dentro do
+envelope lacrado) e a do segundo volta na resposta dele; a prova de
+um lado nunca aparece na mensagem do outro. Falha do registro falha
+o pareamento fechado: os dois lados recebem `relay_resposta` com
+`rele_prova_indisponivel`, nenhum pareado sai e o motivo fica em
+`ultimo_erro_distribuicao_rele`. Sem distribuidor, o pareamento
+segue como antes, sem prova. Com o distribuidor ligado, não use
+também o `PareamentoComProvas.entrar` sobre o mesmo encontro (ele
+registraria a sessão de novo). Validado localmente com 29
+verificações, incluindo cada lado recebendo só a própria prova, a
+prova conferindo com o resumo guardado pela guarda, as provas
+distribuídas anexando os dois lados na guarda (e a trocada
+recusada), a falha fechada pros dois lados e a regressão do
+pareamento sem distribuidor. Falta só a prova com dois aparelhos
+de verdade na rede do prestador.
+
 ## Volta de rede do teste de NAT (21115)
 
 Arquivo: `vd_servidor_nat_rede.py` (biblioteca padrão), escrito do
