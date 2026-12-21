@@ -586,6 +586,24 @@ pedido confirmado de ponta a ponta, recusas dos dois lados).
 Pendente de máquina real: ver o documento sair na impressora
 de verdade do aparelho.
 
+## Pastas do host ligadas nos dois núcleos
+
+Feito (ciclo de 21/12/2026 02:12): a `ConfigCliente` aceita
+`fabrica_pastas=`, que cria as `PastasRemotas` de
+`vd_cliente_pastas.py` (mesma validação do host). Os pedidos
+locais saem por `listar_pasta(caminho)`,
+`remover_pasta(caminho, confirmar=True)` e
+`renomear_pasta(caminho, novo_caminho)`, só com a sessão ativa,
+a permissão efetiva `arquivo` e o serviço de arquivo assinado;
+a resposta `pasta_estado` do host passa pelo módulo e o estado
+local (última listagem e última ação) só muda com a confirmação
+do host. `visao_local()` expõe `pastas`. Sem a fábrica, os
+pedidos recebem `pastas_indisponivel`. Validado com 22
+verificações locais junto do servidor real (login completo,
+listar/remover/renomear de ponta a ponta, regressão do
+test_delay). Pendente de máquina real: ver a pasta mudar no
+disco de verdade do aparelho.
+
 ## Display virtual ligado nos dois núcleos
 
 Feito (ciclo de 21/12/2026 01:42): a `ConfigCliente` aceita
