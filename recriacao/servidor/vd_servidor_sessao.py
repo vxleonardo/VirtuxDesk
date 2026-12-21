@@ -136,7 +136,7 @@ PERMISSOES_TODAS = (
 )
 
 SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
-            "arquivo", "terminal", "cursor", "chat")
+            "arquivo", "terminal", "cursor", "chat", "tunel")
 
 # Tipos de mensagem do serviço de clipboard (ESPEC-03 §5).
 TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
@@ -149,6 +149,9 @@ TIPOS_ARQUIVO = ("arquivo_inicio", "arquivo_bloco",
 # Tipos de mensagem do serviço de terminal (ESPEC-01 §3.2, ESPEC-02).
 TIPOS_TERMINAL = ("terminal_abrir", "terminal_dados",
                   "terminal_redimensionar", "terminal_fechar")
+
+# Tipos de mensagem do serviço de túnel (ESPEC-01 §3.2/§3.4, ESPEC-02).
+TIPOS_TUNEL = ("tunel_abrir", "tunel_dados", "tunel_fechar")
 
 # Tipos de mensagem do serviço de cursor (ESPEC-03 §3, §4 e §8).
 TIPOS_CURSOR = ("cursor_forma", "cursor_usar", "cursor_posicao",
@@ -357,6 +360,17 @@ class Sessao:
             except Exception:
                 self.terminal = None
                 servidor.auditar("terminal_indisponivel", sessao=self.id)
+
+        # GerenciadorTuneis desta conexão (ou None sem a fábrica
+        # do servidor): criado uma vez, canais desta sessão.
+        self.tunel = None
+        self.mensagens_tunel_enviadas = 0
+        if servidor.fabrica_tunel is not None:
+            try:
+                self.tunel = servidor.fabrica_tunel(self)
+            except Exception:
+                self.tunel = None
+                servidor.auditar("tunel_indisponivel", sessao=self.id)
 
         # ConversaChat desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
@@ -575,6 +589,13 @@ class Sessao:
                 except Exception:
                     self.servidor.auditar("entrada_ajuste_falhou",
                                           sessao=self.id)
+            if self.tunel is not None and "tunel" not in grade:
+                # Tirar a permissão fecha os canais na hora.
+                try:
+                    self.tunel.ajustar_permissao(False)
+                except Exception:
+                    self.servidor.auditar("tunel_ajuste_falhou",
+                                          sessao=self.id)
             if self.terminal is not None and "terminal" not in grade:
                 # Tirar a permissão fecha os terminais na hora.
                 try:
@@ -618,6 +639,13 @@ class Sessao:
                 except Exception:
                     self.servidor.auditar("terminal_fechar_falhou",
                                           sessao=self.id)
+            if servico == "tunel" and self.tunel is not None:
+                # Sem o serviço, nenhum dado chega: fecha tudo.
+                try:
+                    self.tunel.fechar_todos("assinatura_cancelada")
+                except Exception:
+                    self.servidor.auditar("tunel_fechar_falhou",
+                                          sessao=self.id)
             if servico == "entrada" and self.entrada is not None:
                 # Sem o serviço, nenhum "soltar" chega: solta agora.
                 try:
@@ -635,6 +663,8 @@ class Sessao:
             return self._tratar_clipboard(msg, tipo)
         if tipo in TIPOS_TERMINAL:
             return self._tratar_terminal(msg, tipo)
+        if tipo in TIPOS_TUNEL:
+            return self._tratar_tunel(msg, tipo)
         if tipo == "chat":
             return self._tratar_chat(msg)
         if tipo in TIPOS_ARQUIVO:
@@ -727,6 +757,41 @@ class Sessao:
             return []
         enviadas = [self._emitir(m) for m in mensagens or []]
         self.mensagens_terminal_enviadas += len(enviadas)
+        return enviadas
+
+    # ---------- túnel da sessão (ESPEC-01 §3.2/§3.4, ESPEC-02) ----------
+
+    def _tratar_tunel(self, msg, tipo):
+        if "tunel" not in self.permissoes:
+            return self._erro("sem_permissao_tunel")
+        if "tunel" not in self.servicos:
+            return self._erro("sem_assinatura_tunel")
+        if self.tunel is None:
+            return self._erro("tunel_indisponivel")
+        try:
+            respostas = self.tunel.receber(msg)
+        except Exception:
+            return self._erro("tunel_recusado")
+        if respostas is None:
+            return self._erro("tunel_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    def passo_tunel(self):
+        """Chamada local do laço do host: um passo das conexões de
+        túnel vira mensagens pro controlador (dados drenados e
+        fechamento de quem encerrou sozinho), só com a sessão
+        ativa e o serviço de túnel assinado. Sem gerenciador, []."""
+        if self.estado != "ativa" or self.tunel is None:
+            return []
+        if "tunel" not in self.servicos:
+            return []
+        try:
+            mensagens = self.tunel.passo()
+        except Exception:
+            self.servidor.auditar("tunel_falhou", sessao=self.id)
+            return []
+        enviadas = [self._emitir(m) for m in mensagens or []]
+        self.mensagens_tunel_enviadas += len(enviadas)
         return enviadas
 
     # ---------- clipboard da sessão (ESPEC-03 §5) ----------
@@ -937,6 +1002,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("terminal_encerrar_falhou",
                                       sessao=self.id)
+        if self.tunel is not None:
+            # ESPEC-01 §3.4: no fim da sessão nenhum canal de
+            # túnel fica aberto atrás do controlador.
+            try:
+                for msg in self.tunel.fechar_todos():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("tunel_encerrar_falhou",
+                                      sessao=self.id)
         if self.clipboard is not None:
             # ESPEC-03 §5: no fim da sessão a lista de arquivos do
             # clipboard é esvaziada também do lado do par.
@@ -972,7 +1046,8 @@ class ServidorSessao:
                  ao_receber_clipboard=None, fabrica_clipboard=None,
                  fabrica_arquivos=None, fabrica_cursor=None,
                  fabrica_entrada=None, fabrica_terminal=None,
-                 ao_receber_chat=None, fabrica_chat=None):
+                 ao_receber_chat=None, fabrica_chat=None,
+                 fabrica_tunel=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -1006,6 +1081,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_chat.py); None = chat só
         # pelo callback acima, ou chat_indisponivel sem ele.
         self.fabrica_chat = fabrica_chat
+        # fabrica_tunel(sessao) -> GerenciadorTuneis do host
+        # (recriacao/servidor/vd_servidor_tunel.py); None = os
+        # tipos de túnel recebem tunel_indisponivel.
+        self.fabrica_tunel = fabrica_tunel
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
@@ -1029,6 +1108,11 @@ class ServidorSessao:
         """Um passo de terminal em cada sessão ativa inscrita;
         devolve quantas mensagens de terminal saíram no total."""
         return sum(len(s.passo_terminal()) for s in list(self.sessoes))
+
+    def passo_tunel(self):
+        """Um passo de túnel em cada sessão ativa inscrita;
+        devolve quantas mensagens de túnel saíram no total."""
+        return sum(len(s.passo_tunel()) for s in list(self.sessoes))
 
     def publicar_quadro(self, quadro):
         """Distribui um quadro pras sessões ativas inscritas nele."""
