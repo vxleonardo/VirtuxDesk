@@ -50,6 +50,11 @@ try:
 except ImportError:  # módulo vizinho indisponível: candidato é recusado
     ColetorIceCandidate = None
 
+try:
+    from vd_encontro_endereco_local import RespostaEnderecoLocal
+except ImportError:  # módulo vizinho indisponível: pedido é recusado
+    RespostaEnderecoLocal = None
+
 __all__ = [
     "ClienteEncontro",
     "ErroEncontro",
@@ -159,6 +164,7 @@ class ClienteEncontro:
         gerar_uuid: Callable[[], str] = lambda: str(_uuid.uuid4()),
         ao_transitar: Optional[Callable[[Transicao], None]] = None,
         versao_programa: Optional[str] = None,
+        fonte_endereco_local=None,
     ) -> None:
         self._transporte = transporte
         self.meu_id = meu_id
@@ -201,6 +207,16 @@ class ClienteEncontro:
             else None
         )
         self.motivo_ice_recusado: Optional[str] = None
+        # Endereço local (§4.2 passo 6): como controlado, o aviso
+        # pedir_endereco_local só é respondido com endereço mesmo
+        # local conferido por vd_encontro_endereco_local; sem o
+        # módulo vizinho ou sem a fonte do endereço, nada é respondido.
+        self._resposta_endereco_local = (
+            RespostaEnderecoLocal(fonte_endereco_local)
+            if RespostaEnderecoLocal is not None
+            else None
+        )
+        self.motivo_endereco_local: Optional[str] = None
 
         self.alvo: Optional[str] = None
         self.tipo_conexao = "sessao"
@@ -514,6 +530,28 @@ class ClienteEncontro:
         ok, motivo, _registro = self._coletor_ice.aplicar(mensagem)
         self.motivo_ice_recusado = None if ok else motivo
 
+    def _ao_pedir_endereco_local(self, mensagem: dict) -> None:
+        # Aviso do servidor vale em qualquer estado (este aparelho é
+        # o controlado do atalho) e não muda o estado: validado o
+        # pedido, a resposta endereco_local sai pelo transporte.
+        if self._resposta_endereco_local is None:
+            self.motivo_endereco_local = "resposta_indisponivel"
+            return
+        ok, motivo, resposta = self._resposta_endereco_local.responder(
+            mensagem, self.meu_id)
+        if ok:
+            self.motivo_endereco_local = None
+            self._transporte.enviar(resposta)
+        else:
+            self.motivo_endereco_local = motivo
+
+    def endereco_local_resumo(self) -> dict:
+        """Contadores do atalho de mesma rede, sem endereço."""
+        if self._resposta_endereco_local is None:
+            return {"pedidos": 0, "pendentes": 0, "respondidos": 0,
+                    "recusados": 0, "substituidos": 0}
+        return self._resposta_endereco_local.resumo()
+
     @property
     def candidatos_ice(self) -> list:
         """Candidatos ICE aceitos, na preferência host>srflx>prflx>relay."""
@@ -556,6 +594,9 @@ class ClienteEncontro:
             return
         if tipo == "IceCandidate":
             self._ao_ice_candidate(mensagem)
+            return
+        if tipo == "pedir_endereco_local":
+            self._ao_pedir_endereco_local(mensagem)
             return
         if self.estado is Estado.REGISTRANDO_CHAVE and tipo == "RegisterPkResponse":
             self._ao_register_pk_response(mensagem)
