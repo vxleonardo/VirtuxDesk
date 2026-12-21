@@ -35,6 +35,11 @@ O que este módulo faz:
   resposta, devolve o tempo de ida e volta pelo relógio injetável;
 - troca de monitor só pra índice anunciado pelo par; pedido fora da
   lista nem é enviado;
+- modo de teclado viaja na entrada (ESPEC-03 §4): enviar_entrada
+  aceita modo_teclado (mapa/traduzido/legado) e o põe na mensagem;
+  o host aplica a decisão do módulo de modos da captura ao injetar.
+  Modo fora da lista falha aqui (modo_teclado_desconhecido) e nada
+  sai. Sem o argumento, a mensagem é a de sempre.
 - entrada respeita o serviço assinado (ESPEC-03 §4): toque e caneta
   (ESPEC-02 §5.2) viajam no mesmo enviar_entrada, como evento com
   tipo_evento toque/caneta; enviar_entrada
@@ -258,6 +263,10 @@ CODECS_DECODIFICAR_PADRAO = ("VP9", "VP8", "AV1", "H264", "H265")
 
 SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
             "arquivo", "terminal", "cursor", "chat", "tunel")
+
+# Modos de teclado do controlador (ESPEC-03 §4), espelho da lista de
+# vd_injecao_teclado da captura: o host valida de novo ao receber.
+MODOS_TECLADO = ("mapa", "traduzido", "legado")
 
 # Tipos de mensagem do serviço de clipboard (ESPEC-03 §5).
 TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
@@ -1356,13 +1365,21 @@ class ClienteSessao:
         msg.update(campos)
         return [msg]
 
-    def enviar_entrada(self, evento):
+    def enviar_entrada(self, evento, modo_teclado=None):
         if "entrada" not in self.servicos:
             if not self._exigir_ativa():
                 return self._falhar("sessao_nao_ativa")
             return self._falhar("sem_assinatura_entrada")
-        return self._pedido_com_permissao("entrada",
-                                          {"evento": evento})
+        campos = {"evento": evento}
+        if modo_teclado is not None:
+            # ESPEC-03 §4: o modo de teclado (mapa/traduzido/legado)
+            # é escolha do controlador e viaja na mensagem de
+            # entrada; modo fora da lista nem sai daqui.
+            modo = str(modo_teclado or "").strip().lower()
+            if modo not in MODOS_TECLADO:
+                return self._falhar("modo_teclado_desconhecido")
+            campos["modo_teclado"] = modo
+        return self._pedido_com_permissao("entrada", campos)
 
     def enviar_clipboard(self, conteudo):
         return self._pedido_com_permissao("clipboard",
