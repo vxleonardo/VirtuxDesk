@@ -215,3 +215,19 @@ recalculando. 28 verificações passaram.
 Codec real do cliente validado localmente antes de subir: conversao I420->BGRA pura (preto/branco conferidos), dimensao impar e pixels divergentes recusados, comandos FFmpeg de video (libvpx) e audio (libopus/pcm_s16le), interop com o DecodificadorCliente e o TocadorAudioCliente reais via executor injetavel, padrao sem executor falhando fechado com zero entregues, codec desconhecido recusado e fechar idempotente nas duas fabricas. 16 verificacoes passaram. Prova com FFmpeg de verdade fica pra maquina do prestador.
 
 Superfície de textura validada localmente antes de subir: dry-run com ids locais, registrador injetável com registrar/entregar/marcar na ordem do TextureRegistry do Flutter, troca de dimensão desregistrando a antiga, fechar desregistrando e idempotente, segredo/pixels divergentes/destino inválido recusados, id inválido e registrador que explode fechando fechado, e interop com o RenderizadorCliente real (receber apresenta na superfície e fechar do renderizador fecha a superfície). 23 verificações passaram. Prova com o registro de texturas de verdade fica pra máquina do prestador.
+
+## Clipboard da sessão ligado nos dois núcleos
+
+Arquivo: `vd_cliente_sessao.py` (biblioteca padrão), escrito do
+zero a partir da ESPEC-03 §5 e da auditoria desta rodada: este
+cliente não tratava clipboard vindo do host (caía em
+`tipo_desconhecido`) e o `enviar_clipboard()` mandava o conteúdo
+cru, sem dono nem sequência — o `SincronizadorClipboard` da
+captura não era usado por nenhum dos núcleos de sessão. A ligação
+completa (fábrica injetável nos dois lados, régua de permissão +
+serviço assinado, anti-eco e limpeza da lista de arquivos no fim
+da sessão) está descrita na seção de mesmo nome do README do
+servidor (`recriacao/servidor/README.md`). Validado localmente
+com 32 verificações junto do servidor de sessão real. Falta só a
+prova com o clipboard de verdade do sistema na máquina do
+prestador.
