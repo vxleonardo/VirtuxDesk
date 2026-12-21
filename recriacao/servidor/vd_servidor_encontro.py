@@ -12,6 +12,11 @@ O que este servidor faz:
   com o endereço público observado na própria conexão;
 - presença com expiração: cada aparelho renova com batimentos e some da
   lista quando para de renovar;
+- verificação de saúde da conexão de sinalização (ESPEC-02 §3.5):
+  {"tipo": "verificacao_saude", "token": ...} recebe `saude_resposta`
+  com o mesmo token, vale antes e depois do registro e NÃO renova
+  presença — a regra mora em vd_servidor_saude.VerificacaoSaudeEncontro;
+  sem o módulo vizinho, responde saude_indisponivel;
 - consulta de presença de uma lista de IDs;
 - coordenação de furo de NAT: avisa o aparelho chamado, recebe a
   confirmação dele e libera os dois lados ao mesmo tempo, cada um com o
@@ -115,6 +120,11 @@ try:
     from vd_servidor_rede_local import AtalhoMesmaRede
 except ImportError:  # módulo vizinho indisponível: sem atalho de LAN
     AtalhoMesmaRede = None
+
+try:
+    from vd_servidor_saude import VerificacaoSaudeEncontro
+except ImportError:  # módulo vizinho indisponível: sem verificação de saúde
+    VerificacaoSaudeEncontro = None
 
 try:
     from vd_servidor_rele_oferta import OfertasRele
@@ -244,7 +254,7 @@ class ServidorEncontro:
                  verificar=None, teste_nat=None, rede_local=None,
                  canal_assinar=None, fabrica_canal=None,
                  ofertas_rele=None, rele_sugerido=None,
-                 distribuidor_rele=None):
+                 distribuidor_rele=None, saude=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -301,6 +311,12 @@ class ServidorEncontro:
         # Sem distribuidor, o pareamento segue sem prova, como antes.
         self.distribuidor_rele = distribuidor_rele
         self.ultimo_erro_distribuicao_rele = None
+        # Verificação de saúde da sinalização (ESPEC-02 §3.5,
+        # injetável; sem o módulo vizinho, o pedido responde
+        # saude_indisponivel, nunca um ok fingido).
+        if saude is None and VerificacaoSaudeEncontro is not None:
+            saude = VerificacaoSaudeEncontro()
+        self.saude = saude
         # Canal cifrado com o aparelho (injetável): `canal_assinar` é
         # o assinador da chave de identidade do servidor sobre a
         # mensagem canônica da troca; `fabrica_canal` devolve um canal
@@ -522,6 +538,17 @@ class ServidorEncontro:
         aparelho.ultimo_visto = time.monotonic()
         return {"tipo": "presenca_ok",
                 "expira_em_segundos": int(self.ttl_presenca)}
+
+    def verificar_saude(self, mensagem):
+        """Saúde da conexão de sinalização (ESPEC-02 §3.5).
+
+        Não exige registro e não renova presença: é prova de que a
+        conexão com o servidor está viva, com o token devolvido.
+        """
+        if self.saude is None:
+            return {"tipo": "saude_resposta",
+                    "resultado": "saude_indisponivel"}
+        return self.saude.responder(mensagem)
 
     def consultar(self, ids):
         online = {}
@@ -843,6 +870,12 @@ class ServidorEncontro:
                     if resposta.get("resultado") == "ok":
                         aparelho = self.aparelhos[str(mensagem.get("id"))]
                     await self.enviar(escritor, resposta)
+                    continue
+                if tipo == "verificacao_saude":
+                    # Saúde da conexão vale antes do registro e não
+                    # renova presença (ESPEC-02 §3.5).
+                    await self.enviar(escritor,
+                                      self.verificar_saude(mensagem))
                     continue
                 if aparelho is None:
                     await self.enviar(escritor,
