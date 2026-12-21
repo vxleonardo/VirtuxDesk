@@ -79,6 +79,19 @@ O que este módulo faz:
   sessão solta tudo que estava apertado. Sem a fábrica, vale o
   comportamento antigo: só a permissão e o callback
   ao_receber_entrada.
+- terminal da sessão ligado de verdade (ESPEC-01 §3.2 e
+  ESPEC-02, TerminalAction/TerminalResponse): com a fábrica de
+  terminal injetada no servidor, as mensagens terminal_abrir/
+  terminal_dados/terminal_redimensionar/terminal_fechar do par só
+  valem com a permissão de terminal E o serviço de terminal
+  assinado, e passam pelo GerenciadorTerminais do servidor
+  (vd_servidor_terminal.py: forma do fio, teto de terminais por
+  sessão, campo com cara de segredo recusado antes de tocar no
+  processo); a saída do processo sai por passo_terminal() (chamada
+  local do laço do host); tirar a permissão, cancelar a assinatura
+  ou encerrar a sessão fecha todos os terminais na hora. Sem a
+  fábrica, os quatro tipos recebem terminal_indisponivel — não
+  havia comportamento antigo de terminal pra preservar.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -124,6 +137,10 @@ TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
 # Tipos de mensagem da transferência de arquivos (ESPEC-03 §6).
 TIPOS_ARQUIVO = ("arquivo_inicio", "arquivo_bloco",
                  "arquivo_confirmacao", "arquivo_cancelar")
+
+# Tipos de mensagem do serviço de terminal (ESPEC-01 §3.2, ESPEC-02).
+TIPOS_TERMINAL = ("terminal_abrir", "terminal_dados",
+                  "terminal_redimensionar", "terminal_fechar")
 
 # Tipos de mensagem do serviço de cursor (ESPEC-03 §3, §4 e §8).
 TIPOS_CURSOR = ("cursor_forma", "cursor_usar", "cursor_posicao",
@@ -321,6 +338,16 @@ class Sessao:
             except Exception:
                 self.entrada = None
                 servidor.auditar("entrada_indisponivel", sessao=self.id)
+        # GerenciadorTerminais desta conexão (ou None sem a fábrica
+        # do servidor): criado uma vez, terminais desta sessão.
+        self.terminal = None
+        self.mensagens_terminal_enviadas = 0
+        if servidor.fabrica_terminal is not None:
+            try:
+                self.terminal = servidor.fabrica_terminal(self)
+            except Exception:
+                self.terminal = None
+                servidor.auditar("terminal_indisponivel", sessao=self.id)
 
     # ---------- saída e auditoria ----------
     def _emitir(self, msg):
@@ -528,6 +555,13 @@ class Sessao:
                 except Exception:
                     self.servidor.auditar("entrada_ajuste_falhou",
                                           sessao=self.id)
+            if self.terminal is not None and "terminal" not in grade:
+                # Tirar a permissão fecha os terminais na hora.
+                try:
+                    self.terminal.ajustar_permissao(False)
+                except Exception:
+                    self.servidor.auditar("terminal_ajuste_falhou",
+                                          sessao=self.id)
             self.servidor.auditar("permissoes_ajustadas",
                                   sessao=self.id,
                                   permissoes=list(grade))
@@ -557,6 +591,13 @@ class Sessao:
         if tipo == "cancelar_assinatura":
             servico = msg.get("servico")
             self.servicos.discard(servico)
+            if servico == "terminal" and self.terminal is not None:
+                # Sem o serviço, nenhum comando chega: fecha tudo.
+                try:
+                    self.terminal.fechar_todos("assinatura_cancelada")
+                except Exception:
+                    self.servidor.auditar("terminal_fechar_falhou",
+                                          sessao=self.id)
             if servico == "entrada" and self.entrada is not None:
                 # Sem o serviço, nenhum "soltar" chega: solta agora.
                 try:
@@ -572,6 +613,8 @@ class Sessao:
             return self._tratar_entrada(msg)
         if tipo in TIPOS_CLIPBOARD:
             return self._tratar_clipboard(msg, tipo)
+        if tipo in TIPOS_TERMINAL:
+            return self._tratar_terminal(msg, tipo)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -596,6 +639,42 @@ class Sessao:
         if self.servidor.ao_receber_entrada:
             self.servidor.ao_receber_entrada(self, msg)
         return [self._emitir({"tipo": "entrada_ok"})]
+
+    # ---------- terminal da sessão (ESPEC-01 §3.2, ESPEC-02) ----------
+
+    def _tratar_terminal(self, msg, tipo):
+        if "terminal" not in self.permissoes:
+            return self._erro("sem_permissao_terminal")
+        if "terminal" not in self.servicos:
+            return self._erro("sem_assinatura_terminal")
+        if self.terminal is None:
+            return self._erro("terminal_indisponivel")
+        try:
+            respostas = self.terminal.receber(msg)
+        except Exception:
+            return self._erro("terminal_recusado")
+        if respostas is None:
+            return self._erro("terminal_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    def passo_terminal(self):
+        """Chamada local do laço do host: um passo dos processos
+        de terminal vira mensagens pro controlador (saída drenada
+        e fechamento de quem encerrou sozinho), só com a sessão
+        ativa e o serviço de terminal assinado. Sem gerenciador,
+        []."""
+        if self.estado != "ativa" or self.terminal is None:
+            return []
+        if "terminal" not in self.servicos:
+            return []
+        try:
+            mensagens = self.terminal.passo()
+        except Exception:
+            self.servidor.auditar("terminal_falhou", sessao=self.id)
+            return []
+        enviadas = [self._emitir(m) for m in mensagens or []]
+        self.mensagens_terminal_enviadas += len(enviadas)
+        return enviadas
 
     # ---------- clipboard da sessão (ESPEC-03 §5) ----------
 
@@ -777,6 +856,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("entrada_encerrar_falhou",
                                       sessao=self.id)
+        if self.terminal is not None:
+            # ESPEC-02: no fim da sessão nenhum processo de
+            # terminal fica aberto atrás do controlador.
+            try:
+                for msg in self.terminal.fechar_todos():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("terminal_encerrar_falhou",
+                                      sessao=self.id)
         if self.clipboard is not None:
             # ESPEC-03 §5: no fim da sessão a lista de arquivos do
             # clipboard é esvaziada também do lado do par.
@@ -810,7 +898,7 @@ class ServidorSessao:
     def __init__(self, config=None, ao_receber_entrada=None,
                  ao_receber_clipboard=None, fabrica_clipboard=None,
                  fabrica_arquivos=None, fabrica_cursor=None,
-                 fabrica_entrada=None):
+                 fabrica_entrada=None, fabrica_terminal=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -833,6 +921,10 @@ class ServidorSessao:
         # (recriacao/captura/vd_entrada_sessao.py); None = entrada
         # só pelo callback ao_receber_entrada, como antes.
         self.fabrica_entrada = fabrica_entrada
+        # fabrica_terminal(sessao) -> GerenciadorTerminais do host
+        # (recriacao/servidor/vd_servidor_terminal.py); None = os
+        # tipos de terminal recebem terminal_indisponivel.
+        self.fabrica_terminal = fabrica_terminal
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
@@ -851,6 +943,11 @@ class ServidorSessao:
     def _remover(self, sessao):
         if sessao in self.sessoes:
             self.sessoes.remove(sessao)
+
+    def passo_terminal(self):
+        """Um passo de terminal em cada sessão ativa inscrita;
+        devolve quantas mensagens de terminal saíram no total."""
+        return sum(len(s.passo_terminal()) for s in list(self.sessoes))
 
     def publicar_quadro(self, quadro):
         """Distribui um quadro pras sessões ativas inscritas nele."""
