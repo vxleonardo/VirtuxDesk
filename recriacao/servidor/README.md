@@ -1163,6 +1163,27 @@ nem conteúdo de documento). Validado com 51 verificações
 locais junto do cliente real. Pendente de máquina real: o
 backend que imprime de verdade na máquina do Leozera.
 
+## Pastas do host ligadas nos dois núcleos
+
+Feito (ciclo de 21/12/2026 02:12): a sessão só movia blocos de
+arquivo; listar uma pasta do host, remover e renomear um item
+(ESPEC-02 §5.2: FileAction/FileResponse com leitura de
+diretórios, remoção e renomeação) não tinham tipo nenhum e
+cairiam em tipo_desconhecido. Novo `vd_servidor_pastas.py` —
+`PastasHost` sobre backend injetável que declara `suportado`,
+com o `BackendPastasSimulado` (árvore em memória; disco real é
+prova de máquina real). O `ServidorSessao` aceita
+`fabrica_pastas=`; os tipos `pasta_listar`, `pasta_remover` e
+`pasta_renomear` só valem com a permissão `arquivo` E o serviço
+de arquivo assinado: caminho relativo, sem caminho absoluto
+nem `..`, remover só com `confirmar` literal True, segredo ou
+campo desconhecido recusa, e a resposta `pasta_estado` só sai
+depois que o backend aceita. Sem a fábrica, `pastas_indisponivel`.
+`visao_cm()` expõe `pastas` (só suporte e contadores, sem nome
+de arquivo). Validado com 22 verificações locais junto do
+cliente real. Pendente de máquina real: backend sobre o disco
+de verdade na máquina do Leozera.
+
 ## Display virtual ligado nos dois núcleos
 
 Feito (ciclo de 21/12/2026 01:42): o display virtual, que
