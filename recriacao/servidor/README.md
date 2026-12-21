@@ -648,3 +648,25 @@ verificações, incluindo pareamento com provas separadas por lado,
 sequestro TCP/UDP recusado com o legítimo repassando, repasse nos
 dois sentidos e provas apagadas no fim. Falta só a prova com dois
 aparelhos de verdade na rede do prestador.
+
+## Volta de rede do teste de NAT (21115)
+
+Arquivo: `vd_servidor_nat_rede.py` (biblioteca padrão), escrito do
+zero a partir da ESPEC-02 §3.4, §4.1 passo 1 e §5.1 e da pendência
+da guarda acima: a `GuardaNatCanal` existia, mas ninguém a ligava
+na rede — o servidor principal só ouvia a 21116 e não havia
+listener na 21115. `ServidorNatTcp` é essa volta: a cada conexão
+TCP aceita, pede uma conexão nova à guarda (`nova_conexao()`, canal
+efêmero por conexão, nunca compartilhado), envia o `kx_parametros`
+daquela conexão quando há cifragem, entrega cada linha JSON a
+`conexao.receber(mensagem, peername)` — o público é sempre o
+observado nesta conexão — e devolve a resposta como linha JSON.
+Linha inválida devolve erro `json_invalido` sem derrubar, `sair`
+encerra, leitura parada além do prazo (padrão 30 s) encerra só
+aquela conexão e o fim dela apaga o canal. Sem chave configurada, a
+volta roda em claro honesto. Validado localmente com 15
+verificações sobre TCP real em localhost, incluindo troca Kx
+completa com o canal real dos dois lados, resposta lacrada com o
+público observado, claro após a troca recusado e replay de envelope
+de outra conexão recusado. Pendente de prova na máquina do
+Leozera: dois aparelhos de verdade medindo o NAT pela 21115.
