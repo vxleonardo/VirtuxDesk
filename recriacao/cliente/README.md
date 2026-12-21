@@ -874,3 +874,16 @@ antes. Validado com 28 verificações locais junto do
 servidor real (login completo e ponta a ponta). Pendente de
 máquina real: o efeito visível da adaptação (FPS/taxa) numa
 sessão de verdade na máquina do Leozera.
+
+Feito (ciclo de 21/12/2026 06:22): sessão dedicada de
+transferência de arquivos (ESPEC-03 §6), contraparte do
+servidor. Com `modo_sessao="arquivo"` na `ConfigCliente`, o
+login pede esse modo e a sessão ativa sem codec de vídeo
+(`login_ok` com codec vazio é aceito só nesse modo), só com a
+permissão de arquivo; `assinar()` de outro serviço falha aqui
+mesmo com `servico_fora_do_modo_arquivo`, sem sair pro host, e
+a `visao_local()` traz o `modo`. No modo remoto (padrão) nada
+mudou: codec segue conferido na ativação. Validado com 17
+verificações locais junto do servidor real. Pendente de
+máquina real: o navegador de pastas dos dois lados sobre o
+disco de verdade na máquina do Leozera.
