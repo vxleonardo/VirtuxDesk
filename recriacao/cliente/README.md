@@ -856,3 +856,21 @@ interoperação completa entre eles; a ligação nos núcleos foi
 conferida por leitura e análise estática de sintaxe, sem
 executar o código baixado do repo. Pendente de máquina real:
 a foto de uma tela real vinda do backend de captura do host.
+
+## Relatório de atraso pro QoS do host (qos_sonda)
+
+Feito (ciclo de 21/12/2026 06:02): o cliente media o atraso
+do test_delay e guardava em `ultimo_atraso`, mas nunca
+devolvia o valor pro host — a sonda da ESPEC-03 §7 morria no
+controlador e o QoS do host nunca adaptava nada a partir de
+uma sessão real. Agora `_receber_test_delay` devolve a
+mensagem `qos_sonda` com `atraso_ms` medido; a confirmação
+`qos_estado` do host é validada (parâmetros com fps e
+taxa_bps numéricos; forma errada é `qos_estado_invalido` sem
+tocar no estado vigente) e fica guardada pra interface em
+`visao_qos()`. Sem a fábrica de sonda no host, a resposta é
+`qos_indisponivel` e o test_delay segue medindo local como
+antes. Validado com 28 verificações locais junto do
+servidor real (login completo e ponta a ponta). Pendente de
+máquina real: o efeito visível da adaptação (FPS/taxa) numa
+sessão de verdade na máquina do Leozera.
