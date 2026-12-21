@@ -665,6 +665,17 @@ class Sessao:
                 servidor.auditar("seguir_indisponivel",
                                  sessao=self.id)
 
+        # SomHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.som = None
+        if servidor.fabrica_som is not None:
+            try:
+                self.som = servidor.fabrica_som(self)
+            except Exception:
+                self.som = None
+                servidor.auditar("som_indisponivel",
+                                 sessao=self.id)
+
         # NotaSessaoHost desta conexão (ou None sem a fábrica
         # do servidor): criada uma vez, morre com a sessão.
         self.nota = None
@@ -1261,6 +1272,8 @@ class Sessao:
             return self._tratar_bloqueio_fim(msg)
         if tipo == "seguir_definir":
             return self._tratar_seguir(msg)
+        if tipo == "som_definir":
+            return self._tratar_som(msg)
         if tipo in ("nota_pedir", "nota_sessao"):
             return self._tratar_nota(msg)
         if tipo == "privacidade":
@@ -1528,6 +1541,27 @@ class Sessao:
             return self._erro("seguir_recusado")
         if respostas is None:
             return self._erro("seguir_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- som da sessão (ESPEC-05 §3.10) ----------
+
+    def _tratar_som(self, msg):
+        # Item "Desativar som" do menu de exibição do
+        # controlador: só com a permissão de áudio E o serviço
+        # de áudio assinado, e só pelo SomHost — sem a fábrica,
+        # som_indisponivel.
+        if "audio" not in self.permissoes:
+            return self._erro("sem_permissao_audio")
+        if "audio" not in self.servicos:
+            return self._erro("sem_assinatura_audio")
+        if self.som is None:
+            return self._erro("som_indisponivel")
+        try:
+            respostas = self.som.receber(msg)
+        except Exception:
+            return self._erro("som_recusado")
+        if respostas is None:
+            return self._erro("som_recusado")
         return [self._emitir(m) for m in respostas]
 
     # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
@@ -2336,6 +2370,14 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("seguir_encerrar_falhou",
                                       sessao=self.id)
+        if self.som is not None:
+            # ESPEC-05 §3.10: desativar som morre com a sessão —
+            # o som volta pro ligado (padrão).
+            try:
+                self.som.encerrar_sessao()
+            except Exception:
+                self.servidor.auditar("som_encerrar_falhou",
+                                      sessao=self.id)
         if self.privacidade is not None:
             # ESPEC-01/ESPEC-02 §5.2: no fim da sessão a tela local
             # nunca fica preta atrás do controlador.
@@ -2484,6 +2526,9 @@ class Sessao:
                 "seguir": (
                     self.seguir.visao() if self.seguir
                     is not None else None),
+                "som": (
+                    self.som.visao() if self.som
+                    is not None else None),
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
@@ -2541,7 +2586,7 @@ class ServidorSessao:
                  fabrica_tunel=None, fabrica_bloqueio=None,
                  fabrica_troca_lado=None, fabrica_atencao=None,
                  fabrica_bloqueio_tela=None, fabrica_nota=None,
-                 fabrica_seguir=None,
+                 fabrica_seguir=None, fabrica_som=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2613,6 +2658,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_seguir.py); None = o
         # tipo seguir_definir recebe seguir_indisponivel.
         self.fabrica_seguir = fabrica_seguir
+        # fabrica_som(sessao) -> SomHost do host
+        # (recriacao/servidor/vd_servidor_som.py); None = o
+        # tipo som_definir recebe som_indisponivel.
+        self.fabrica_som = fabrica_som
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
