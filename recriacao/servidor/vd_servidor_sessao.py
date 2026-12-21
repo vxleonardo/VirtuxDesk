@@ -127,6 +127,15 @@ O que este módulo faz:
   cursor não tem permissão própria na grade, quem o liga é a
   assinatura do serviço. Sem a fábrica, passo_cursor() devolve []
   e nenhuma mensagem de cursor sai.
+- áudio do host ligado de verdade (ESPEC-03 §3 e §8): com a
+  fábrica de áudio injetada no servidor, a CapturaAudioHost do
+  servidor (vd_servidor_audio.py: fonte injetável, codec pela
+  fábrica, sequência própria, formato validado) produz o pacote e
+  passo_audio() (chamada local do laço do host) só o entrega pra
+  sessão ativa com permissão de áudio E o serviço de áudio
+  assinado, pelo mesmo receber_audio() de publicar_audio().
+  Encerrar a sessão fecha a captura. Sem a fábrica, passo_audio()
+  devolve [] e publicar_audio() segue como antes.
 
 O que ele NÃO faz: não captura tela, não codifica vídeo de verdade
 (o encoder é injetável e o padrão só registra o codec escolhido), não
@@ -369,6 +378,16 @@ class Sessao:
             except Exception:
                 self.cursor = None
                 servidor.auditar("cursor_indisponivel", sessao=self.id)
+        # CapturaAudioHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, produz os pacotes por passo.
+        self.audio_host = None
+        self.mensagens_audio_enviadas = 0
+        if servidor.fabrica_audio is not None:
+            try:
+                self.audio_host = servidor.fabrica_audio(self)
+            except Exception:
+                self.audio_host = None
+                servidor.auditar("audio_indisponivel", sessao=self.id)
         # EntradaSessao desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, injeta pelo ServicoEntrada.
         self.entrada = None
@@ -1172,6 +1191,30 @@ class Sessao:
         self.mensagens_cursor_enviadas += len(enviadas)
         return enviadas
 
+    def passo_audio(self):
+        """Chamada local do laço do host: um passo da captura de
+        áudio vira no máximo um pacote pro controlador, só com a
+        sessão ativa, a permissão de áudio e o serviço de áudio
+        assinado. A captura valida a forma e segura a sequência;
+        aqui só se confere a régua da sessão e se entrega pelo
+        receber_audio(). Sem captura, []."""
+        if self.estado != "ativa" or self.audio_host is None:
+            return []
+        if "audio" not in self.servicos or "audio" not in self.permissoes:
+            return []
+        try:
+            pacote = self.audio_host.passo()
+        except Exception:
+            self.servidor.auditar("audio_falhou", sessao=self.id)
+            return []
+        if pacote is None:
+            return []
+        antes = len(self.saida)
+        if self.receber_audio(pacote):
+            self.mensagens_audio_enviadas += 1
+            return self.saida[antes:]
+        return []
+
     def _encerrar(self, motivo):
         if self.estado == "encerrada":
             return []
@@ -1219,6 +1262,14 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("privacidade_encerrar_falhou",
                                       sessao=self.id)
+        if self.audio_host is not None:
+            # ESPEC-03 §3: no fim da sessão a captura de áudio do
+            # host é fechada — nenhum pacote sai depois do fim.
+            try:
+                self.audio_host.fechar()
+            except Exception:
+                self.servidor.auditar("audio_encerrar_falhou",
+                                      sessao=self.id)
         if self.clipboard is not None:
             # ESPEC-03 §5: no fim da sessão a lista de arquivos do
             # clipboard é esvaziada também do lado do par.
@@ -1264,7 +1315,8 @@ class ServidorSessao:
                  fabrica_entrada=None, fabrica_terminal=None,
                  ao_receber_chat=None, fabrica_chat=None,
                  fabrica_tunel=None, fabrica_bloqueio=None,
-                 fabrica_privacidade=None):
+                 fabrica_privacidade=None,
+                 fabrica_audio=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -1310,6 +1362,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_tunel.py); None = os
         # tipos de túnel recebem tunel_indisponivel.
         self.fabrica_tunel = fabrica_tunel
+        # fabrica_audio(sessao) -> CapturaAudioHost do host
+        # (recriacao/servidor/vd_servidor_audio.py); None = nenhuma
+        # captura de áudio sai das sessões (publicar_audio segue).
+        self.fabrica_audio = fabrica_audio
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
@@ -1348,6 +1404,11 @@ class ServidorSessao:
         """Um passo de cursor em cada sessão ativa inscrita;
         devolve quantas mensagens de cursor saíram no total."""
         return sum(len(s.passo_cursor()) for s in list(self.sessoes))
+
+    def passo_audio(self):
+        """Um passo de áudio em cada sessão ativa inscrita;
+        devolve quantas mensagens de áudio saíram no total."""
+        return sum(len(s.passo_audio()) for s in list(self.sessoes))
 
     def publicar_audio(self, pacote):
         """Distribui um pacote de áudio do host pras sessões
