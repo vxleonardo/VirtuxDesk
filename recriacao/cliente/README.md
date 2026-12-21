@@ -500,6 +500,26 @@ Validado com 30 verificações locais junto do servidor real
 operador, permissão tirada e fim de sessão desbloqueando).
 Pendente de máquina real: ver o bloqueio real na tela do host.
 
+## Troca de lado ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 06:32): a `ConfigCliente` aceita
+`fabrica_troca_lado=`, que cria a `TrocaLadoRemota` de
+`vd_cliente_troca_lado.py` (estado que só muda com a confirmação
+do host: pedido pendente não finge aceitação). O pedido local sai
+por `pedir_troca_lado(versao)`, só com a sessão ativa e a
+permissão efetiva `teclado` — a confirmação já aconteceu na
+interface, e o pedido sai com `confirmar: True` e a versão de
+protocolo deste lado (ESPEC-05 §3.7 item 14). A resposta
+`troca_lado` do host passa pelo módulo, `visao_troca_lado()`
+expõe o estado e fechar a sessão volta o estado pra
+desconhecido; confirmar a troca encerra a sessão atual, porque
+os papéis reabrem invertidos. Sem a fábrica,
+`visao_troca_lado()` é None. Validado com 29 verificações
+locais junto do servidor real (aceitação de ponta a ponta com
+sessão única, recusas por confirmação, versão, segunda sessão
+do par e falta de permissão). Pendente de máquina real: reabrir
+os papéis invertidos no programa de verdade.
+
 ## Modo privacidade ligado nos dois núcleos
 
 Feito (ciclo de 21/12/2026 00:32): a `ConfigCliente` aceita
