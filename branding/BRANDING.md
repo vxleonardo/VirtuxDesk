@@ -2096,3 +2096,10 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Implementacao (recriacao/servidor): CodificadorServidor ganhou definir_taxa/definir_parametros (bps validado, ajuste contado, repasse definir_taxa_bps pro backend aberto) e a FabricaCodecReal aplica a taxa em kbps com teto no proximo comando (-b:v). Docstring da ligacao e README do servidor atualizados.
 - Validacao: 22 verificacoes locais passaram (validacoes, repasse, comando 4000k -> 1501k, ligacao real aplicando a taxa). Pendente: prova com FFmpeg de verdade na maquina do Leozera.
 - Commits: codificador 147dd2b, codec real 38bda6a, ligacao 9bcc873, README e6afbf4. Sem build; fork e design intocados.
+
+## 20/12/2026 20:52 — RE núcleo (protocolo/encontro): cliente de encontro ligado ao canal cifrado
+- Estudo: ESPEC-RECRIACAO-02 §4.1 passo 3 e §5.1 — com chave de servidor configurada, o canal com o hbbs é cifrado com a troca de chaves; o servidor abre a conexão com kx_parametros e só aceita envelopes lacrados depois da kx_troca.
+- Auditoria: o servidor já oferecia e exigia o canal (rodadas 20:12/20:22), mas o ClienteEncontro (vd_encontro) não fazia a troca nem lacrava nada: ligado a um servidor com chave, mandaria o registro em claro e a conexão cairia com canal_obrigatorio. Lacuna real provada por leitura.
+- Implementacao (recriacao/transporte): novo vd_encontro_cliente_canal.py (original, da spec): TransporteEncontroCanal entre o ClienteEncontro e o transporte — fila até a troca fechar (kx_troca sai primeiro), lacre de tudo dai em diante, bytes do cliente em objeto base64 marcado dentro do envelope, assinatura ruim/claro fora da troca/adulterado falhando fechado sem entregar nada, e oferta de cifragem sem verificador local também recusada.
+- Validacao: 36 verificacoes locais passaram (31 com o canal real dos dois lados e o ClienteEncontro ate ONLINE; 5 contra o ServidorEncontro real por TCP em localhost, registro e presenca lacrados). Pendente de prova na maquina do Leozera: troca com a chave de identidade real na montagem do programa e aparelhos de verdade.
+- Commits: codigo 2781c68, README transporte 350a7c8. Sem build; fork e design intocados.
