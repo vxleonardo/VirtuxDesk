@@ -1549,3 +1549,32 @@ conferida por leitura e análise estática de sintaxe, sem
 executar o código baixado do repo. Pendente de máquina real:
 backend de captura de verdade (DXGI/X11/Wayland) e a foto de
 uma tela real.
+
+## Sonda de atraso do test_delay ligada ao QoS
+
+Feito (ciclo de 21/12/2026 06:02): a adaptação automática da
+ESPEC-03 §7 (item 5 do §9: sonda de atraso → taxa de bits →
+FPS, com histerese) não tinha entrada real na sessão — o
+controlador media o atraso do test_delay só pra si e o valor
+nunca voltava pro host, então o `ControladorQos` e a
+`LigacaoQos` (que diz se alimentar "a partir do test_delay da
+sessão") nunca recebiam a sonda de uma sessão de verdade.
+Novo `vd_servidor_qos_sonda.py` — `SondaQosHost` sobre a
+ligação existente: recebe a `qos_sonda` do controlador com
+`atraso_ms` (número de 0 a 120000; campo desconhecido ou com
+cara de segredo, formato errado ou fora da faixa recusam a
+sonda inteira sem tocar no QoS), registra no espectador
+"sessao" (o mesmo das opções de exibição) e roda o ciclo na
+hora, respondendo `qos_estado` com parâmetros, destinos e
+resumo. O passo local `passo_qos_sem_resposta()` registra a
+espera de um test_delay sem resposta e roda o ciclo (é onde
+o corte de FPS por sonda muda acontece). Ligada no
+`vd_servidor_sessao.py` com `fabrica_qos_sonda=`, `qos` na
+`visao_cm()` e espectador removido ao encerrar; sem a
+fábrica, `qos_indisponivel` e o test_delay segue como antes.
+Validado com 28 verificações locais junto do cliente real
+(login completo, ponta a ponta test_delay → qos_sonda →
+qos_estado, taxa aplicada no codificador injetado, recusas,
+sem fábrica e regressão do test_delay). Pendente de máquina
+real: ritmo/codificador de verdade (libvpx/FFmpeg) recebendo
+a taxa na máquina do Leozera.
