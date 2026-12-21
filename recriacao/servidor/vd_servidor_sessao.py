@@ -160,6 +160,16 @@ O que este módulo faz:
   resposta só depois que o backend aplica, geometria anunciada
   atualizada e restauração da resolução original no fim da
   sessão). Sem a fábrica, o tipo recebe resolucao_indisponivel.
+- recaptura de monitores ligada de verdade (ESPEC-02 §5.2
+  CaptureDisplays e ESPEC-03 §8): com a fábrica de monitores
+  injetada no servidor, o tipo capturar_monitores só vale com o
+  serviço de exibição assinado e passa pela MonitoresHost do
+  servidor (vd_servidor_monitores.py: backend injetável que
+  recaptura a lista atual, lista validada com índice único e
+  geometria nas faixas, campo com cara de segredo recusado,
+  resposta monitores_estado só depois que o backend devolve a
+  lista; a lista anunciada da sessão acompanha a recaptura).
+  Sem a fábrica, o tipo recebe monitores_indisponivel.
 - pastas do host ligadas de verdade (ESPEC-02 §5.2): com a fábrica de pastas injetada, os tipos pasta_listar/pasta_remover/pasta_renomear só valem com a permissão arquivo E o serviço de arquivo assinado e passam pela PastasHost (vd_servidor_pastas.py: caminho relativo sem '..', remover só com confirmar literal True, resposta só após o backend aceitar). Sem a fábrica, pastas_indisponivel.
 - impressora remota ligada de verdade (ESPEC-02 §5.2): com a
   fábrica de impressora injetada no servidor, o tipo imprimir só
@@ -575,6 +585,17 @@ class Sessao:
             except Exception:
                 self.resolucao = None
                 servidor.auditar("resolucao_indisponivel",
+                                 sessao=self.id)
+
+        # MonitoresHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.monitores_captura = None
+        if servidor.fabrica_monitores is not None:
+            try:
+                self.monitores_captura = servidor.fabrica_monitores(self)
+            except Exception:
+                self.monitores_captura = None
+                servidor.auditar("monitores_indisponivel",
                                  sessao=self.id)
 
         # ImpressoraHost desta conexão (ou None sem a fábrica do
@@ -1003,6 +1024,8 @@ class Sessao:
             return self._tratar_opcoes(msg)
         if tipo == "resolucao":
             return self._tratar_resolucao(msg)
+        if tipo == "capturar_monitores":
+            return self._tratar_capturar_monitores(msg)
         if tipo == "imprimir":
             return self._tratar_impressora(msg)
         if tipo == "display_virtual":
@@ -1258,6 +1281,30 @@ class Sessao:
             if m.get("indice") == msg.get("monitor"):
                 m["largura"] = msg.get("largura")
                 m["altura"] = msg.get("altura")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- recaptura de monitores (ESPEC-02 §5.2, ESPEC-03 §8) ----------
+
+    def _tratar_capturar_monitores(self, msg):
+        if "exibicao" not in self.servicos:
+            return self._erro("sem_assinatura_exibicao")
+        if self.monitores_captura is None:
+            return self._erro("monitores_indisponivel")
+        try:
+            respostas = self.monitores_captura.receber(msg)
+        except Exception:
+            return self._erro("monitores_recusados")
+        if respostas is None:
+            return self._erro("monitores_recusados")
+        # A lista anunciada da sessão acompanha a recaptura: troca
+        # de monitor, cursor e resolução passam a validar contra o
+        # conjunto novo; monitor atual que sumiu volta pro primeiro.
+        novos = respostas[0].get("monitores") or []
+        self.config.monitores = [dict(m) for m in novos]
+        indices = [m.get("indice") for m in novos]
+        if self.monitor_atual not in indices and indices:
+            self.monitor_atual = indices[0]
+            self.ver_todos = False
         return [self._emitir(m) for m in respostas]
 
     def restaurar_resolucao_local(self):
@@ -1881,6 +1928,9 @@ class Sessao:
                 "resolucao": (
                     self.resolucao.visao() if self.resolucao
                     is not None else None),
+                "monitores_captura": (
+                    self.monitores_captura.visao()
+                    if self.monitores_captura is not None else None),
                 "impressora": (
                     self.impressora.visao() if self.impressora
                     is not None else None),
@@ -1912,7 +1962,7 @@ class ServidorSessao:
                  fabrica_impressora=None, fabrica_audio=None,
                  fabrica_pastas=None,
                  fabrica_display=None, ao_pedir_quadro_chave=None,
-                 fabrica_gravacao=None):
+                 fabrica_gravacao=None, fabrica_monitores=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -1970,6 +2020,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_resolucao.py); None = o
         # tipo resolucao recebe resolucao_indisponivel.
         self.fabrica_resolucao = fabrica_resolucao
+        # fabrica_monitores(sessao) -> MonitoresHost do host
+        # (recriacao/servidor/vd_servidor_monitores.py); None = o
+        # tipo capturar_monitores recebe monitores_indisponivel.
+        self.fabrica_monitores = fabrica_monitores
         # fabrica_display(sessao) -> DisplayHost do host
         # (recriacao/servidor/vd_servidor_display.py); None = o
         # tipo display_virtual recebe display_indisponivel.
