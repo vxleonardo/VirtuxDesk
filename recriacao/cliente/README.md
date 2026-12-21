@@ -472,3 +472,23 @@ Validado com 30 verificações locais junto do servidor real
 (bloqueio e desbloqueio de ponta a ponta, desbloqueio local do
 operador, permissão tirada e fim de sessão desbloqueando).
 Pendente de máquina real: ver o bloqueio real na tela do host.
+
+## Modo privacidade ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 00:32): a `ConfigCliente` aceita
+`fabrica_privacidade=`, que cria a `PrivacidadeRemota` de
+`vd_cliente_privacidade.py` (estado e suporte que só mudam com a
+confirmação do host: pedido pendente não finge que já valeu, e sem
+confirmação o estado é desconhecido, não falso — a interface só
+oferece o modo quando o host confirma o suporte, ESPEC-05
+§3.5/§3.7). O pedido local sai por `definir_privacidade(ativar)`,
+só com a sessão ativa e a permissão efetiva `privacidade`; a
+resposta `privacidade_estado` do host passa pelo módulo,
+`visao_privacidade()` expõe o estado e `visao_local()` expõe
+`privacidade_ativa`; fechar a sessão volta o estado pra
+desconhecido. Sem a fábrica, `visao_privacidade()` é None.
+Validado com 42 verificações locais junto do servidor real
+(ligar e desligar de ponta a ponta, operador desligando local,
+permissão tirada e fim de sessão desligando, plataforma sem
+suporte recusando). Pendente de máquina real: ver a tela local
+coberta de verdade no host.
