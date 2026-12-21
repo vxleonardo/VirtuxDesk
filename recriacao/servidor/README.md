@@ -1003,3 +1003,23 @@ recebe `privacidade_indisponivel`. `visao_cm()` expõe
 `privacidade_ativa`. Validado com 42 verificações locais junto do
 cliente real. Pendente de máquina real: o backend de plataforma
 que cobre a tela local de verdade na máquina do Leozera.
+
+## Câmera como fonte de vídeo ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 00:42): a ESPEC-03 §1/§2 diz que o
+mesmo serviço de vídeo aceita câmera como fonte ("sessão de
+câmera"), e a permissão `camera` existia na grade sem consumidor:
+nenhum núcleo trocava a fonte, e quadro de câmera não tinha
+caminho. A `ConfigSessao` aceita `cameras=` (lista anunciada de
+{indice, nome, largura, altura}), devolvida no `par_info` do
+login. O tipo `trocar_fonte_video` troca a fonte da sessão:
+câmera exige a permissão `camera` e o serviço de vídeo assinado,
+e o índice precisa ser de câmera anunciada; campo com cara de
+segredo recusa antes de trocar. A resposta
+`fonte_video_alterada` sai sempre com a fonte real. Em modo
+câmera, `receber_quadro` só aceita quadro com fonte camera do
+índice escolhido (quadro de monitor não mistura, e o inverso
+também vale). `visao_cm()` expõe `fonte_video` e `camera`.
+Validado com 31 verificações locais junto do cliente real.
+Pendente de máquina real: captura de câmera de verdade
+(biblioteca de câmera por plataforma) na máquina do Leozera.
