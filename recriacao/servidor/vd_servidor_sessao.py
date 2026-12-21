@@ -69,6 +69,14 @@ O que este módulo faz:
   operador). Sem a fábrica, os quatro tipos recebem
   arquivos_indisponivel e o tipo simples arquivo segue como antes
   (só a permissão e o arquivo_ok).
+- cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
+  fábrica de cursor injetada no servidor, a CapturaCursorHost da
+  captura produz forma/posição/visibilidade em mensagens separadas
+  do vídeo e passo_cursor() (chamada local do laço do host) só as
+  emite pra sessão ativa com o serviço de cursor assinado — o
+  cursor não tem permissão própria na grade, quem o liga é a
+  assinatura do serviço. Sem a fábrica, passo_cursor() devolve []
+  e nenhuma mensagem de cursor sai.
 
 O que ele NÃO faz: não captura tela, não codifica vídeo de verdade
 (o encoder é injetável e o padrão só registra o codec escolhido), não
@@ -105,6 +113,10 @@ TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
 # Tipos de mensagem da transferência de arquivos (ESPEC-03 §6).
 TIPOS_ARQUIVO = ("arquivo_inicio", "arquivo_bloco",
                  "arquivo_confirmacao", "arquivo_cancelar")
+
+# Tipos de mensagem do serviço de cursor (ESPEC-03 §3, §4 e §8).
+TIPOS_CURSOR = ("cursor_forma", "cursor_usar", "cursor_posicao",
+                "cursor_visivel")
 
 
 def hash_senha(senha):
@@ -254,6 +266,7 @@ class Sessao:
         self.servicos = set()
         self.quadros_recebidos = 0
         self.pacotes_audio_recebidos = 0
+        self.mensagens_cursor_enviadas = 0
         self._sal = None
         self._desafio = None
         self._pendente = None  # dados do login aguardando aprovação
@@ -278,6 +291,15 @@ class Sessao:
             except Exception:
                 self.arquivos = None
                 servidor.auditar("arquivos_indisponivel", sessao=self.id)
+        # CapturaCursorHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, lê a fonte do host por passo.
+        self.cursor = None
+        if servidor.fabrica_cursor is not None:
+            try:
+                self.cursor = servidor.fabrica_cursor(self)
+            except Exception:
+                self.cursor = None
+                servidor.auditar("cursor_indisponivel", sessao=self.id)
 
     # ---------- saída e auditoria ----------
     def _emitir(self, msg):
@@ -674,6 +696,26 @@ class Sessao:
         self._emitir(msg)
         return True
 
+    def passo_cursor(self):
+        """Chamada local do laço do host: um passo da captura do
+        cursor vira mensagens pro controlador, só com a sessão
+        ativa e o serviço de cursor assinado. A captura valida a
+        forma, segura forma repetida (cursor_usar) e só avança a
+        sequência quando algo muda; aqui só se confere a régua da
+        sessão e se emite o que ela produziu. Sem captura, []."""
+        if self.estado != "ativa" or self.cursor is None:
+            return []
+        if "cursor" not in self.servicos:
+            return []
+        try:
+            mensagens = self.cursor.passo()
+        except Exception:
+            self.servidor.auditar("cursor_falhou", sessao=self.id)
+            return []
+        enviadas = [self._emitir(m) for m in mensagens or []]
+        self.mensagens_cursor_enviadas += len(enviadas)
+        return enviadas
+
     def _encerrar(self, motivo):
         if self.estado == "encerrada":
             return []
@@ -709,7 +751,7 @@ class ServidorSessao:
 
     def __init__(self, config=None, ao_receber_entrada=None,
                  ao_receber_clipboard=None, fabrica_clipboard=None,
-                 fabrica_arquivos=None):
+                 fabrica_arquivos=None, fabrica_cursor=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -724,6 +766,10 @@ class ServidorSessao:
         # (recriacao/transporte/vd_arquivos.py); None = os tipos da
         # transferência recebem arquivos_indisponivel.
         self.fabrica_arquivos = fabrica_arquivos
+        # fabrica_cursor(sessao) -> CapturaCursorHost do host
+        # (recriacao/captura/vd_captura_cursor.py); None = nenhuma
+        # mensagem de cursor sai das sessões.
+        self.fabrica_cursor = fabrica_cursor
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
@@ -747,6 +793,11 @@ class ServidorSessao:
         """Distribui um quadro pras sessões ativas inscritas nele."""
         return sum(1 for s in list(self.sessoes)
                    if s.receber_quadro(quadro))
+
+    def passo_cursor(self):
+        """Um passo de cursor em cada sessão ativa inscrita;
+        devolve quantas mensagens de cursor saíram no total."""
+        return sum(len(s.passo_cursor()) for s in list(self.sessoes))
 
     def publicar_audio(self, pacote):
         """Distribui um pacote de áudio do host pras sessões
