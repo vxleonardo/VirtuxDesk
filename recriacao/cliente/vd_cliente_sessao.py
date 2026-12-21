@@ -79,6 +79,17 @@ O que este módulo faz:
   drena a fila e fecha o tocador. Sem a fábrica, o tipo áudio
   segue desconhecido, como antes.
 
+- terminal da sessão ligado de verdade (ESPEC-01 §3.2 e ESPEC-02,
+  TerminalAction/TerminalResponse): com a fábrica de terminal
+  injetada na configuração, as mensagens terminal_aberto/
+  terminal_saida/terminal_fechado vindas do host passam pelo
+  TerminalRemoto do cliente (tamanho confirmado, texto com teto e
+  estado por terminal), sempre com a permissão efetiva e o serviço
+  de terminal assinado; os pedidos locais saem por abrir_terminal()
+  / enviar_dados_terminal() / redimensionar_terminal() /
+  fechar_terminal(), pela mesma régua. Sem a fábrica, as mensagens
+  marcam terminal_indisponivel.
+
 O que ele NÃO faz: não abre transporte (direto, relay ou LAN é outra
 frente), não decodifica vídeo de verdade (o decodificador é injetável
 e o padrão só conta os quadros) e não cifra o canal — a cifragem de
@@ -108,6 +119,11 @@ TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
 TIPOS_ARQUIVO = ("arquivo_inicio", "arquivo_bloco",
                  "arquivo_confirmacao", "arquivo_cancelar")
 
+# Tipos de mensagem do serviço de terminal vindos do host
+# (ESPEC-01 §3.2, ESPEC-02: TerminalResponse).
+TIPOS_TERMINAL = ("terminal_aberto", "terminal_saida",
+                  "terminal_fechado")
+
 # Tipos de mensagem do serviço de cursor (ESPEC-03 §3, §4 e §8).
 TIPOS_CURSOR = ("cursor_forma", "cursor_usar", "cursor_posicao",
                 "cursor_visivel")
@@ -135,7 +151,8 @@ class ConfigCliente:
                  timeout_resposta=30.0, relogio=None,
                  ao_receber_quadro=None, codigo_2fa=None,
                  fabrica_clipboard=None, fabrica_arquivos=None,
-                 fabrica_audio=None, fabrica_cursor=None):
+                 fabrica_audio=None, fabrica_cursor=None,
+                 fabrica_terminal=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -171,6 +188,10 @@ class ConfigCliente:
         # (recriacao/cliente/vd_cliente_cursor.py); None = cursor
         # do host nao e tratado, como antes.
         self.fabrica_cursor = fabrica_cursor
+        # fabrica_terminal(cliente) -> TerminalRemoto do
+        # controlador (recriacao/cliente/vd_cliente_terminal.py);
+        # None = terminal do host nao e tratado, como antes.
+        self.fabrica_terminal = fabrica_terminal
 
 
 class ClienteSessao:
@@ -232,6 +253,15 @@ class ClienteSessao:
             except Exception:
                 self.cursor = None
                 self._registrar("cursor_indisponivel")
+        # TerminalRemoto desta sessão (ou None sem a fábrica da
+        # configuração): criado uma vez, dono é o controlador.
+        self.terminal = None
+        if self.config.fabrica_terminal is not None:
+            try:
+                self.terminal = self.config.fabrica_terminal(self)
+            except Exception:
+                self.terminal = None
+                self._registrar("terminal_indisponivel")
 
     # ---------- apoio ----------
     def _registrar(self, evento, **campos):
@@ -355,6 +385,11 @@ class ClienteSessao:
             except Exception:
                 pass
             self.audio.fechar()
+        if self.terminal is not None:
+            try:
+                self.terminal.fechar_todos()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -403,7 +438,8 @@ class ClienteSessao:
                             self._registrar("cursor_monitor_falhou")
             return []
         if tipo in ("assinatura_ok", "assinatura_cancelada",
-                    "entrada_ok", "clipboard_ok", "arquivo_ok"):
+                    "entrada_ok", "clipboard_ok", "arquivo_ok",
+                    "terminal_ok"):
             self._registrar("confirmacao", tipo=tipo)
             return []
         if tipo in TIPOS_CLIPBOARD:
@@ -414,6 +450,8 @@ class ClienteSessao:
             return self._receber_audio(msg)
         if tipo in TIPOS_CURSOR:
             return self._receber_cursor(msg, tipo)
+        if tipo in TIPOS_TERMINAL:
+            return self._receber_terminal(msg, tipo)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -495,6 +533,33 @@ class ClienteSessao:
             self._registrar("cursor_recusado", tipo=tipo,
                             motivo=resultado.get("motivo"))
         return []
+
+    def _receber_terminal(self, msg, tipo):
+        """Terminal vindo do host: só com a permissão efetiva de
+        terminal e o serviço de terminal assinado, e sempre pelo
+        TerminalRemoto (que valida a forma, guarda o texto com
+        teto e marca o fechamento)."""
+        if "terminal" not in self.permissoes:
+            return self._falhar("sem_permissao_terminal")
+        if "terminal" not in self.servicos:
+            return self._falhar("sem_assinatura_terminal")
+        if self.terminal is None:
+            return self._falhar("terminal_indisponivel")
+        resultado = self.terminal.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("terminal_recebido", tipo=tipo,
+                            evento_terminal=resultado.get("evento"))
+        else:
+            self._registrar("terminal_recusado", tipo=tipo,
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def visao_terminal(self, tid=None):
+        """Estado dos terminais pra interface desenhar, ou None
+        sem a fábrica de terminal."""
+        if self.terminal is None:
+            return None
+        return self.terminal.visao(tid)
 
     def visao_cursor(self):
         """Estado atual do cursor remoto pra interface desenhar,
@@ -666,6 +731,48 @@ class ClienteSessao:
 
     def enviar_arquivo(self, acao):
         return self._pedido_com_permissao("arquivo", {"acao": acao})
+
+    def _terminal_local_ok(self):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return False
+        if "terminal" not in self.permissoes:
+            self._falhar("sem_permissao_terminal")
+            return False
+        if "terminal" not in self.servicos:
+            self._falhar("sem_assinatura_terminal")
+            return False
+        return True
+
+    def abrir_terminal(self, tid, linhas=24, colunas=80):
+        """Pedido local: abre um terminal no host e marca a
+        espera no TerminalRemoto (quando a fábrica existe)."""
+        if not self._terminal_local_ok():
+            return []
+        if self.terminal is not None:
+            self.terminal.marcar_abrindo(tid, linhas, colunas)
+        return [{"tipo": "terminal_abrir", "terminal": tid,
+                 "linhas": linhas, "colunas": colunas}]
+
+    def enviar_dados_terminal(self, tid, dados):
+        """Pedido local: texto digitado vai pro processo."""
+        if not self._terminal_local_ok():
+            return []
+        return [{"tipo": "terminal_dados", "terminal": tid,
+                 "dados": dados}]
+
+    def redimensionar_terminal(self, tid, linhas, colunas):
+        """Pedido local: novo tamanho do terminal."""
+        if not self._terminal_local_ok():
+            return []
+        return [{"tipo": "terminal_redimensionar", "terminal": tid,
+                 "linhas": linhas, "colunas": colunas}]
+
+    def fechar_terminal(self, tid):
+        """Pedido local: fecha um terminal no host."""
+        if not self._terminal_local_ok():
+            return []
+        return [{"tipo": "terminal_fechar", "terminal": tid}]
 
     def visao_local(self):
         """Resumo seguro da sessão pra interface (sem senha nem prova)."""
