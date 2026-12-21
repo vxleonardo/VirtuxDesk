@@ -57,6 +57,14 @@ O que este módulo faz:
   controlador -> host sai por iniciar_envio_arquivo() /
   proximo_bloco_arquivo() / cancelar_arquivo(). Sem a fábrica, os
   quatro tipos seguem desconhecidos, como antes.
+- áudio da sessão ligado de verdade (ESPEC-03 §3 e §8): com a
+  fábrica de áudio injetada na configuração, os pacotes de áudio
+  vindos do host (serviço próprio, separado do vídeo, sequência
+  própria) passam pelo TocadorAudioCliente do cliente (fila de
+  jitter, ocultação de buraco, volume e mudo), sempre com a
+  permissão efetiva e o serviço de áudio assinado; o fim da sessão
+  drena a fila e fecha o tocador. Sem a fábrica, o tipo áudio
+  segue desconhecido, como antes.
 
 O que ele NÃO faz: não abre transporte (direto, relay ou LAN é outra
 frente), não decodifica vídeo de verdade (o decodificador é injetável
@@ -109,7 +117,8 @@ class ConfigCliente:
                  quer_i444=False, permissoes=None,
                  timeout_resposta=30.0, relogio=None,
                  ao_receber_quadro=None, codigo_2fa=None,
-                 fabrica_clipboard=None, fabrica_arquivos=None):
+                 fabrica_clipboard=None, fabrica_arquivos=None,
+                 fabrica_audio=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -137,6 +146,10 @@ class ConfigCliente:
         # controlador (recriacao/transporte/vd_arquivos.py); None =
         # transferência do host nao e tratada, como antes.
         self.fabrica_arquivos = fabrica_arquivos
+        # fabrica_audio(cliente) -> TocadorAudioCliente do
+        # controlador (recriacao/cliente/vd_cliente_audio.py); None =
+        # áudio do host nao e tratado, como antes.
+        self.fabrica_audio = fabrica_audio
 
 
 class ClienteSessao:
@@ -180,6 +193,15 @@ class ClienteSessao:
             except Exception:
                 self.arquivos = None
                 self._registrar("arquivos_indisponivel")
+        # TocadorAudioCliente desta sessão (ou None sem a fábrica
+        # da configuração): criado uma vez, dono é o controlador.
+        self.audio = None
+        if self.config.fabrica_audio is not None:
+            try:
+                self.audio = self.config.fabrica_audio(self)
+            except Exception:
+                self.audio = None
+                self._registrar("audio_indisponivel")
 
     # ---------- apoio ----------
     def _registrar(self, evento, **campos):
@@ -297,6 +319,12 @@ class ClienteSessao:
         self.motivo_fim = motivo
         if self.clipboard is not None:
             self.clipboard.encerrar_sessao()
+        if self.audio is not None:
+            try:
+                self.audio.drenar_fim()
+            except Exception:
+                pass
+            self.audio.fechar()
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -338,6 +366,8 @@ class ClienteSessao:
             return self._receber_clipboard(msg, tipo)
         if tipo in TIPOS_ARQUIVO:
             return self._receber_arquivo(msg, tipo)
+        if tipo == "audio":
+            return self._receber_audio(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -381,6 +411,40 @@ class ClienteSessao:
             return []
         except Exception as exc:
             return self._falhar(str(exc) or "arquivo_recusado")
+
+    def _receber_audio(self, msg):
+        """Áudio vindo do host: só com permissão efetiva e serviço
+        de áudio assinado, e sempre pelo tocador (que valida o
+        pacote, segura fora de ordem na fila de jitter, oculta
+        buraco e aplica volume/mudo antes de entregar o PCM)."""
+        if "audio" not in self.permissoes:
+            return self._falhar("sem_permissao_audio")
+        if "audio" not in self.servicos:
+            return self._falhar("sem_assinatura_audio")
+        if self.audio is None:
+            return self._falhar("audio_indisponivel")
+        resultado = self.audio.processar(msg)
+        if resultado.get("ok"):
+            self._registrar("audio_recebido",
+                            entregues=resultado.get("entregues", 0))
+        else:
+            self._registrar("audio_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_volume_audio(self, volume):
+        """Volume local do áudio da sessão (0 a 100), no tocador."""
+        if self.audio is None:
+            return self._falhar("audio_indisponivel")
+        self.audio.definir_volume(volume)
+        return []
+
+    def definir_mudo_audio(self, mudo):
+        """Mudo local do áudio da sessão, no tocador."""
+        if self.audio is None:
+            return self._falhar("audio_indisponivel")
+        self.audio.definir_mudo(mudo)
+        return []
 
     def _arquivos_local_ok(self):
         if not self._exigir_ativa():
