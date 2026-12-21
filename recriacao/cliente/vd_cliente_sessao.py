@@ -90,6 +90,15 @@ O que este módulo faz:
   fechar_terminal(), pela mesma régua. Sem a fábrica, as mensagens
   marcam terminal_indisponivel.
 
+- modo privacidade ligado de verdade (ESPEC-01, ESPEC-02 §5.2 e
+  ESPEC-05 §3.5/§3.7): com a fábrica de privacidade injetada na
+  configuração, o tipo privacidade_estado vindo do host passa pela
+  PrivacidadeRemota do cliente (vd_cliente_privacidade.py: forma
+  validada, campo com cara de segredo recusado, estado e suporte só
+  mudam com a confirmação do host), sempre com a permissão efetiva;
+  o pedido local sai por definir_privacidade(), pela mesma régua.
+  Sem a fábrica, as mensagens marcam privacidade_indisponivel.
+
 - chat da sessão ligado de verdade (ESPEC-01 e ESPEC-05 §3.15):
   com a fábrica de chat injetada na configuração, o tipo chat
   vindo do host passa pelo ChatRemoto do cliente
@@ -166,7 +175,7 @@ class ConfigCliente:
                  fabrica_audio=None, fabrica_cursor=None,
                  fabrica_terminal=None, fabrica_chat=None,
                  fabrica_gravacao=None, fabrica_tunel=None,
-                 fabrica_bloqueio=None):
+                 fabrica_bloqueio=None, fabrica_privacidade=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -218,6 +227,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_bloqueio.py);
         # None = bloqueio do host nao e tratado, como antes.
         self.fabrica_bloqueio = fabrica_bloqueio
+        # fabrica_privacidade(cliente) -> PrivacidadeRemota do
+        # controlador (recriacao/cliente/vd_cliente_privacidade.py);
+        # None = privacidade do host nao e tratada, como antes.
+        self.fabrica_privacidade = fabrica_privacidade
         # fabrica_tunel(cliente) -> TunelRemoto do controlador
         # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
         # do host nao e tratado, como antes.
@@ -323,6 +336,16 @@ class ClienteSessao:
             except Exception:
                 self.bloqueio = None
                 self._registrar("bloqueio_indisponivel")
+
+        # PrivacidadeRemota desta sessão (ou None sem a fábrica da
+        # configuração): criada uma vez, morre com a sessão.
+        self.privacidade = None
+        if self.config.fabrica_privacidade is not None:
+            try:
+                self.privacidade = self.config.fabrica_privacidade(self)
+            except Exception:
+                self.privacidade = None
+                self._registrar("privacidade_indisponivel")
 
         # GravadorSessao desta sessão (ou None sem a fábrica da
         # configuração): criado uma vez, morre com a sessão.
@@ -476,6 +499,11 @@ class ClienteSessao:
                 self.bloqueio.encerrar_sessao()
             except Exception:
                 pass
+        if self.privacidade is not None:
+            try:
+                self.privacidade.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -551,6 +579,8 @@ class ClienteSessao:
             return self._receber_tunel(msg, tipo)
         if tipo == "bloqueio_entrada":
             return self._receber_bloqueio(msg)
+        if tipo == "privacidade_estado":
+            return self._receber_privacidade(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -1005,6 +1035,48 @@ class ClienteSessao:
             return None
         return self.bloqueio.visao()
 
+    # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
+
+    def _receber_privacidade(self, msg):
+        """Confirmação da privacidade vinda do host: só com a
+        permissão efetiva e sempre pela PrivacidadeRemota (que
+        valida a forma e só muda o estado com a confirmação)."""
+        if "privacidade" not in self.permissoes:
+            return self._falhar("sem_permissao_privacidade")
+        if self.privacidade is None:
+            return self._falhar("privacidade_indisponivel")
+        resultado = self.privacidade.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("privacidade_confirmada",
+                            ativa=resultado.get("ativa"),
+                            suportada=resultado.get("suportada"))
+        else:
+            self._registrar("privacidade_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_privacidade(self, ativar):
+        """Pedido local: ligar ou desligar o modo privacidade do
+        host. Só com a sessão ativa e a permissão efetiva; o estado
+        local só muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "privacidade" not in self.permissoes:
+            return self._falhar("sem_permissao_privacidade")
+        if not isinstance(ativar, bool):
+            return self._falhar("privacidade_invalida")
+        if self.privacidade is not None:
+            self.privacidade.marcar_pedido(ativar)
+        return [{"tipo": "privacidade", "ativar": ativar}]
+
+    def visao_privacidade(self):
+        """Estado confirmado da privacidade pra interface desenhar,
+        ou None sem a fábrica de privacidade."""
+        if self.privacidade is None:
+            return None
+        return self.privacidade.visao()
+
     # ---------- chat da sessão (ESPEC-01, ESPEC-05 §3.15) ----------
 
     def _receber_chat(self, msg):
@@ -1089,6 +1161,9 @@ class ClienteSessao:
                 "ver_todos": self.ver_todos,
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
+                    is not None else None),
+                "privacidade_ativa": (
+                    self.privacidade.ativa if self.privacidade
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "quadros_recebidos": self.quadros_recebidos,
