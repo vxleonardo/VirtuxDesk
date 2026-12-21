@@ -864,7 +864,14 @@ Agora o servidor emite o cursor por fábrica injetável:
   liga é a assinatura do serviço; `ServidorSessao.passo_cursor()`
   soma as mensagens de todas as sessões;
 - cada sessão conta o que saiu em `mensagens_cursor_enviadas`;
-- sem a fábrica, `passo_cursor()` devolve [] e nada sai.
+- sem a fábrica, `passo_cursor()` devolve [] e nada sai;
+- na troca de monitor aceita, a sessão pede o reenvio da posição
+  ao produtor (`CapturaCursorHost.reenviar_posicao()`, ESPEC-03
+  §8): o próximo `passo_cursor()` reenvia a posição já no
+  referencial do monitor novo, mesmo com o cursor parado; sem
+  produtor ou sem o método, nada é fingido. Validado com 23
+  verificações locais junto da captura e do cliente reais
+  (rodada de 21/12/2026 03:02).
 
 Validado localmente com 22 verificações junto do cliente de sessão
 real (ver README do cliente). Falta só a prova com a captura do
