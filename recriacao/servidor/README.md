@@ -857,3 +857,40 @@ Validado localmente com 32 verificações junto do cliente de sessão
 e do serviço de entrada reais (ver README do cliente). Falta só a
 prova com injeção de verdade (SendInput e demais backends) na
 máquina do prestador.
+
+## Terminal da sessão ligado nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-01 §3.2 e ESPEC-02,
+TerminalAction/TerminalResponse com abrir, redimensionar, dados e
+fechar): o serviço `terminal` estava na grade de serviços das
+sessões, mas nenhum núcleo tratava mensagem de terminal — não
+existia motor de terminal em lado nenhum da recriação. A
+especificação do contrato (identificador, teto de 4 terminais por
+sessão, faixas de linhas/colunas, teto de dados, saída drenada por
+passo e fechamento ao perder permissão/assinatura/sessão) foi
+aprofundada na docstring do módulo novo, a partir das ações da
+ESPEC-02.
+
+Agora o servidor roda terminal por fábrica injetável:
+
+- novo `vd_servidor_terminal.py`: `GerenciadorTerminais` sobre um
+  backend de processo injetável (criar/escrever/ler_saida/
+  redimensionar/fechar) e o `TerminalSimulado` de referência (casco
+  em memória que ecoa, entende "eco" e encerra com "sair");
+- `ServidorSessao(..., fabrica_terminal=...)` cria o gerenciador
+  uma vez por sessão; os tipos `terminal_abrir`, `terminal_dados`,
+  `terminal_redimensionar` e `terminal_fechar` só valem com a
+  permissão de terminal E o serviço de terminal assinado, e campo
+  com cara de segredo é recusado antes de tocar no processo;
+- a saída do processo sai por `Sessao.passo_terminal()` (chamada
+  local do laço do host), e `ServidorSessao.passo_terminal()` soma
+  as mensagens de todas as sessões; processo que encerra sozinho
+  vira `terminal_fechado` com motivo `processo_encerrou` no passo;
+- tirar a permissão de terminal, cancelar a assinatura do serviço
+  ou encerrar a sessão fecha todos os terminais da sessão na hora;
+- sem a fábrica, os quatro tipos recebem `terminal_indisponivel`.
+
+Validado localmente com 27 verificações junto do cliente de sessão
+real (ver README do cliente). Falta só a prova com o
+pseudo-terminal de verdade de cada plataforma na máquina do
+prestador.
