@@ -2142,3 +2142,10 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Implementação (recriacao/transporte): novo vd_raiz_ligacao.py (original, da spec): decodificar_chave_raiz (base64/base64url/hex, só 32 bytes, erro na montagem), verificar_com_raiz amarrado a Identidade.verificar da fundação, criar_raiz (sem raiz levanta raiz_nao_embutida na montagem), criar_verificador e criar_aperto (o aperto= que o ClienteSessaoTcp espera). Nenhuma regra nova de cripto; chave privada da raiz nunca passa pelo módulo.
 - Validação: 19 verificações locais passaram com Ed25519 real da fundação (emissão real pelo AssinaturaVinculo conferida pela raiz ligada, chave/id/assinatura adulterados e raiz errada recusados, vencido recusado, aperto completo dos dois lados com mesma impressão e lacrar/abrir, vínculo de outra raiz falha o aperto fechado). Pendente de prova na máquina do Leozera: montagem com a chave pública real do servidor dele.
 - Commits: código, README transporte e este registro, nos commits seguintes. Sem build; fork e design intocados.
+
+## 20/12/2026 22:42 — RE núcleo (entrada/travas): espera da trava na sincronia
+- Estudo: ESPEC-RECRIACAO-03 §4 — sincronia de modificadores confere o estado real e corrige divergências "inclusive com pequenas esperas para a trava pegar".
+- Auditoria: `recriacao/captura/vd_injecao.py` clicava a trava divergente e seguia na hora, sem espera nem conferência: em host lento a tecla seguinte saía com a trava antiga.
+- Implementação: `_alternar_trava` novo — clique completo, espera curta injetável (padrão 0,05 s), confere o estado, uma segunda tentativa se ainda divergir e registro em `travas_divergentes` sem laço; `InjetorSimulado` passou a alternar trava ao apertar, como o host real. README da captura atualizado.
+- Validação: 14 verificações locais passaram. Pendente de máquina real: trava em host Windows de verdade com SendInput.
+- Commits: código 2237f05926f06f182ae51e8bee3739dd9f21f3db, README eced5859aea5a4797a73990742733fb77ef1f534. Sem build; fork e design intocados.
