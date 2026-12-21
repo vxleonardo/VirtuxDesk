@@ -427,3 +427,14 @@ fábrica, seq e segredo recusados, arquivo bruto com os pacotes,
 encerrar fechando o gravador e regressão de test_delay). Falta
 só a prova com a muxagem WebM de verdade (FFmpeg) na máquina do
 prestador.
+
+## Ver todos os monitores de uma vez (ESPEC-03 §7/§8)
+
+Feito (ciclo de 21/12/2026 00:02): `trocar_monitor("todos")` no
+`vd_cliente_sessao.py` pede o modo ver todos; ao receber a
+`exibicao_alterada` com `indice == "todos"`, o cliente liga
+`ver_todos` e `_receber_quadro()` aceita quadros de qualquer monitor
+anunciado (fora da lista, conta como ignorado). Trocar pra um índice
+único desliga o modo. `visao_local()` expõe `ver_todos`. Validado
+com 25 verificações locais junto do servidor real. Pendente de
+máquina real: a interface desenhar os monitores lado a lado.
