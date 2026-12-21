@@ -97,6 +97,9 @@ tcp.encerrar()
 
 - Ligar bibliotecas reais de codec (libvpx/FFmpeg no vídeo,
   libopus no áudio) atrás das fábricas injetáveis.
+- ~~Gravação da sessão no controlador~~: feita (ciclo de
+  20/12/2026 23:52, `vd_cliente_gravacao.py` ligado abaixo): a
+  muxagem final pra WebM (FFmpeg) fica pra máquina do prestador.
 - ~~Renderização na interface~~: feita (ciclo de 20/12/2026
   08:02): `vd_cliente_renderizacao.py` decide onde e em que
   tamanho o quadro bruto aparece — modos ajustar (proporção com
@@ -388,3 +391,39 @@ sentidos, sem assinatura, texto vazio/grande e campo de segredo
 recusados, teto de histórico, caminho antigo por callback no
 servidor, regressão de test_delay). Falta só a prova com a
 interface de verdade ligada na máquina do prestador.
+
+## Gravação da sessão ligada no cliente
+
+Rodada de engenharia reversa (ESPEC-RECRIACAO-03 §1 passo 5 e
+§7): o pacote de vídeo que chega ao controlador pode ser gravado
+quando a gravação está ligada, e o host permite ou não pela
+permissão `gravacao` — mas a permissão existia na grade dos dois
+núcleos sem nenhum consumidor: nenhum quadro era gravado.
+
+Agora o cliente grava por fábrica injetável:
+
+- novo `vd_cliente_gravacao.py`: `GravadorSessao` com backend
+  injetável (`iniciar`/`gravar`/`fechar`); sem backend, dry-run
+  honesto que só conta pacotes e bytes e não escreve arquivo;
+  `BackendGravacaoArquivo` grava o fluxo em contêiner bruto
+  (cabeçalho JSON + bytes) pra conferência local — a muxagem
+  final pra WebM é do FFmpeg e fica pra máquina do prestador;
+  validação fechada (dados em bytes com teto de 16 MB, codec e
+  monitor da negociação, seq repetida/atrasada recusada, buraco
+  contado, campo com cara de segredo recusado) e resumo seguro
+  sem nenhum dado de pacote;
+- `ConfigCliente(fabrica_gravacao=...)` cria o gravador uma vez
+  por sessão; `iniciar_gravacao()` só vale com a sessão ativa, a
+  permissão `gravacao` nas permissões efetivas e o serviço de
+  vídeo assinado; todo quadro aceito pelo cliente passa pelo
+  gravador enquanto ele grava; `parar_gravacao()` devolve o
+  resumo e o fim da sessão encerra o gravador;
+- sem a fábrica, o pedido marca `gravacao_indisponivel`.
+
+Validado localmente com 30 verificações junto do servidor de
+sessão real (login completo, gravação de ponta a ponta dos
+quadros distribuídos pelo servidor, sem assinatura/permissão/
+fábrica, seq e segredo recusados, arquivo bruto com os pacotes,
+encerrar fechando o gravador e regressão de test_delay). Falta
+só a prova com a muxagem WebM de verdade (FFmpeg) na máquina do
+prestador.
