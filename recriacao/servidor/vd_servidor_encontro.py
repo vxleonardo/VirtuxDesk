@@ -18,6 +18,16 @@ O que este servidor faz:
   endereço público do outro;
 - pareamento de relay: código curto de uso único, com prazo, que junta
   os dois lados de uma sessão quando a conexão direta não fecha;
+- distribuição das provas do relé pela sinalização (ESPEC-02 §4.4):
+  com um distribuidor injetado (parâmetro distribuidor_rele= ou
+  definir_distribuidor_rele(); a montagem usa
+  vd_servidor_rele_sinalizacao.ligar), o relay_entrar registra o
+  pareamento pela guarda do relé ANTES de avisar qualquer lado e
+  cada relay_pareado leva só a prova daquele lado no campo
+  prova_rele — é com ela que o aparelho se apresenta às voltas
+  guardadas do relé. Falha do registro: nenhum pareado sai, os dois
+  lados recebem relay_resposta com rele_prova_indisponivel. Sem
+  distribuidor, o pareamento é o de antes, sem prova;
 - trava do relé nomeado (ESPEC-02 §4.4): quando o pedido de relay
   nomeia um servidor de relay (campo "rele" no relay_criar), o
   mediador só aceita se ele mesmo tiver oferecido aquele relé
@@ -233,7 +243,8 @@ class ServidorEncontro:
                  intervalo_salvar=5.0, assinatura=None, assinar=None,
                  verificar=None, teste_nat=None, rede_local=None,
                  canal_assinar=None, fabrica_canal=None,
-                 ofertas_rele=None, rele_sugerido=None):
+                 ofertas_rele=None, rele_sugerido=None,
+                 distribuidor_rele=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -284,6 +295,12 @@ class ServidorEncontro:
                 self.ofertas_rele.oferecer_varios(rele_sugerido)
             else:
                 self.ofertas_rele.oferecer(rele_sugerido)
+        # Distribuição das provas do relé (injetável): chamável
+        # (sessao, criador, segundo) -> {aparelho: prova} que registra
+        # o pareamento pela guarda; ver vd_servidor_rele_sinalizacao.
+        # Sem distribuidor, o pareamento segue sem prova, como antes.
+        self.distribuidor_rele = distribuidor_rele
+        self.ultimo_erro_distribuicao_rele = None
         # Canal cifrado com o aparelho (injetável): `canal_assinar` é
         # o assinador da chave de identidade do servidor sobre a
         # mensagem canônica da troca; `fabrica_canal` devolve um canal
@@ -633,6 +650,10 @@ class ServidorEncontro:
                     "resultado": "controlador_offline"}
         return {"tipo": "endereco_local_resposta", "resultado": "ok"}
 
+    def definir_distribuidor_rele(self, distribuidor):
+        """Instala (ou tira, com None) o distribuidor das provas."""
+        self.distribuidor_rele = distribuidor
+
     def relay_criar(self, aparelho, mensagem=None):
         # Relé nomeado (§4.4): só entra se o mediador ofereceu esse
         # relé há pouco; a recusa sai sem criar código nenhum.
@@ -683,6 +704,37 @@ class ServidorEncontro:
             del self.codigos_relay[codigo]
             return {"tipo": "relay_resposta", "resultado": "par_offline"}
         del self.codigos_relay[codigo]  # uso único: consumiu, acabou
+        provas = None
+        if self.distribuidor_rele is not None:
+            # Distribuição das provas (§4.4): registra pela guarda
+            # ANTES de avisar qualquer lado; falha aqui falha o
+            # pareamento fechado, sem pareado e sem prova pra ninguém.
+            try:
+                bruto = self.distribuidor_rele(
+                    registro.sessao, registro.criador_id, aparelho.id)
+                if isinstance(bruto, dict) and "lado_a" in bruto:
+                    provas = {str(registro.criador_id): bruto.get("lado_a"),
+                              str(aparelho.id): bruto.get("lado_b")}
+                elif isinstance(bruto, dict):
+                    provas = {str(k): v for k, v in bruto.items()}
+                else:
+                    provas = None
+                if provas is None or not all(
+                        isinstance(provas.get(str(a)), str)
+                        and provas.get(str(a))
+                        for a in (registro.criador_id, aparelho.id)) \
+                        or provas.get(str(registro.criador_id)) \
+                        == provas.get(str(aparelho.id)):
+                    raise ValueError("prova_invalida_do_distribuidor")
+            except Exception as exc:
+                self.ultimo_erro_distribuicao_rele = str(
+                    getattr(exc, "motivo", None) or exc
+                    or "distribuicao_falhou")
+                recusa = {"tipo": "relay_resposta",
+                          "resultado": "rele_prova_indisponivel"}
+                await self.enviar(criador.escritor, recusa)
+                return recusa
+            self.ultimo_erro_distribuicao_rele = None
         pareado_criador = {
             "tipo": "relay_pareado",
             "sessao": registro.sessao,
@@ -698,6 +750,12 @@ class ServidorEncontro:
         if registro.rele is not None:
             pareado_criador["rele"] = registro.rele
             pareado_segundo["rele"] = registro.rele
+        if provas is not None:
+            # Cada lado recebe SÓ a própria prova: a do criador vai
+            # na mensagem dele e a do segundo na dele, nunca as duas
+            # juntas na mesma mensagem.
+            pareado_criador["prova_rele"] = provas[str(registro.criador_id)]
+            pareado_segundo["prova_rele"] = provas[str(aparelho.id)]
         await self.enviar(criador.escritor, pareado_criador)
         return pareado_segundo
 
