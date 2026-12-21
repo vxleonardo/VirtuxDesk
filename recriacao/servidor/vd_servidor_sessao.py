@@ -1246,6 +1246,8 @@ class Sessao:
             return self._tratar_atencao(msg)
         if tipo == "bloquear_tela":
             return self._tratar_bloqueio_tela(msg)
+        if tipo == "bloqueio_fim_definir":
+            return self._tratar_bloqueio_fim(msg)
         if tipo in ("nota_pedir", "nota_sessao"):
             return self._tratar_nota(msg)
         if tipo == "privacidade":
@@ -1480,6 +1482,23 @@ class Sessao:
             return self._erro("bloqueio_tela_recusado")
         if respostas is None:
             return self._erro("bloqueio_tela_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    def _tratar_bloqueio_fim(self, msg):
+        # Opção "Bloquear o computador ao fim da sessão" do menu de
+        # exibição do controlador (ESPEC-05 §3.10): vale pela mesma
+        # permissão do bloquear_tela e só pelo BloqueioTelaHost —
+        # sem a fábrica, bloqueio_tela_indisponivel.
+        if "teclado" not in self.permissoes:
+            return self._erro("sem_permissao_teclado")
+        if self.bloqueio_tela is None:
+            return self._erro("bloqueio_tela_indisponivel")
+        try:
+            respostas = self.bloqueio_tela.receber_definicao(msg)
+        except Exception:
+            return self._erro("bloqueio_fim_recusado")
+        if respostas is None:
+            return self._erro("bloqueio_fim_recusado")
         return [self._emitir(m) for m in respostas]
 
     # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
@@ -2418,6 +2437,9 @@ class Sessao:
                     is not None else None),
                 "bloqueios_tela": (
                     self.bloqueio_tela.bloqueios if self.bloqueio_tela
+                    is not None else None),
+                "bloqueio_ao_encerrar": (
+                    self.bloqueio_tela.ao_encerrar if self.bloqueio_tela
                     is not None else None),
                 "nota": (
                     self.nota.visao() if self.nota
