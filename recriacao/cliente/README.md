@@ -672,3 +672,28 @@ mudar o estado. Sem a fábrica, as mensagens marcam
 locais junto do servidor real. Pendente de máquina real: ver
 o aviso na interface com a sessão de verdade na máquina do
 prestador.
+
+## Elevação de privilégio ligada no núcleo (ESPEC-02 §5.2, ESPEC-05 §3.7 item 1)
+
+Feito (ciclo de 21/12/2026 02:32): o controlador não tinha
+como pedir a elevação do processo do host nem como saber que
+ela aconteceu — nenhum tipo consumia a confirmação. Novo
+`recriacao/cliente/vd_cliente_elevacao.py` (original, da
+spec): `ElevacaoRemota` consome a confirmação
+`elevacao_estado` do host e só então o estado local muda pra
+`elevado` (antes da confirmação é desconhecido, não
+"sem_elevacao"). O pedido local `pedir_elevar()` só vale com a
+sessão ativa e a permissão efetiva `teclado`, sai como
+`{"tipo": "elevar"}` sem credencial nenhuma — quem confirma é
+a pessoa no aparelho — e marca o pedido como pendente sem
+fingir a confirmação. Com `fabrica_elevacao=` na configuração,
+o `ClienteSessao` despacha o tipo, expõe `visao_elevacao()` e
+o bloco `elevacao_estado` na `visao_local()`, e o fechamento
+da sessão volta o estado pra desconhecido. Forma fora da
+régua (estado diferente de `elevado`, `aceito` não booleano
+True, campo com cara de segredo) é recusada sem mudar o
+estado. Sem a fábrica, as mensagens marcam
+`elevacao_indisponivel`. Validado com 39 verificações locais
+junto do servidor real. Pendente de máquina real: ver o estado
+elevado na interface com a sessão de verdade na máquina do
+prestador.
