@@ -1109,3 +1109,29 @@ tipo recebe `opcoes_indisponivel`. `visao_cm()` expõe
 `opcoes`. Validado com 34 verificações locais junto do cliente
 real. Pendente de máquina real: aplicar as opções no encoder
 de verdade (FFmpeg/libvpx) na máquina do Leozera.
+
+## Resolução do monitor ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:22): trocar a resolução de um
+monitor do host na sessão (ESPEC-02 §5.2, ESPEC-03 §7/§8) não
+tinha tipo nenhum — o pedido caía em tipo_desconhecido nos dois
+núcleos. Motor próprio, `vd_servidor_resolucao.py` —
+`ResolucaoHost` sobre um backend injetável `aplicar(monitor,
+largura, altura)` que também declara `suportado` e os modos
+aceitos (`resolucoes`), com o `BackendResolucaoSimulado` (só
+registra; trocar o modo de vídeo de verdade é prova de máquina
+real) de referência. O `ServidorSessao` aceita
+`fabrica_resolucao=`; o tipo `resolucao` só vale com o serviço
+de exibição assinado e passa pelo motor (monitor precisa estar
+na lista anunciada, largura 320..7680 e altura 200..4320
+inteiras, modo fora da lista do backend recusa, campo com cara
+de segredo recusa, backend que levanta ou devolve falso não
+muda nada). A resposta `resolucao_estado` só sai depois que o
+backend aplica, a geometria anunciada do monitor é atualizada
+(captura e cursor trabalham no modo novo), o operador restaura
+a resolução original por `restaurar_resolucao_local()` e o fim
+da sessão tenta restaurar pelo backend. Sem a fábrica, o tipo
+recebe `resolucao_indisponivel`. `visao_cm()` expõe
+`resolucao`. Validado com 31 verificações locais junto do
+cliente real. Pendente de máquina real: backend de plataforma
+que troca o modo de vídeo de verdade na máquina do Leozera.
