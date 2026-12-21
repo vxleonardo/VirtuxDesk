@@ -37,6 +37,19 @@ O que este módulo faz:
   demais é solto) pra sessão chamar no seu laço.
 - ``visao()`` só com contadores e com os nomes do que está apertado
   agora (nome de tecla/botão não é segredo).
+- Modo de teclado da sessão (ESPEC-03 §4: mapa, traduzido e legado,
+  selecionável pelo usuário): a mensagem ``entrada`` pode trazer
+  ``modo_teclado`` no nível da mensagem; o modo vale pra conexão
+  (persiste pras teclas seguintes, como o mouse relativo) e cada
+  evento ``tecla`` passa pela decisão de ``vd_injecao_teclado``
+  (``traduzir``) antes de injetar — traduzido digita o caractere
+  imprimível como texto e cai pro mapa em atalho/especial, legado
+  injeta por caractere com especiais por código, mapa exige o código
+  físico. Modo desconhecido recusa o evento inteiro sem trocar o
+  modo vigente. Sem ``modo_teclado``, o comportamento é o de sempre
+  (código e caractere vão juntos pro serviço). Antes desta ligação,
+  o módulo de modos existia isolado e nenhum evento da sessão passava
+  por ele: a preferência do controlador nunca chegava ao host.
 
 O que ele NÃO faz: não injeta de verdade (isso é do backend do
 ``ServicoEntrada``), não decide permissão nem assinatura de serviço
@@ -91,12 +104,31 @@ def _nomes(valor):
 class EntradaSessao:
     """Um ``ServicoEntrada`` atrás da mensagem ``entrada`` da sessão."""
 
-    def __init__(self, servico):
+    def __init__(self, servico, modo_teclado=None):
         if servico is None:
             raise ValueError("servico de entrada e obrigatorio")
         self.servico = servico
         self.aplicados = 0
         self.recusados = 0
+        self.modo_teclado = None
+        if modo_teclado is not None:
+            if not self.definir_modo_teclado(modo_teclado):
+                raise ValueError(
+                    f"modo de teclado desconhecido: {modo_teclado!r}")
+
+    def definir_modo_teclado(self, modo):
+        """Troca o modo de teclado da conexão. True se aceitou.
+
+        A validação é a de ``vd_injecao_teclado.normalizar_modo``
+        (aceita os apelidos dele); modo desconhecido devolve False e
+        o modo vigente fica como estava.
+        """
+        try:
+            from vd_injecao_teclado import normalizar_modo
+            self.modo_teclado = normalizar_modo(modo)
+        except Exception:
+            return False
+        return True
 
     # ---------- fio -> serviço ----------
 
@@ -108,6 +140,10 @@ class EntradaSessao:
         e contam como recusado; exceção do backend também falha
         fechado, sem propagar pra sessão.
         """
+        if isinstance(msg, dict) and "modo_teclado" in msg:
+            if not self.definir_modo_teclado(msg.get("modo_teclado")):
+                self.recusados += 1
+                return False
         try:
             aplicado = self._aplicar(msg)
         except Exception:
@@ -171,6 +207,10 @@ class EntradaSessao:
                 travas = _nomes(evento.get("travas"))
                 if modificadores is None or travas is None:
                     return False
+                if self.modo_teclado is not None:
+                    return self._tecla_com_modo(
+                        apertada, codigo.strip(), caractere,
+                        modificadores, travas)
                 return self.servico.tecla_evento(EventoTecla(
                     apertada=apertada, codigo=codigo.strip(),
                     caractere=caractere, modificadores=modificadores,
@@ -218,6 +258,38 @@ class EntradaSessao:
         except ErroEntrada:
             return False
 
+    def _tecla_com_modo(self, apertada, codigo, caractere,
+                        modificadores, travas):
+        """Evento ``tecla`` com o modo da conexão vigente: a decisão
+        de ``vd_injecao_teclado.traduzir`` escolhe o caminho —
+        ``texto`` só ao apertar (soltar nunca digita, pra não deixar
+        tecla presa), ``codigo`` e ``caractere`` viram ``EventoTecla``
+        pelo campo certo. Decisão recusada (mapa sem código, evento
+        sem código nem caractere) devolve False sem injetar.
+        """
+        from vd_injecao import EventoTecla
+        from vd_injecao_teclado import ErroModoTeclado, traduzir
+        try:
+            decisao = traduzir(
+                {"codigo": codigo, "caractere": caractere,
+                 "modificadores": modificadores, "apertada": apertada},
+                self.modo_teclado)
+        except ErroModoTeclado:
+            return False
+        if decisao.tipo == "texto":
+            if apertada:
+                return bool(self.servico.digitar_texto(decisao.valor))
+            return bool(self.servico.tecla_evento(EventoTecla(
+                apertada=False, codigo=codigo or caractere,
+                modificadores=modificadores, travas=travas)))
+        if decisao.tipo == "caractere":
+            return bool(self.servico.tecla_evento(EventoTecla(
+                apertada=apertada, caractere=decisao.valor,
+                modificadores=modificadores, travas=travas)))
+        return bool(self.servico.tecla_evento(EventoTecla(
+            apertada=apertada, codigo=decisao.valor,
+            modificadores=modificadores, travas=travas)))
+
     # ---------- política e encerramento ----------
 
     def ajustar_permissoes(self, teclado):
@@ -242,4 +314,5 @@ class EntradaSessao:
         """Resumo seguro: contadores e o que está apertado agora."""
         return {"aplicados": self.aplicados,
                 "recusados": self.recusados,
+                "modo_teclado": self.modo_teclado,
                 "apertados": list(self.servico.apertados())}
