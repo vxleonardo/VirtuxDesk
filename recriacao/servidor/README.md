@@ -828,3 +828,32 @@ Validado localmente com 22 verificações junto do cliente de sessão
 real (ver README do cliente). Falta só a prova com a captura do
 cursor de verdade (fonte de cada plataforma) na máquina do
 prestador.
+
+## Entrada da sessão ligada no núcleo do servidor
+
+Rodada de engenharia reversa (ESPEC-03 §4): a entrada chegava ao
+servidor só como permissão de teclado conferida e a mensagem crua
+entregue ao callback `ao_receber_entrada` — o `ServicoEntrada` da
+captura, que sincroniza modificadores/travas, vigia tecla presa e
+solta tudo no fim, não tinha consumidor na sessão, e nem o serviço
+de entrada assinado era exigido.
+
+Agora o servidor injeta por fábrica injetável:
+
+- `ServidorSessao(..., fabrica_entrada=...)` cria o adaptador
+  `EntradaSessao` (captura) uma vez por sessão; o tipo `entrada`
+  só vale com a permissão de teclado E o serviço de entrada
+  assinado, e passa pelo adaptador (forma do fio validada, campo
+  com cara de segredo recusado) até o `ServicoEntrada`;
+- tirar o teclado da grade na sessão ativa solta as teclas
+  apertadas na hora; cancelar a assinatura de entrada ou encerrar
+  a sessão solta tudo que estava apertado;
+- cada sessão conta os eventos aplicados em
+  `eventos_entrada_aplicados`;
+- sem a fábrica, vale o comportamento antigo: só a permissão e o
+  callback `ao_receber_entrada`.
+
+Validado localmente com 32 verificações junto do cliente de sessão
+e do serviço de entrada reais (ver README do cliente). Falta só a
+prova com injeção de verdade (SendInput e demais backends) na
+máquina do prestador.
