@@ -176,6 +176,11 @@ TIPOS_TUNEL = ("tunel_abrir", "tunel_dados", "tunel_fechar")
 TIPOS_CURSOR = ("cursor_forma", "cursor_usar", "cursor_posicao",
                 "cursor_visivel")
 
+# Troca da fonte de vídeo (ESPEC-03 §1/§2): o mesmo serviço de
+# vídeo aceita monitor ou câmera como fonte ("sessão de câmera").
+# O pedido é trocar_fonte_video e a confirmação, fonte_video_alterada.
+FONTES_VIDEO = ("monitor", "camera")
+
 
 def hash_senha(senha):
     """Hash guardado da senha (nunca a senha em si)."""
@@ -193,7 +198,7 @@ class ConfigSessao:
                  exigir_aprovacao=False, exigir_2fa=False,
                  verificar_2fa=None, max_tentativas_2fa=3,
                  somente_ver=False,
-                 permissoes_padrao=None, monitores=None,
+                 permissoes_padrao=None, monitores=None, cameras=None,
                  codecs_codificar=None, plataforma="windows",
                  max_sessoes=8, timeout_login=30.0,
                  max_tentativas=5, janela_tentativas=60.0,
@@ -214,6 +219,9 @@ class ConfigSessao:
         self.monitores = list(monitores if monitores is not None else [
             {"indice": 0, "x": 0, "y": 0, "largura": 1920, "altura": 1080,
              "escala": 1.0}])
+        # Câmeras anunciadas do aparelho (ESPEC-03 §2): cada uma
+        # {indice, nome, largura, altura}; sem câmera, lista vazia.
+        self.cameras = list(cameras if cameras is not None else [])
         self.codecs_codificar = list(
             codecs_codificar if codecs_codificar is not None
             else ["VP9", "VP8", "AV1"])
@@ -322,6 +330,8 @@ class Sessao:
         self.chroma = "I420"
         self.monitor_atual = 0
         self.ver_todos = False
+        self.fonte_video = "monitor"
+        self.camera_atual = None
         self.servicos = set()
         self.quadros_recebidos = 0
         self.pacotes_audio_recebidos = 0
@@ -581,6 +591,7 @@ class Sessao:
             "par_info": {
                 "plataforma": self.config.plataforma,
                 "monitores": list(self.config.monitores),
+                "cameras": list(self.config.cameras),
                 "somente_ver": self.config.somente_ver}})]
 
     # Chamadas de quem opera o aparelho (não são mensagens do par).
@@ -715,6 +726,8 @@ class Sessao:
                                   "servico": servico})]
         if tipo == "trocar_monitor":
             return self._trocar_monitor(msg)
+        if tipo == "trocar_fonte_video":
+            return self._trocar_fonte_video(msg)
         if tipo == "entrada":
             return self._tratar_entrada(msg)
         if tipo in TIPOS_CLIPBOARD:
@@ -1036,9 +1049,66 @@ class Sessao:
                     "tipo": "exibicao_alterada", "monitor": m})]
         return self._erro("monitor_invalido")
 
+    def _trocar_fonte_video(self, msg):
+        """Troca a fonte do serviço de vídeo (ESPEC-03 §1/§2).
+
+        Monitor é a fonte de sempre; câmera exige a permissão
+        `camera` e uma câmera anunciada na configuração. Campo com
+        cara de segredo recusa antes de qualquer troca. A resposta
+        sai sempre com a fonte real depois do pedido."""
+        for campo in msg:
+            nome = str(campo).lower()
+            if any(t in nome for t in
+                   ("senha", "chave", "segredo", "token")):
+                return self._erro("segredo_recusado")
+        fonte = msg.get("fonte")
+        if fonte not in FONTES_VIDEO:
+            return self._erro("fonte_video_invalida")
+        if fonte == "camera":
+            if "camera" not in self.permissoes:
+                return self._erro("sem_permissao_camera")
+            if "video" not in self.servicos:
+                return self._erro("sem_assinatura_video")
+            indice = msg.get("indice")
+            for c in self.config.cameras:
+                if c.get("indice") == indice:
+                    self.fonte_video = "camera"
+                    self.camera_atual = indice
+                    self.ver_todos = False
+                    return [self._emitir({
+                        "tipo": "fonte_video_alterada",
+                        "fonte": "camera", "indice": indice,
+                        "camera": dict(c)})]
+            return self._erro("camera_invalida")
+        indice = msg.get("indice", self.monitor_atual)
+        for m in self.config.monitores:
+            if m.get("indice") == indice:
+                self.fonte_video = "monitor"
+                self.camera_atual = None
+                self.monitor_atual = indice
+                self.ver_todos = False
+                return [self._emitir({
+                    "tipo": "fonte_video_alterada",
+                    "fonte": "monitor", "indice": indice,
+                    "monitor": dict(m)})]
+        return self._erro("monitor_invalido")
+
     def receber_quadro(self, quadro):
-        """Entrega um quadro de vídeo se a sessão quer esse monitor."""
+        """Entrega um quadro de vídeo se a sessão quer essa fonte."""
         if self.estado != "ativa" or "video" not in self.servicos:
+            return False
+        if self.fonte_video == "camera":
+            # Sessão de câmera: só quadro da câmera escolhida, com a
+            # fonte marcada; quadro de monitor não mistura.
+            if quadro.get("fonte") != "camera":
+                return False
+            if quadro.get("camera", quadro.get("monitor")) \
+                    != self.camera_atual:
+                return False
+            self.quadros_recebidos += 1
+            self._emitir({"tipo": "quadro", "quadro": quadro})
+            return True
+        if quadro.get("fonte") == "camera":
             return False
         monitor_quadro = quadro.get("monitor", 0)
         if self.ver_todos:
@@ -1174,6 +1244,8 @@ class Sessao:
                     and self._pendente else self.permissoes_teto),
                 "codec": self.codec, "monitor": self.monitor_atual,
                 "ver_todos": self.ver_todos,
+                "fonte_video": self.fonte_video,
+                "camera": self.camera_atual,
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
