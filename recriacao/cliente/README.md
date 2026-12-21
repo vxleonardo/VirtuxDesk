@@ -823,3 +823,26 @@ núcleos reais (pedir → aceitar → ativa → encerrar, recusar, sem
 permissão, sem assinatura, sem fábrica, campo com segredo e
 regressão de test_delay). Pendente de máquina real: microfone e
 alto-falante de verdade e a captura/reprodução da voz.
+
+## Captura de tela (foto instantânea do monitor)
+
+Feito (ciclo de 21/12/2026 05:42): o lado do controlador da
+captura de tela da sessão (ESPEC-01 §6, grupo session_*), que
+não existia em nenhum dos dois núcleos.
+`vd_cliente_captura_tela.py` — `CapturaTelaRemota`: `pedir()`
+monta a `captura_tela_pedir` (um pedido por vez), `receber()`
+trata a `captura_tela` do host só casando com o monitor do
+pedido pendente e validando dimensões 1..16384, formato
+png/jpeg e base64 de até 20 MiB; campo desconhecido ou com
+cara de segredo recusa sem mudar o estado. Ligada no
+`vd_cliente_sessao.py` com `fabrica_captura_tela=`,
+`pedir_captura_tela()`, `visao_captura_tela()` (metadados) e
+`dados_captura_tela()` (base64 pra interface salvar), com a
+captura na `visao_local()` e o pendente encerrado junto com a
+sessão; sem a fábrica, `captura_tela_indisponivel`. O resumo
+só traz metadados e contadores, nunca os dados. 22
+verificações locais passaram nos dois módulos novos, com a
+interoperação completa entre eles; a ligação nos núcleos foi
+conferida por leitura e análise estática de sintaxe, sem
+executar o código baixado do repo. Pendente de máquina real:
+a foto de uma tela real vinda do backend de captura do host.
