@@ -45,6 +45,11 @@ try:
 except ImportError:  # módulo vizinho indisponível: anúncio é recusado
     ValidadorSoftwareUpdate = None
 
+try:
+    from vd_encontro_ice import ColetorIceCandidate
+except ImportError:  # módulo vizinho indisponível: candidato é recusado
+    ColetorIceCandidate = None
+
 __all__ = [
     "ClienteEncontro",
     "ErroEncontro",
@@ -188,6 +193,14 @@ class ClienteEncontro:
         )
         self.software_update: Optional[dict] = None
         self.motivo_software_recusado: Optional[str] = None
+        # IceCandidate (§4.4/§5.1): candidato ICE só entra validado
+        # (forma, dedup, teto e fim) por vd_encontro_ice; sem o
+        # módulo vizinho, todo candidato é recusado, nunca cru.
+        self._coletor_ice = (
+            ColetorIceCandidate() if ColetorIceCandidate is not None
+            else None
+        )
+        self.motivo_ice_recusado: Optional[str] = None
 
         self.alvo: Optional[str] = None
         self.tipo_conexao = "sessao"
@@ -494,11 +507,55 @@ class ClienteEncontro:
         else:
             self.motivo_software_recusado = motivo
 
+    def _ao_ice_candidate(self, mensagem: dict) -> None:
+        if self._coletor_ice is None:
+            self.motivo_ice_recusado = "coletor_indisponivel"
+            return
+        ok, motivo, _registro = self._coletor_ice.aplicar(mensagem)
+        self.motivo_ice_recusado = None if ok else motivo
+
+    @property
+    def candidatos_ice(self) -> list:
+        """Candidatos ICE aceitos, na preferência host>srflx>prflx>relay."""
+        if self._coletor_ice is None:
+            return []
+        return self._coletor_ice.candidatos()
+
+    def enviar_candidato_ice(self, candidato=None, *, para=None,
+                             sdp_mid=None, sdp_mline_index=None,
+                             fim=False) -> None:
+        """Manda um candidato ICE (ou o fim deles) pela sinalização.
+
+        O destino é `para` ou o alvo da conexão em curso. Candidato
+        local é conferido pela mesma regra do coletor antes de sair:
+        linha inválida levanta ErroEncontro e nada é enviado.
+        """
+        destino = para or self.alvo
+        if not destino:
+            raise ErroEncontro("candidato ICE sem destino")
+        mensagem: dict = {"tipo": "IceCandidate", "de": self.meu_id,
+                          "para": destino}
+        if fim:
+            mensagem["fim"] = True
+        else:
+            if not isinstance(candidato, str) or \
+                    not candidato.startswith("candidate:"):
+                raise ErroEncontro("candidato ICE invalido")
+            mensagem["candidato"] = candidato
+        if sdp_mid is not None:
+            mensagem["sdp_mid"] = sdp_mid
+        if sdp_mline_index is not None:
+            mensagem["sdp_mline_index"] = sdp_mline_index
+        self._transporte.enviar(mensagem)
+
     def receber(self, mensagem: dict) -> None:
         """Entrega uma mensagem vinda do servidor de encontro."""
         tipo = mensagem.get("tipo")
         if tipo == "SoftwareUpdate":
             self._ao_software_update(mensagem)
+            return
+        if tipo == "IceCandidate":
+            self._ao_ice_candidate(mensagem)
             return
         if self.estado is Estado.REGISTRANDO_CHAVE and tipo == "RegisterPkResponse":
             self._ao_register_pk_response(mensagem)
