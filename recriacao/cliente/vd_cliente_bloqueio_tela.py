@@ -14,7 +14,12 @@ computador"; §3.10: opção de bloquear ao fim da sessão).
 - tratar(msg) consome {"tipo": "bloquear_tela", "bloqueada": true}
   e só então o bloqueio passa a valer pro estado local — inclusive
   quando a confirmação chega porque o host bloqueou ao encerrar a
-  sessão pela opção do menu de exibição.
+  sessão pela opção do menu de exibição;
+- montar_definicao(ativo) monta {"tipo": "bloqueio_fim_definir",
+  "ativo": ...} pra essa opção do menu de exibição (ESPEC-05
+  §3.10) e tratar_definicao(msg) consome a confirmação
+  {"tipo": "bloqueio_fim_estado", "ativo": ...}: o estado local
+  da opção só muda com a confirmação do host.
 
 Regras de falha fechada: resposta fora da forma (tipo errado,
 bloqueada não booleano) ou com campo de cara de segredo é recusada
@@ -47,6 +52,9 @@ class BloqueioTelaRemota:
         self.pedido_pendente = False
         self.confirmados = 0
         self.recusas = 0
+        self.bloqueio_fim_ativo = None  # None = host não confirmou
+        self.pedido_fim_pendente = False
+        self.definicoes_confirmadas = 0
 
     def montar_pedido(self):
         """Monta o pedido de bloqueio do computador, sem extras."""
@@ -72,14 +80,46 @@ class BloqueioTelaRemota:
         return {"ok": True, "evento": "confirmado",
                 "bloqueada": self.ultima_bloqueada}
 
+    def montar_definicao(self, ativo):
+        """Monta a definição do bloquear-ao-fim; ativo que não é
+        booleano de verdade levanta ValueError."""
+        if not isinstance(ativo, bool):
+            raise ValueError("ativo_invalido")
+        return {"tipo": "bloqueio_fim_definir", "ativo": ativo}
+
+    def marcar_definicao(self):
+        """Chamada local: a definição saiu pelo fio, sem confirmar."""
+        self.pedido_fim_pendente = True
+
+    def tratar_definicao(self, msg):
+        """Confirmação da definição vinda do host."""
+        if not isinstance(msg, dict) or _tem_segredo(msg):
+            self.recusas += 1
+            return {"ok": False, "motivo": "forma_invalida"}
+        if msg.get("tipo") != "bloqueio_fim_estado" \
+                or not isinstance(msg.get("ativo"), bool) \
+                or any(c not in ("tipo", "ativo") for c in msg):
+            self.recusas += 1
+            return {"ok": False, "motivo": "forma_invalida"}
+        self.bloqueio_fim_ativo = msg["ativo"]
+        self.pedido_fim_pendente = False
+        self.definicoes_confirmadas += 1
+        return {"ok": True, "evento": "confirmado",
+                "ativo": self.bloqueio_fim_ativo}
+
     def encerrar_sessao(self):
-        """Sessão fechada: pendente limpa, total confirmado fica."""
+        """Sessão fechada: pendentes limpam, totais ficam."""
         self.ultima_bloqueada = None
         self.pedido_pendente = False
+        self.bloqueio_fim_ativo = None
+        self.pedido_fim_pendente = False
 
     def visao(self):
         """Resumo seguro pra interface (sem segredos)."""
         return {"ultima_bloqueada": self.ultima_bloqueada,
                 "pedido_pendente": self.pedido_pendente,
                 "confirmados": self.confirmados,
+                "bloqueio_fim_ativo": self.bloqueio_fim_ativo,
+                "pedido_fim_pendente": self.pedido_fim_pendente,
+                "definicoes_confirmadas": self.definicoes_confirmadas,
                 "recusas": self.recusas}
