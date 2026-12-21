@@ -1430,3 +1430,24 @@ nada como entregue). Sem o módulo vizinho, responde
 locais passaram nos dois módulos novos (servidor e cliente), com
 interoperabilidade pelos núcleos reais. Pendente de máquina real:
 troca ICE de verdade na negociação WebRTC.
+
+## Proxy HTTP pela sinalização (HttpProxy)
+
+A regra mora em `transporte/vd_encontro_proxy_http.py`
+(`ProxyHttpEncontro`): a família HttpProxyRequest/HttpProxyResponse
+da ESPEC-02 §5.1 do lado do servidor. O `ServidorEncontro` carrega o
+módulo vizinho da pasta de transporte, aceita `proxy_http=` (instância
+pronta) ou `executor_http=` (o chamável que faz a chamada HTTP de
+verdade, trocável com `definir_executor_http()`) e atende o tipo
+interno `proxy_http` de aparelho registrado com
+`atender_proxy_http()`, respondendo `proxy_http_resposta` no
+vocabulário interno. A validação é a mesma do lado cliente: método
+da lista fechada, caminho relativo, corpo com teto e cabeçalho com
+nome de segredo recusando antes de executar; sem o módulo vizinho,
+`proxy_indisponivel`; sem executor, `executor_indisponivel`; exceção
+do executor vira `executor_falhou` sem vazar o texto, e a resposta
+sai sem set-cookie nem cabeçalhos de segredo. 22 verificações locais
+passaram no módulo novo; a ligação neste servidor foi conferida por
+leitura e análise estática de sintaxe, sem executar o código baixado
+do repo. Pendente de máquina real: chamada HTTP de verdade através
+da sinalização.
