@@ -119,6 +119,15 @@ O que este módulo faz:
   encerrar a sessão desliga o modo na hora, e o operador desliga
   localmente por desativar_privacidade_local(). Sem a fábrica, o
   tipo recebe privacidade_indisponivel.
+- reinício remoto ligado de verdade (ESPEC-02 §5.2 e ESPEC-05
+  §3.5/§3.7 item 11): com a fábrica de reinício injetada no
+  servidor, o tipo reiniciar só vale com a permissão reiniciar e
+  passa pelo ReinicioHost do servidor (vd_servidor_reinicio.py:
+  confirmação literal em booleano True, campo com cara de segredo
+  recusado, plataforma sem implementação suportada recusa,
+  resposta só depois que o backend aceita; aceito uma vez, o
+  reinício não se desfaz ao tirar a permissão nem ao encerrar).
+  Sem a fábrica, o tipo recebe reinicio_indisponivel.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -441,6 +450,17 @@ class Sessao:
                 servidor.auditar("privacidade_indisponivel",
                                  sessao=self.id)
 
+        # ReinicioHost desta conexão (ou None sem a fábrica do
+        # servidor): criado uma vez, morre com a sessão.
+        self.reinicio = None
+        if servidor.fabrica_reinicio is not None:
+            try:
+                self.reinicio = servidor.fabrica_reinicio(self)
+            except Exception:
+                self.reinicio = None
+                servidor.auditar("reinicio_indisponivel",
+                                 sessao=self.id)
+
         # ConversaChat desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.chat = None
@@ -684,6 +704,16 @@ class Sessao:
                 except Exception:
                     self.servidor.auditar("privacidade_ajuste_falhou",
                                           sessao=self.id)
+            if self.reinicio is not None \
+                    and "reiniciar" not in grade:
+                # Tirar a permissão não cancela reinício já aceito;
+                # o ajuste só registra a fronteira no motor.
+                try:
+                    for msg in self.reinicio.ajustar_permissao(False):
+                        self._emitir(msg)
+                except Exception:
+                    self.servidor.auditar("reinicio_ajuste_falhou",
+                                          sessao=self.id)
             if self.terminal is not None and "terminal" not in grade:
                 # Tirar a permissão fecha os terminais na hora.
                 try:
@@ -761,6 +791,8 @@ class Sessao:
             return self._tratar_bloqueio(msg)
         if tipo == "privacidade":
             return self._tratar_privacidade(msg)
+        if tipo == "reiniciar":
+            return self._tratar_reinicio(msg)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -945,6 +977,21 @@ class Sessao:
                                   sessao=self.id)
             return []
         return [self._emitir(m) for m in mensagens or []]
+
+    # ---------- reinício remoto (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
+
+    def _tratar_reinicio(self, msg):
+        if "reiniciar" not in self.permissoes:
+            return self._erro("sem_permissao_reiniciar")
+        if self.reinicio is None:
+            return self._erro("reinicio_indisponivel")
+        try:
+            respostas = self.reinicio.receber(msg)
+        except Exception:
+            return self._erro("reinicio_recusado")
+        if respostas is None:
+            return self._erro("reinicio_recusado")
+        return [self._emitir(m) for m in respostas]
 
     # ---------- clipboard da sessão (ESPEC-03 §5) ----------
 
@@ -1262,6 +1309,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("privacidade_encerrar_falhou",
                                       sessao=self.id)
+        if self.reinicio is not None:
+            # Reinício já aceito não se desfaz no fim da sessão:
+            # a sessão cai porque o aparelho reinicia.
+            try:
+                for msg in self.reinicio.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("reinicio_encerrar_falhou",
+                                      sessao=self.id)
         if self.audio_host is not None:
             # ESPEC-03 §3: no fim da sessão a captura de áudio do
             # host é fechada — nenhum pacote sai depois do fim.
@@ -1303,6 +1359,9 @@ class Sessao:
                 "privacidade_ativa": (
                     self.privacidade.ativa if self.privacidade
                     is not None else None),
+                "reinicio_estado": (
+                    self.reinicio.estado if self.reinicio
+                    is not None else None),
                 "desde": self.criada_em}
 
 
@@ -1315,7 +1374,7 @@ class ServidorSessao:
                  fabrica_entrada=None, fabrica_terminal=None,
                  ao_receber_chat=None, fabrica_chat=None,
                  fabrica_tunel=None, fabrica_bloqueio=None,
-                 fabrica_privacidade=None,
+                 fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_audio=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
@@ -1358,6 +1417,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
         self.fabrica_privacidade = fabrica_privacidade
+        # fabrica_reinicio(sessao) -> ReinicioHost do host
+        # (recriacao/servidor/vd_servidor_reinicio.py); None = o
+        # tipo reiniciar recebe reinicio_indisponivel.
+        self.fabrica_reinicio = fabrica_reinicio
         # fabrica_tunel(sessao) -> GerenciadorTuneis do host
         # (recriacao/servidor/vd_servidor_tunel.py); None = os
         # tipos de túnel recebem tunel_indisponivel.
