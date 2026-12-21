@@ -360,3 +360,31 @@ permissão e cancelar a assinatura fechando tudo, encerrar a
 sessão fechando antes do fim e regressão de test_delay. Falta só
 a prova com o pseudo-terminal de verdade na máquina do
 prestador.
+
+## Chat da sessão ligado nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-01 e ESPEC-05 §3.15): o chat
+é parte da API de sessão, por sessão, com contador de mensagens
+não lidas na aba e no botão — mas o cliente nem despachava o tipo
+`chat` vindo do host (caía em `tipo_desconhecido`), e o servidor
+também não tratava: a conversa da interface não tinha núcleo.
+
+Agora o cliente guarda a conversa por fábrica injetável:
+
+- novo `vd_cliente_chat.py`: `ChatRemoto`, contraparte da
+  conversa do servidor com o mesmo contrato do fio
+  ({"tipo": "chat", "texto": "..."}), a mesma validação de texto
+  e a mesma régua de não lidas — aqui, não lida é a mensagem que
+  chega do aparelho até o prestador abrir a conversa;
+- `ConfigCliente(fabrica_chat=...)` cria a conversa uma vez por
+  sessão; o tipo `chat` só vale com o serviço de chat assinado e
+  passa pela conversa;
+- o pedido local sai por `enviar_chat()`, pela mesma régua;
+- sem a fábrica, as mensagens marcam `chat_indisponivel`.
+
+Validado localmente com 23 verificações junto do servidor de
+sessão real (login completo, chat de ponta a ponta nos dois
+sentidos, sem assinatura, texto vazio/grande e campo de segredo
+recusados, teto de histórico, caminho antigo por callback no
+servidor, regressão de test_delay). Falta só a prova com a
+interface de verdade ligada na máquina do prestador.
