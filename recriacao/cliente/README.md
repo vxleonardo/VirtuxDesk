@@ -246,3 +246,25 @@ README do servidor (`recriacao/servidor/README.md`). Validado
 localmente com 26 verificações junto do servidor de sessão real.
 Falta só a prova com disco e rede de verdade na máquina do
 prestador.
+
+## Áudio da sessão ligado nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-03 §3 e §8): o
+`TocadorAudioCliente` existia pronto (fila de jitter, ocultação de
+buraco, volume e mudo), e a própria docstring dele dizia ficar
+atrás da entrega de áudio deste cliente — mas o tipo `audio` nem
+era despachado aqui: caía em `tipo_desconhecido`, e o servidor de
+sessão nem distribuía pacotes de áudio. O som do host não chegava.
+
+Agora o cliente trata o áudio por fábrica injetável, na mesma
+régua do clipboard e dos arquivos:
+
+- `ConfigCliente(..., fabrica_audio=...)` cria o tocador uma vez
+  por sessão; o tipo `audio` só vale com a permissão efetiva de
+  áudio E o serviço de áudio assinado, e sempre passa pelo
+  tocador (que valida, ordena pela fila de jitter, oculta buraco
+  e aplica volume/mudo antes de entregar o PCM);
+- controles locais `definir_volume_audio()` e
+  `definir_mudo_audio()` delegam pro tocador;
+- o fim da sessão drena a fila do tocador e fecha o backend;
+- sem a fábrica, o pacote marca `audio_indisponivel` e nada toca.
