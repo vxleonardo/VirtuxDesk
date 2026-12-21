@@ -291,6 +291,22 @@ passaram (envelope, TCP real em localhost com aviso ao alvo
 lacrado e recusas de claro/adulterado, UDP com transporte falso) e
 a regressao do modo em claro passou.
 
+A ligacao do lado do aparelho foi feita no ciclo de 20/12/2026
+20:52: `vd_encontro_cliente_canal.py` (original) —
+`TransporteEncontroCanal` senta entre o `ClienteEncontro` e o
+transporte de dicts: com verificador configurado, segura as
+mensagens do cliente numa fila ate a troca fechar (a `kx_troca` e
+a primeira coisa que sai), lacra tudo dai em diante e so entrega
+ao cliente o que o canal abrir; assinatura ruim, claro fora da
+troca ou envelope adulterado falham fechado sem entregar nada.
+Bytes do cliente (chave publica, chave do parceiro) viram objeto
+marcado em base64 dentro do envelope e voltam a bytes na entrega.
+Sem verificador, roda em claro — mas oferta de cifragem do
+servidor nesse modo tambem falha fechada. 36 verificacoes locais
+passaram, incluindo o fluxo completo do `ClienteEncontro` ate
+ONLINE contra o canal do servidor e registro+presenca lacrados
+contra o `ServidorEncontro` real por TCP em localhost.
+
 ## O que falta
 
 - ~~Descoberta na rede local~~: nucleo feito (ciclo de
@@ -309,6 +325,10 @@ a regressao do modo em claro passou.
   asyncio do aiortc feita no ciclo de 20/12/2026 14:02
   (`vd_webrtc_aiortc.py`); falta so a prova com aiortc de verdade
   na maquina do prestador.
+- ~~Ligar o canal cifrado do encontro no cliente~~: feito
+  (ciclo de 20/12/2026 20:52, `vd_encontro_cliente_canal.py`):
+  adaptador entre o `ClienteEncontro` e o transporte, com fila
+  ate a troca, falha fechada e interop com o servidor real.
 - ~~Ligar o canal cifrado nos transportes TCP da sessao~~: feito
   (ciclo de 20/12/2026 06:42): o cliente aceita `aperto=` +
   `id_esperado=` e o servidor `fabrica_aperto=`; o aperto roda antes
