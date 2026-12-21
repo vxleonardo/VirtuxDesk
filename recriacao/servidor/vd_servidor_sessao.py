@@ -168,6 +168,22 @@ O que este módulo faz:
   criou). Display não tem permissão própria na grade — quem o liga
   é o serviço de exibição. Sem a fábrica, o tipo recebe
   display_indisponivel.
+- pedido de quadro-chave ligado de verdade (ESPEC-03 §1, §3 e
+  §8): o codificador já sabia forçar um quadro-chave
+  (pedir_chave()) e o decodificador do controlador já marcava
+  precisa_chave ao perder um delta, mas nenhum tipo da sessão
+  ligava os dois — o vídeo de quem perdeu um pacote só voltava
+  no próximo quadro-chave do intervalo. Com o retorno
+  ao_pedir_quadro_chave injetado no servidor, o tipo
+  pedir_quadro_chave só vale com o serviço de vídeo assinado,
+  valida o monitor (o atual, um anunciado ou "todos" no modo
+  ver todos) e campo com cara de segredo, conta o pedido e só
+  confirma (quadro_chave_pedido) depois que o retorno aceita;
+  assinar o vídeo, trocar de monitor e trocar a fonte também
+  solicitam um quadro-chave pelo mesmo retorno, porque
+  espectador novo e troca de exibição pedem um quadro completo
+  (ESPEC-03 §8). Sem o retorno, o tipo recebe
+  quadro_chave_indisponivel e nenhuma solicitação sai.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -392,6 +408,7 @@ class Sessao:
         self.camera_atual = None
         self.servicos = set()
         self.quadros_recebidos = 0
+        self.pedidos_quadro_chave = 0
         self.pacotes_audio_recebidos = 0
         self.mensagens_cursor_enviadas = 0
         self._sal = None
@@ -838,6 +855,11 @@ class Sessao:
             if servico not in SERVICOS:
                 return self._erro("servico_desconhecido")
             self.servicos.add(servico)
+            if servico == "video":
+                # ESPEC-03 §8: espectador novo recebe um quadro
+                # completo; sem o retorno ligado, nada sai daqui.
+                self._solicitar_quadro_chave(self.monitor_atual,
+                                             "assinatura_video")
             return [self._emitir({"tipo": "assinatura_ok",
                                   "servico": servico})]
         if tipo == "cancelar_assinatura":
@@ -894,6 +916,8 @@ class Sessao:
             return self._tratar_impressora(msg)
         if tipo == "display_virtual":
             return self._tratar_display(msg)
+        if tipo == "pedir_quadro_chave":
+            return self._tratar_pedir_quadro_chave(msg)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -1301,6 +1325,7 @@ class Sessao:
             if not self.config.monitores:
                 return self._erro("monitor_invalido")
             self.ver_todos = True
+            self._solicitar_quadro_chave("todos", "troca_monitor")
             return [self._emitir({
                 "tipo": "exibicao_alterada",
                 "monitor": {"indice": "todos"},
@@ -1309,6 +1334,7 @@ class Sessao:
             if m.get("indice") == indice:
                 self.monitor_atual = indice
                 self.ver_todos = False
+                self._solicitar_quadro_chave(indice, "troca_monitor")
                 return [self._emitir({
                     "tipo": "exibicao_alterada", "monitor": m})]
         return self._erro("monitor_invalido")
@@ -1339,6 +1365,7 @@ class Sessao:
                     self.fonte_video = "camera"
                     self.camera_atual = indice
                     self.ver_todos = False
+                    self._solicitar_quadro_chave(indice, "troca_fonte")
                     return [self._emitir({
                         "tipo": "fonte_video_alterada",
                         "fonte": "camera", "indice": indice,
@@ -1351,11 +1378,55 @@ class Sessao:
                 self.camera_atual = None
                 self.monitor_atual = indice
                 self.ver_todos = False
+                self._solicitar_quadro_chave(indice, "troca_fonte")
                 return [self._emitir({
                     "tipo": "fonte_video_alterada",
                     "fonte": "monitor", "indice": indice,
                     "monitor": dict(m)})]
         return self._erro("monitor_invalido")
+
+    # ---------- quadro-chave (ESPEC-03 §1, §3 e §8) ----------
+
+    def _solicitar_quadro_chave(self, monitor, motivo):
+        """Avisa a montagem que um quadro-chave foi solicitado.
+
+        Quem força a chave de verdade é o codificador da montagem
+        (CodificadorServidor.pedir_chave()); aqui só chamamos o
+        retorno injetado e contamos. Sem retorno, devolve False e
+        nada é contado nem fingido."""
+        retorno = self.servidor.ao_pedir_quadro_chave
+        if retorno is None:
+            return False
+        try:
+            retorno(self, monitor, motivo)
+        except Exception:
+            self.servidor.auditar("quadro_chave_falhou",
+                                  sessao=self.id)
+            return False
+        self.pedidos_quadro_chave += 1
+        return True
+
+    def _tratar_pedir_quadro_chave(self, msg):
+        for campo in msg:
+            nome = str(campo).lower()
+            if any(t in nome for t in
+                   ("senha", "chave", "segredo", "token")):
+                return self._erro("segredo_recusado")
+        if "video" not in self.servicos:
+            return self._erro("sem_assinatura_video")
+        if self.servidor.ao_pedir_quadro_chave is None:
+            return self._erro("quadro_chave_indisponivel")
+        monitor = msg.get("monitor", self.monitor_atual)
+        if monitor == "todos":
+            if not self.ver_todos:
+                return self._erro("monitor_invalido")
+        elif not any(m.get("indice") == monitor
+                     for m in self.config.monitores):
+            return self._erro("monitor_invalido")
+        if not self._solicitar_quadro_chave(monitor, "pedido_do_par"):
+            return self._erro("quadro_chave_recusado")
+        return [self._emitir({"tipo": "quadro_chave_pedido",
+                              "monitor": monitor})]
 
     def receber_quadro(self, quadro):
         """Entrega um quadro de vídeo se a sessão quer essa fonte."""
@@ -1609,6 +1680,7 @@ class Sessao:
                 "display_virtual": (
                     self.display.visao() if self.display
                     is not None else None),
+                "pedidos_quadro_chave": self.pedidos_quadro_chave,
                 "desde": self.criada_em}
 
 
@@ -1624,7 +1696,7 @@ class ServidorSessao:
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
                  fabrica_impressora=None, fabrica_audio=None,
-                 fabrica_display=None):
+                 fabrica_display=None, ao_pedir_quadro_chave=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -1690,6 +1762,12 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_tunel.py); None = os
         # tipos de túnel recebem tunel_indisponivel.
         self.fabrica_tunel = fabrica_tunel
+        # ao_pedir_quadro_chave(sessao, monitor, motivo): retorno
+        # da montagem pro CodificadorServidor.pedir_chave(); None =
+        # o tipo pedir_quadro_chave recebe
+        # quadro_chave_indisponivel e nenhuma solicitação automática
+        # (assinatura de vídeo, troca de monitor/fonte) sai.
+        self.ao_pedir_quadro_chave = ao_pedir_quadro_chave
         # fabrica_audio(sessao) -> CapturaAudioHost do host
         # (recriacao/servidor/vd_servidor_audio.py); None = nenhuma
         # captura de áudio sai das sessões (publicar_audio segue).
@@ -1750,3 +1828,4 @@ class ServidorSessao:
     def encerrar_todas(self, motivo="servidor_parando"):
         for s in list(self.sessoes):
             s._encerrar(motivo)
+
