@@ -564,3 +564,24 @@ só com a forma montada, pra validação do host. Validado com
 pedido confirmado de ponta a ponta, restauração pelo operador,
 recusas dos dois lados). Pendente de máquina real: ver a
 resolução mudar no monitor de verdade.
+
+## Impressora remota ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:32): a `ConfigCliente` aceita
+`fabrica_impressora=`, que cria a `ImpressoraRemota` de
+`vd_cliente_impressora.py` (mesma validação do host; o
+trabalho só entra nos aceitos com a confirmação do host:
+pedido pendente não finge que já imprimiu). O pedido local
+sai por `imprimir(documento, formato, copias, impressora)`
+(também atende por `pedir_impressao()`), só com a sessão
+ativa e a permissão efetiva `impressora`; a resposta
+`impressora_estado` do host passa pelo módulo,
+`visao_impressora()` expõe o confirmado e `visao_local()`
+expõe `impressora`; fechar a sessão não desfaz trabalho
+aceito, porque ele já está com o backend do host. Sem a
+fábrica, `visao_impressora()` é None e o pedido sai só com a
+forma montada, pra validação do host. Validado com 51
+verificações locais junto do servidor real (login completo,
+pedido confirmado de ponta a ponta, recusas dos dois lados).
+Pendente de máquina real: ver o documento sair na impressora
+de verdade do aparelho.
