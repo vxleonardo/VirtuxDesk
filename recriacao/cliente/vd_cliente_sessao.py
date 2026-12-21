@@ -224,6 +224,7 @@ class ClienteSessao:
         self.par_info = None
         self.monitores = []
         self.monitor_atual = None
+        self.ver_todos = False
         self.servicos = set()
         self.quadros_recebidos = 0
         self.quadros_ignorados = 0
@@ -459,8 +460,15 @@ class ClienteSessao:
             return self._receber_test_delay(msg)
         if tipo == "exibicao_alterada":
             monitor = msg.get("monitor") or {}
+            if monitor.get("indice") == "todos" and self.monitores:
+                # ESPEC-03 §7/§8: modo ver todos; monitor_atual fica
+                # como referencia unica anterior.
+                self.ver_todos = True
+                self._registrar("monitor_alterado", monitor="todos")
+                return []
             if any(m.get("indice") == monitor.get("indice")
                    for m in self.monitores):
+                self.ver_todos = False
                 self.monitor_atual = monitor.get("indice")
                 self._registrar("monitor_alterado",
                                 monitor=self.monitor_atual)
@@ -694,7 +702,13 @@ class ClienteSessao:
         if "video" not in self.servicos:
             self.quadros_ignorados += 1
             return []
-        if quadro.get("monitor", 0) != self.monitor_atual:
+        monitor_quadro = quadro.get("monitor", 0)
+        if self.ver_todos:
+            if not any(m.get("indice") == monitor_quadro
+                       for m in self.monitores):
+                self.quadros_ignorados += 1
+                return []
+        elif monitor_quadro != self.monitor_atual:
             self.quadros_ignorados += 1
             return []
         self.quadros_recebidos += 1
@@ -741,6 +755,12 @@ class ClienteSessao:
         if not self._exigir_ativa():
             self._falhar("sessao_nao_ativa")
             return []
+        if indice == "todos":
+            # ESPEC-03 §7/§8: ver todos os monitores de uma vez.
+            if not self.monitores:
+                self._falhar("monitor_invalido")
+                return []
+            return [{"tipo": "trocar_monitor", "indice": "todos"}]
         if not any(m.get("indice") == indice for m in self.monitores):
             self._falhar("monitor_invalido")
             return []
@@ -904,6 +924,7 @@ class ClienteSessao:
                 "codec": self.codec, "chroma": self.chroma,
                 "permissoes": list(self.permissoes),
                 "monitor": self.monitor_atual,
+                "ver_todos": self.ver_todos,
                 "servicos": sorted(self.servicos),
                 "quadros_recebidos": self.quadros_recebidos,
                 "quadros_ignorados": self.quadros_ignorados,
