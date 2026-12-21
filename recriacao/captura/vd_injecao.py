@@ -20,6 +20,9 @@ O que este módulo entrega:
     descarta a entrada — e solta na hora o que estava apertado;
   - sincronia de modificadores: antes de injetar, confere o estado
     real de Ctrl/Alt/Shift/Meta e das travas e corrige divergência;
+    ao corrigir uma trava, espera um instante curto pra trava
+    "pegar" no host e confere de novo, com uma segunda tentativa
+    se o estado ainda divergir (ESPEC-03 §4);
   - vigia de teclas presas: tecla apertada por tempo demais é solta
     sozinha, e tudo é solto quando a sessão termina ou a conexão cai;
   - mouse relativo por conexão (só o deslocamento importa);
@@ -50,6 +53,10 @@ ROLAGEM_MAXIMA = 120
 # Segue a ordem de grandeza da especificação: tempo demais apertada
 # sem soltar, como quando a conexão cai no meio de um atalho.
 TEMPO_TECLA_PRESA = 360.0
+
+# Espera curta depois de clicar numa trava (NumLock/CapsLock/
+# ScrollLock) pra o host registrar a troca antes da tecla seguinte.
+ESPERA_TRAVA_SEG = 0.05
 
 
 class ErroEntrada(ValueError):
@@ -161,7 +168,13 @@ class InjetorSimulado(Injetor):
 
     def tecla(self, nome: str, apertada: bool) -> None:
         self.eventos.append(("tecla", nome, apertada))
-        self.estado[nome] = apertada
+        if nome in TRAVAS:
+            # Trava alterna ao apertar, como no host real: o clique
+            # completo liga se estava desligada e desliga se ligada.
+            if apertada:
+                self.estado[nome] = not bool(self.estado.get(nome, False))
+        else:
+            self.estado[nome] = apertada
 
     def texto(self, texto: str) -> None:
         self.eventos.append(("texto", texto))
@@ -193,11 +206,14 @@ class ServicoEntrada:
     permitir_teclado: bool = True
     mouse_relativo: bool = False
     tempo_tecla_presa: float = TEMPO_TECLA_PRESA
+    espera_trava_seg: float = ESPERA_TRAVA_SEG
     relogio: object = field(default=time.monotonic, repr=False)
+    dormir: object = field(default=time.sleep, repr=False)
 
     _teclas: dict = field(default_factory=dict, repr=False)
     _botoes: dict = field(default_factory=dict, repr=False)
     descartados: int = field(default=0, repr=False)
+    travas_divergentes: list = field(default_factory=list, repr=False)
 
     # -- política ---------------------------------------------------
 
@@ -314,9 +330,26 @@ class ServicoEntrada:
         for nome in TRAVAS:
             esperado = nome in ev.travas
             if self.injetor.estado_tecla(nome) != esperado:
-                # Trava muda com um clique completo, não com "segurar".
-                self.injetor.tecla(nome, True)
-                self.injetor.tecla(nome, False)
+                self._alternar_trava(nome, esperado)
+
+    def _alternar_trava(self, nome: str, esperado: bool) -> None:
+        """Clica na trava, espera pegar e confere; tenta mais uma vez.
+
+        Trava muda com um clique completo, não com "segurar". Sem a
+        espera curta, a tecla seguinte pode sair com a trava ainda no
+        estado antigo em hosts lentos. Se nem a segunda tentativa
+        fizer o estado bater, a divergência fica registrada em
+        ``travas_divergentes`` pra sessão saber, sem ficar clicando
+        em laço.
+        """
+        for _ in range(2):
+            self.injetor.tecla(nome, True)
+            self.injetor.tecla(nome, False)
+            if self.espera_trava_seg > 0:
+                self.dormir(float(self.espera_trava_seg))
+            if self.injetor.estado_tecla(nome) == esperado:
+                return
+        self.travas_divergentes.append(nome)
 
     def vigia(self) -> list:
         """Solta o que está apertado há tempo demais. Devolve os nomes
