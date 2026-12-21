@@ -110,7 +110,14 @@ tcp.encerrar()
   registra metadados, cursor traduzido pro referencial da tela
   e `ponto_para_remoto()` pro clique voltar certo (ponto na
   faixa devolve None). A superfície real (Flutter/textura)
-  entra atrás da injeção na máquina do prestador.
+  entra atrás da injeção na máquina do prestador. Ordem de
+  apresentação (ciclo de 21/12/2026 03:22): o renderizador agora
+  guarda a sequência por monitor — quadro com `seq` menor ou igual
+  à última apresentada daquele monitor é descartado como
+  `fora_de_ordem` sem tocar na superfície (quadro velho do monitor
+  anterior não desenha por cima depois da troca, ESPEC-03 §8);
+  troca de monitor recomeça a sequência daquele monitor, quadro
+  sem `seq` segue aceito e `seq` não inteira é recusada.
 - ~~Áudio~~: feito (ciclo de 20/12/2026 07:42): `vd_cliente_audio.py`
   com fila de jitter que reordena pacotes fora de ordem, descarta
   duplicado/atrasado, oculta o buraco quando a fila passa da
