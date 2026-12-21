@@ -628,3 +628,29 @@ Validado com 21 verificações locais junto do servidor, do
 codificador e do decodificador reais. Pendente de máquina
 real: ver a tela se recuperar na hora com o encoder de
 verdade na máquina do prestador.
+
+## Gravação automática do host ligada no núcleo (ESPEC-03 §7, ESPEC-02 §5.2)
+
+Feito (ciclo de 21/12/2026 02:02): o controlador já gravava a
+própria sessão (lado controlador da ESPEC-03 §7), mas não
+tinha como saber que o host estava gravando a sessão
+recebida — nenhum tipo consumia o aviso. Novo
+`recriacao/cliente/vd_cliente_gravacao_host.py` (original,
+da spec): `GravacaoHostRemota` consome o aviso
+`gravacao_host_estado` do host e só então o estado local
+muda (gravando, automática, codec; na parada, pacotes e
+bytes finais). A gravação é política do aparelho: o
+controlador não pede, não liga e não desliga — só fica
+sabendo. Com `fabrica_gravacao_host=` na configuração, o
+`ClienteSessao` despacha o tipo sempre com a permissão
+efetiva `gravacao`, expõe `visao_gravacao_host()` e o bloco
+`gravacao_host` na `visao_local()`, e o fechamento da sessão
+marca o estado como encerrado (últimos totais ficam, nada
+segue gravando). Forma fora da régua (início com totais,
+parada sem totais, total negativo, codec fora da negociação,
+campo com cara de segredo ou desconhecido) é recusada sem
+mudar o estado. Sem a fábrica, as mensagens marcam
+`gravacao_host_indisponivel`. Validado com 50 verificações
+locais junto do servidor real. Pendente de máquina real: ver
+o aviso na interface com a sessão de verdade na máquina do
+prestador.
