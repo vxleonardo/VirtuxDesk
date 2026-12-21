@@ -654,6 +654,17 @@ class Sessao:
                 servidor.auditar("bloqueio_tela_indisponivel",
                                  sessao=self.id)
 
+        # SeguirHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.seguir = None
+        if servidor.fabrica_seguir is not None:
+            try:
+                self.seguir = servidor.fabrica_seguir(self)
+            except Exception:
+                self.seguir = None
+                servidor.auditar("seguir_indisponivel",
+                                 sessao=self.id)
+
         # NotaSessaoHost desta conexão (ou None sem a fábrica
         # do servidor): criada uma vez, morre com a sessão.
         self.nota = None
@@ -1248,6 +1259,8 @@ class Sessao:
             return self._tratar_bloqueio_tela(msg)
         if tipo == "bloqueio_fim_definir":
             return self._tratar_bloqueio_fim(msg)
+        if tipo == "seguir_definir":
+            return self._tratar_seguir(msg)
         if tipo in ("nota_pedir", "nota_sessao"):
             return self._tratar_nota(msg)
         if tipo == "privacidade":
@@ -1499,6 +1512,22 @@ class Sessao:
             return self._erro("bloqueio_fim_recusado")
         if respostas is None:
             return self._erro("bloqueio_fim_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- seguir cursor/janela (ESPEC-05 §3.10) ----------
+
+    def _tratar_seguir(self, msg):
+        # Opções "seguir o cursor remoto" e "seguir a janela
+        # remota ativa" do menu de exibição do controlador: só
+        # pelo SeguirHost — sem a fábrica, seguir_indisponivel.
+        if self.seguir is None:
+            return self._erro("seguir_indisponivel")
+        try:
+            respostas = self.seguir.receber(msg)
+        except Exception:
+            return self._erro("seguir_recusado")
+        if respostas is None:
+            return self._erro("seguir_recusado")
         return [self._emitir(m) for m in respostas]
 
     # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
@@ -2299,6 +2328,14 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("bloqueio_tela_encerrar_falhou",
                                       sessao=self.id)
+        if self.seguir is not None:
+            # ESPEC-05 §3.10: opção de exibição morre com a
+            # sessão — seguir volta pro desligado.
+            try:
+                self.seguir.encerrar_sessao()
+            except Exception:
+                self.servidor.auditar("seguir_encerrar_falhou",
+                                      sessao=self.id)
         if self.privacidade is not None:
             # ESPEC-01/ESPEC-02 §5.2: no fim da sessão a tela local
             # nunca fica preta atrás do controlador.
@@ -2444,6 +2481,9 @@ class Sessao:
                 "nota": (
                     self.nota.visao() if self.nota
                     is not None else None),
+                "seguir": (
+                    self.seguir.visao() if self.seguir
+                    is not None else None),
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
@@ -2501,6 +2541,7 @@ class ServidorSessao:
                  fabrica_tunel=None, fabrica_bloqueio=None,
                  fabrica_troca_lado=None, fabrica_atencao=None,
                  fabrica_bloqueio_tela=None, fabrica_nota=None,
+                 fabrica_seguir=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2568,6 +2609,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_nota.py); None = os
         # tipos nota_pedir/nota_sessao recebem nota_indisponivel.
         self.fabrica_nota = fabrica_nota
+        # fabrica_seguir(sessao) -> SeguirHost do host
+        # (recriacao/servidor/vd_servidor_seguir.py); None = o
+        # tipo seguir_definir recebe seguir_indisponivel.
+        self.fabrica_seguir = fabrica_seguir
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
