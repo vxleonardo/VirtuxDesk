@@ -299,6 +299,7 @@ class Sessao:
         self.codec = None
         self.chroma = "I420"
         self.monitor_atual = 0
+        self.ver_todos = False
         self.servicos = set()
         self.quadros_recebidos = 0
         self.pacotes_audio_recebidos = 0
@@ -831,9 +832,21 @@ class Sessao:
 
     def _trocar_monitor(self, msg):
         indice = msg.get("indice")
+        # ESPEC-03 §7/§8: ver todos os monitores de uma vez. O pedido
+        # usa o indice especial "todos"; o monitor unico anterior fica
+        # guardado em monitor_atual como referencia (cursor/gravacao).
+        if indice == "todos":
+            if not self.config.monitores:
+                return self._erro("monitor_invalido")
+            self.ver_todos = True
+            return [self._emitir({
+                "tipo": "exibicao_alterada",
+                "monitor": {"indice": "todos"},
+                "monitores": list(self.config.monitores)})]
         for m in self.config.monitores:
             if m.get("indice") == indice:
                 self.monitor_atual = indice
+                self.ver_todos = False
                 return [self._emitir({
                     "tipo": "exibicao_alterada", "monitor": m})]
         return self._erro("monitor_invalido")
@@ -842,7 +855,14 @@ class Sessao:
         """Entrega um quadro de vídeo se a sessão quer esse monitor."""
         if self.estado != "ativa" or "video" not in self.servicos:
             return False
-        if quadro.get("monitor", 0) != self.monitor_atual:
+        monitor_quadro = quadro.get("monitor", 0)
+        if self.ver_todos:
+            # No modo todos, quadro de qualquer monitor anunciado
+            # vale; monitor fora da lista segue recusado.
+            if not any(m.get("indice") == monitor_quadro
+                       for m in self.config.monitores):
+                return False
+        elif monitor_quadro != self.monitor_atual:
             return False
         self.quadros_recebidos += 1
         self._emitir({"tipo": "quadro", "quadro": quadro})
@@ -941,6 +961,7 @@ class Sessao:
                     if self.estado == "aguardando_aprovacao"
                     and self._pendente else self.permissoes_teto),
                 "codec": self.codec, "monitor": self.monitor_atual,
+                "ver_todos": self.ver_todos,
                 "desde": self.criada_em}
 
 
