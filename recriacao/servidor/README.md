@@ -1277,3 +1277,32 @@ e modo, sem dado de quadro). Sem a fábrica, nenhuma gravação
 de host acontece. Validado com 50 verificações locais junto
 do cliente real. Pendente de máquina real: backend que grava
 e muxa pra WebM de verdade na máquina do Leozera.
+
+## Elevação de privilégio ligada no núcleo (ESPEC-02 §5.2, ESPEC-05 §3.7 item 1)
+
+Feito (ciclo de 21/12/2026 02:32): a ESPEC-05 §3.7 item 1
+prevê "Pedir elevação (conexão padrão, permissão de teclado,
+quando o menu de elevação se aplica)", o CM tem "Aceitar e
+elevar" e o botão Elevar (§3.11) e o modo portátil não tem
+elevação (§6.5) — mas nenhum tipo da sessão tratava disso: o
+pedido cairia em `tipo_desconhecido` nos dois núcleos. Novo
+`recriacao/servidor/vd_servidor_elevacao.py` (original, da
+spec): `ElevacaoHost` com backend injetável (`elevar()`, que
+também declara `suportado` e `instalado`), padrão
+`BackendElevacaoSimulado` em dry-run honesto (só registra, não
+eleva nada — a elevação de verdade é do backend de plataforma,
+atrás desta fronteira). O pedido `{"tipo": "elevar"}` não carrega
+credencial nenhuma: quem confirma é a pessoa no aparelho, na
+caixa de elevação do próprio sistema; campo com cara de segredo
+recusa o pedido sem tocar no backend. Sem suporte ou sem
+instalação (modo portátil), o pedido é recusado; a resposta
+`elevacao_estado` só sai depois que o backend aceita, já
+elevado um segundo pedido é recusado e tirar a permissão de
+teclado ou encerrar a sessão não desfaz a elevação concedida —
+ela é do processo do host, não da sessão. O `ServidorSessao`
+aceita `fabrica_elevacao=`, despacha o tipo exigindo a permissão
+efetiva `teclado` e expõe `elevacao_estado` na `visao_cm()`.
+Sem a fábrica, o tipo recebe `elevacao_indisponivel`. Validado
+com 39 verificações locais junto do cliente real. Pendente de
+máquina real: backend que eleva de verdade (UAC/serviço no
+Windows) na máquina do Leozera.
