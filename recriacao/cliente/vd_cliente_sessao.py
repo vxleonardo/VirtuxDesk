@@ -251,7 +251,8 @@ class ConfigCliente:
                  fabrica_bloqueio=None, fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_opcoes=None,
                  fabrica_resolucao=None, fabrica_impressora=None,
-                 fabrica_display=None, fabrica_gravacao_host=None):
+                 fabrica_display=None, fabrica_gravacao_host=None,
+                 fabrica_pastas=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -332,6 +333,10 @@ class ConfigCliente:
         # None = avisos da gravacao automatica do host nao sao
         # tratados, como antes.
         self.fabrica_gravacao_host = fabrica_gravacao_host
+        # fabrica_pastas(cliente) -> PastasRemotas do controlador
+        # (recriacao/cliente/vd_cliente_pastas.py); None = pastas
+        # do host nao sao tratadas, como antes.
+        self.fabrica_pastas = fabrica_pastas
         # fabrica_tunel(cliente) -> TunelRemoto do controlador
         # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
         # do host nao e tratado, como antes.
@@ -493,6 +498,13 @@ class ClienteSessao:
                 self.impressora = None
                 self._registrar("impressora_indisponivel")
 
+        self.pastas = None
+        if self.config.fabrica_pastas is not None:
+            try:
+                self.pastas = self.config.fabrica_pastas(self)
+            except Exception:
+                self.pastas = None
+                self._registrar("pastas_indisponivel")
         # DisplayRemoto desta sessão (ou None sem a fábrica da
         # configuração): criado uma vez, morre com a sessão.
         self.display = None
@@ -800,6 +812,8 @@ class ClienteSessao:
             return self._receber_display(msg)
         if tipo == "gravacao_host_estado":
             return self._receber_gravacao_host(msg)
+        if tipo == "pasta_estado":
+            return self._receber_pastas(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -1591,6 +1605,40 @@ class ClienteSessao:
             return None
         return self.impressora.visao()
 
+    # ---------- pastas do host (ESPEC-02 §5.2) ----------
+    def _receber_pastas(self, msg):
+        if "arquivo" not in self.permissoes:
+            return self._falhar("sem_permissao_arquivo")
+        if "arquivo" not in self.servicos:
+            return self._falhar("sem_assinatura_arquivo")
+        if self.pastas is None:
+            return self._falhar("pastas_indisponivel")
+        resultado = self.pastas.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("pastas_confirmado", acao=resultado.get("acao"))
+        else:
+            self._registrar("pastas_recusado", motivo=resultado.get("motivo"))
+        return []
+    def _pedido_pasta(self, montar, *args, **kwargs):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa"); return []
+        if "arquivo" not in self.permissoes:
+            return self._falhar("sem_permissao_arquivo")
+        if "arquivo" not in self.servicos:
+            return self._falhar("sem_assinatura_arquivo")
+        if self.pastas is None:
+            return self._falhar("pastas_indisponivel")
+        msg = montar(*args, **kwargs)
+        if msg is None:
+            return self._falhar("pastas_recusado")
+        return [msg]
+    def listar_pasta(self, caminho):
+        return self._pedido_pasta(lambda: self.pastas.montar_listar(caminho)) if self.pastas else self._pedido_pasta(lambda: None)
+    def remover_pasta(self, caminho, confirmar=False):
+        return self._pedido_pasta(lambda: self.pastas.montar_remover(caminho, confirmar=confirmar)) if self.pastas else self._pedido_pasta(lambda: None)
+    def renomear_pasta(self, caminho, novo_caminho):
+        return self._pedido_pasta(lambda: self.pastas.montar_renomear(caminho, novo_caminho)) if self.pastas else self._pedido_pasta(lambda: None)
+
     # ---------- gravação automática do host (ESPEC-03 §7) ----------
 
     def _receber_gravacao_host(self, msg):
@@ -1803,6 +1851,9 @@ class ClienteSessao:
                     is not None else None),
                 "gravacao_host": (
                     self.gravacao_host.visao() if self.gravacao_host
+                    is not None else None),
+                "pastas": (
+                    self.pastas.visao() if self.pastas
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "pedidos_quadro_chave": self.pedidos_quadro_chave,
