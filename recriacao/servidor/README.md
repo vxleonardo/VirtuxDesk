@@ -578,3 +578,28 @@ aparelhos na mesma LAN de verdade fica pra rede do prestador.
 ## Trava do relé nomeado (ofertas do mediador)
 
 Arquivo: `vd_servidor_rele_oferta.py` (um arquivo só, sem dependências), escrito do zero a partir da ESPEC-02 §4.4. `OfertasRele` guarda em memória os relés que o próprio mediador ofereceu, cada um com o instante da oferta e janela de validade (padrão 300 s, faixa 10 a 3600): `oferecer()` normaliza o endereço pra "host:porta" (texto, [ipv6]:porta ou dict ip/host + porta; host estranho e porta fora de 1..65535 recusados, campo com cara de segredo recusado), `validar()` só aceita oferta viva (vencida sai da lista e recusa como `oferta_expirada`), `atuais()` devolve as ofertas vivas pra sugerir, `esquecer()` tira um relé e `resumo()` só tem contadores, sem endereço. No `ServidorEncontro`, a montagem injeta `ofertas_rele=` ou oferece direto com `rele_sugerido=`; o `relay_criar` com campo `rele` valida antes de gerar o código e o relé conferido acompanha o pareamento pros dois lados. Validado localmente com 26 verificações, incluindo o fluxo completo por TCP real em localhost (oferecido aceito, não oferecido recusado sem código, pareado com o relé nos dois lados e regressão do pedido sem relé nomeado).
+
+## Prova de posse pra anexar ao relé
+
+Arquivo: `vd_servidor_rele_prova.py` (um arquivo só, biblioteca
+padrão), escrito do zero a partir da ESPEC-02 §4.4 e da auditoria do
+núcleo do relé: a apresentação ao `ServidorReleTcp` era só
+`{"sessao", "aparelho"}` e `ServidorRele.anexar` trocava em silêncio
+o transporte de um lado já ligado — quem soubesse o código da sessão
+podia anexar como um dos lados e derrubar o legítimo. `GuardaRele`
+fecha isso sem mudar o núcleo: `registrar(sessao, lado_a, lado_b)`
+registra no núcleo e emite uma prova aleatória por lado (a guarda
+guarda só o sha256; a prova em claro sai uma vez, pra distribuição
+pela sinalização cifrada), `anexar(sessao, aparelho, prova,
+transporte)` só delega ao núcleo com a prova certa daquele lado
+(comparação em tempo constante) — prova errada, de outro lado,
+vencida (padrão 120 s) ou sessão desconhecida recusam ANTES de tocar
+no núcleo, então o transporte legítimo nunca cai numa tentativa.
+Reconexão do mesmo lado pede a prova de novo; `reemitir()` troca a
+prova de um lado matando a antiga; `visao()` só traz contadores e a
+impressão curta do resumo. Validado localmente com 24 verificações,
+incluindo sequestro recusado com o legítimo intacto e repasse
+seguindo, troca com prova, reemissão e vencimento. Falta o
+integrador fazer a volta TCP/UDP do relé chamar `anexar` da guarda
+em vez do núcleo e a camada de pareamento distribuir as provas pela
+sinalização — registrado como pendência, sem fingir ligação.
