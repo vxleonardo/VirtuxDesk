@@ -980,3 +980,26 @@ fábrica, o tipo recebe `bloqueio_indisponivel`. `visao_cm()` expõe
 `entrada_bloqueada`. Validado com 30 verificações locais junto do
 cliente real. Pendente de máquina real: o backend de plataforma
 que trava teclado e mouse de verdade na máquina do Leozera.
+
+## Modo privacidade ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 00:32): a permissão `privacidade`, que
+existia na grade sem consumidor nenhum, ganhou motor próprio,
+`vd_servidor_privacidade.py` — `PrivacidadeHost` sobre um backend
+injetável `definir(ativa)` que também declara `suportado`, com o
+`BackendPrivacidadeSimulado` (guarda o estado em memória; cobrir a
+tela local de verdade é prova de máquina real) de referência. Com o
+modo ligado, quem está na frente do aparelho vê só a tela preta; o
+vídeo remoto do prestador continua normal. O `ServidorSessao`
+aceita `fabrica_privacidade=`; o tipo `privacidade` só vale com a
+permissão `privacidade` e passa pelo motor (booleano de verdade
+validado, campo com cara de segredo recusado, plataforma sem
+implementação suportada recusa ligar, backend que não confirma não
+muda o estado), e a resposta `privacidade_estado` sai sempre com o
+estado real e o suporte. Tirar a permissão da grade ou encerrar a
+sessão desliga o modo na hora, e o operador desliga localmente por
+`Sessao.desativar_privacidade_local()`. Sem a fábrica, o tipo
+recebe `privacidade_indisponivel`. `visao_cm()` expõe
+`privacidade_ativa`. Validado com 42 verificações locais junto do
+cliente real. Pendente de máquina real: o backend de plataforma
+que cobre a tela local de verdade na máquina do Leozera.
