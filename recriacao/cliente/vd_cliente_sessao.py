@@ -128,6 +128,16 @@ O que este módulo faz:
   serviço de exibição assinado e um monitor conhecido. Sem a
   fábrica, as mensagens marcam resolucao_indisponivel.
 
+- impressora remota ligada de verdade (ESPEC-02 §5.2): com a
+  fábrica de impressora injetada na configuração, o tipo
+  impressora_estado vindo do host passa pela ImpressoraRemota do
+  cliente (vd_cliente_impressora.py: mesma validação do host,
+  campo com cara de segredo ou desconhecido recusado, trabalho
+  só entra nos aceitos com a confirmação do host); o pedido
+  local sai por imprimir(), que exige a sessão ativa e a
+  permissão efetiva impressora. Sem a fábrica, as mensagens
+  marcam impressora_indisponivel.
+
 - chat da sessão ligado de verdade (ESPEC-01 e ESPEC-05 §3.15):
   com a fábrica de chat injetada na configuração, o tipo chat
   vindo do host passa pelo ChatRemoto do cliente
@@ -206,7 +216,7 @@ class ConfigCliente:
                  fabrica_gravacao=None, fabrica_tunel=None,
                  fabrica_bloqueio=None, fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_opcoes=None,
-                 fabrica_resolucao=None):
+                 fabrica_resolucao=None, fabrica_impressora=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -274,6 +284,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_resolucao.py);
         # None = resolucao do host nao e tratada, como antes.
         self.fabrica_resolucao = fabrica_resolucao
+        # fabrica_impressora(cliente) -> ImpressoraRemota do
+        # controlador (recriacao/cliente/vd_cliente_impressora.py);
+        # None = impressora do host nao e tratada, como antes.
+        self.fabrica_impressora = fabrica_impressora
         # fabrica_tunel(cliente) -> TunelRemoto do controlador
         # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
         # do host nao e tratado, como antes.
@@ -422,6 +436,16 @@ class ClienteSessao:
             except Exception:
                 self.resolucao = None
                 self._registrar("resolucao_indisponivel")
+
+        # ImpressoraRemota desta sessão (ou None sem a fábrica da
+        # configuração): criada uma vez, morre com a sessão.
+        self.impressora = None
+        if self.config.fabrica_impressora is not None:
+            try:
+                self.impressora = self.config.fabrica_impressora(self)
+            except Exception:
+                self.impressora = None
+                self._registrar("impressora_indisponivel")
 
         # GravadorSessao desta sessão (ou None sem a fábrica da
         # configuração): criado uma vez, morre com a sessão.
@@ -598,6 +622,11 @@ class ClienteSessao:
                 self.resolucao.encerrar_sessao()
             except Exception:
                 pass
+        if self.impressora is not None:
+            try:
+                self.impressora.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -683,6 +712,8 @@ class ClienteSessao:
             return self._receber_opcoes(msg)
         if tipo == "resolucao_estado":
             return self._receber_resolucao(msg)
+        if tipo == "impressora_estado":
+            return self._receber_impressora(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -1384,6 +1415,69 @@ class ClienteSessao:
             return None
         return self.resolucao.visao()
 
+    # ---------- impressora remota (ESPEC-02 §5.2) ----------
+
+    def _receber_impressora(self, msg):
+        """Confirmação da impressão vinda do host: só com a
+        permissão efetiva e sempre pela ImpressoraRemota (que
+        valida a forma e só registra o trabalho com a
+        confirmação do host)."""
+        if "impressora" not in self.permissoes:
+            return self._falhar("sem_permissao_impressora")
+        if self.impressora is None:
+            return self._falhar("impressora_indisponivel")
+        resultado = self.impressora.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("impressora_confirmada",
+                            trabalho=resultado.get("trabalho"),
+                            impressora=resultado.get("impressora"))
+        else:
+            self._registrar("impressora_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def imprimir(self, documento, formato="pdf", copias=1,
+                 impressora=None):
+        """Pedido local: imprimir um documento no aparelho do
+        host. Só com a sessão ativa e a permissão efetiva
+        impressora; a validação é a mesma do host e o trabalho
+        local só entra nos aceitos quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "impressora" not in self.permissoes:
+            return self._falhar("sem_permissao_impressora")
+        if self.impressora is None:
+            # Sem o espelho local, o pedido ainda sai na forma do
+            # fio: quem recusa forma errada é o host.
+            if not isinstance(documento, str) \
+                    or not documento.strip() \
+                    or not isinstance(copias, int) \
+                    or isinstance(copias, bool):
+                return self._falhar("impressora_recusada")
+            msg = {"tipo": "imprimir", "documento": documento,
+                   "formato": formato, "copias": copias}
+            if impressora is not None:
+                msg["impressora"] = impressora
+            return [msg]
+        msg = self.impressora.montar_pedido(
+            documento, formato=formato, copias=copias,
+            impressora=impressora)
+        if msg is None:
+            return self._falhar("impressora_recusada")
+        return [msg]
+
+    def pedir_impressao(self, *args, **kwargs):
+        """Outro nome do pedido local de impressão (imprimir)."""
+        return self.imprimir(*args, **kwargs)
+
+    def visao_impressora(self):
+        """Trabalhos confirmados pra interface desenhar, ou
+        None sem a fábrica de impressora."""
+        if self.impressora is None:
+            return None
+        return self.impressora.visao()
+
     def visao_reinicio(self):
         """Estado confirmado do reinício pra interface desenhar,
         ou None sem a fábrica de reinício."""
@@ -1496,6 +1590,9 @@ class ClienteSessao:
                     is not None else None),
                 "resolucao": (
                     self.resolucao.visao() if self.resolucao
+                    is not None else None),
+                "impressora": (
+                    self.impressora.visao() if self.impressora
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "quadros_recebidos": self.quadros_recebidos,
