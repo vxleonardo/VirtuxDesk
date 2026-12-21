@@ -507,3 +507,22 @@ quadro de monitor (e o inverso em modo monitor). `visao_local()`
 expõe `fonte_video` e `camera`. Validado com 31 verificações
 locais junto do servidor real. Pendente de máquina real: ver a
 câmera de verdade do host na máquina do Leozera.
+
+## Reinício remoto ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:02): a `ConfigCliente` aceita
+`fabrica_reinicio=`, que cria o `ReinicioRemoto` de
+`vd_cliente_reinicio.py` (estado que só muda com a confirmação
+do host: pedido pendente não finge que já valeu, e sem
+confirmação o estado é desconhecido, não "parado"). O pedido
+local sai por `pedir_reiniciar(confirmar)`, só com a sessão
+ativa, a permissão efetiva `reiniciar` e a confirmação literal
+em booleano True (ESPEC-05 §3.7 item 11: reiniciar abre
+confirmação com aviso); a resposta `reiniciar_estado` do host
+passa pelo módulo, `visao_reinicio()` expõe o estado e
+`visao_local()` expõe `reinicio_estado`; fechar a sessão volta
+o estado pra desconhecido. Sem a fábrica, `visao_reinicio()` é
+None. Validado com 28 verificações locais junto do servidor
+real (pedido confirmado de ponta a ponta, sem confirmação e sem
+permissão recusados dos dois lados). Pendente de máquina real:
+ver o aparelho reiniciar e a sessão cair de verdade.
