@@ -322,7 +322,7 @@ class ConfigCliente:
                  fabrica_gravacao=None, fabrica_tunel=None,
                  fabrica_bloqueio=None, fabrica_troca_lado=None,
                  fabrica_atencao=None, fabrica_bloqueio_tela=None,
-                 fabrica_nota=None,
+                 fabrica_nota=None, fabrica_seguir=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
                  fabrica_opcoes=None,
@@ -397,6 +397,11 @@ class ConfigCliente:
         # nota_sessao recebe nota_indisponivel e pedir_nota()/
         # enviar_nota() montam os pedidos crus.
         self.fabrica_nota = fabrica_nota
+        # fabrica_seguir(cliente) -> SeguirRemoto do controlador
+        # (recriacao/cliente/vd_cliente_seguir.py); None = o
+        # tipo seguir_estado recebe seguir_indisponivel e
+        # definir_seguir() monta o pedido cru.
+        self.fabrica_seguir = fabrica_seguir
         # fabrica_atencao(cliente) -> AtencaoSeguraRemota do
         # controlador (recriacao/cliente/vd_cliente_atencao.py);
         # None = atenção segura do host nao e tratada, como antes.
@@ -593,6 +598,16 @@ class ClienteSessao:
             except Exception:
                 self.bloqueio_tela = None
                 self._registrar("bloqueio_tela_indisponivel")
+
+        # SeguirRemoto desta sessão (ou None sem a fábrica da
+        # configuração): criada uma vez, morre com a sessão.
+        self.seguir = None
+        if self.config.fabrica_seguir is not None:
+            try:
+                self.seguir = self.config.fabrica_seguir(self)
+            except Exception:
+                self.seguir = None
+                self._registrar("seguir_indisponivel")
 
         # NotaSessaoRemota desta sessão (ou None sem a fábrica
         # da configuração): criada uma vez, morre com a sessão.
@@ -916,6 +931,11 @@ class ClienteSessao:
                 self.bloqueio_tela.encerrar_sessao()
             except Exception:
                 pass
+        if self.seguir is not None:
+            try:
+                self.seguir.encerrar_sessao()
+            except Exception:
+                pass
         if self.nota is not None:
             try:
                 self.nota.encerrar_sessao()
@@ -1068,6 +1088,8 @@ class ClienteSessao:
             return self._receber_bloqueio_tela(msg)
         if tipo == "bloqueio_fim_estado":
             return self._receber_bloqueio_fim(msg)
+        if tipo == "seguir_estado":
+            return self._receber_seguir(msg)
         if tipo == "nota_sessao":
             return self._receber_nota(msg)
         if tipo == "privacidade_estado":
@@ -1851,6 +1873,51 @@ class ClienteSessao:
         if self.bloqueio_tela is None:
             return None
         return self.bloqueio_tela.visao()
+
+    # ---------- seguir cursor/janela (ESPEC-05 §3.10) ----------
+
+    def _receber_seguir(self, msg):
+        """Confirmação das opções de seguir vinda do host:
+        sempre pelo SeguirRemoto, que valida a forma e só muda
+        o estado com a confirmação do host."""
+        if self.seguir is None:
+            return self._falhar("seguir_indisponivel")
+        resultado = self.seguir.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("seguir_confirmado",
+                            cursor=resultado.get("cursor"),
+                            janela=resultado.get("janela"))
+        else:
+            self._registrar("seguir_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_seguir(self, cursor=None, janela=None):
+        """Pedido local: definir seguir o cursor remoto e/ou
+        seguir a janela remota ativa (menu de exibição). Só com
+        a sessão ativa; o estado local só muda quando o host
+        confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.seguir is not None:
+            pedido = self.seguir.montar_definicao(
+                cursor=cursor, janela=janela)
+            self.seguir.marcar_definicao()
+            return [pedido]
+        msg = {"tipo": "seguir_definir"}
+        if cursor is not None:
+            msg["cursor"] = cursor
+        if janela is not None:
+            msg["janela"] = janela
+        return [msg]
+
+    def visao_seguir(self):
+        """Estado confirmado das opções de seguir pra
+        interface, ou None sem a fábrica de seguir."""
+        if self.seguir is None:
+            return None
+        return self.seguir.visao()
 
     # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
 
