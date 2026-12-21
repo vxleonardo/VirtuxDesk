@@ -174,6 +174,18 @@ O que este módulo faz:
   do host: é a conversa entre as duas pessoas, e sem aceite não
   há canal de voz.
 
+- captura de tela ligada de verdade (ESPEC-01 §6): com a fábrica
+  de captura de tela injetada na configuração, o pedido local
+  sai por pedir_captura_tela() pela CapturaTelaRemota do cliente
+  (vd_cliente_captura_tela.py: um pedido por vez, foto só aceita
+  casando com o monitor pendente, dimensões, formato png/jpeg e
+  base64 de até 20 MiB validados), o tipo captura_tela vindo do
+  host passa por ela e a interface lê os metadados de
+  visao_captura_tela() e os dados de dados_captura_tela(). Sem a
+  fábrica, os pedidos e as mensagens marcam
+  captura_tela_indisponivel. Não mexe no fluxo contínuo de
+  vídeo: é uma foto parada do monitor pedido.
+
 - impressora remota ligada de verdade (ESPEC-02 §5.2): com a
   fábrica de impressora injetada na configuração, o tipo
   impressora_estado vindo do host passa pela ImpressoraRemota do
@@ -300,7 +312,8 @@ class ConfigCliente:
                  fabrica_resolucao=None, fabrica_impressora=None,
                  fabrica_display=None, fabrica_gravacao_host=None,
                  fabrica_pastas=None, fabrica_monitores=None,
-                 fabrica_caixa=None, fabrica_voz=None):
+                 fabrica_caixa=None, fabrica_voz=None,
+                 fabrica_captura_tela=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -386,6 +399,10 @@ class ConfigCliente:
         # (recriacao/cliente/vd_cliente_voz.py); None = chamada
         # de voz nao e tratada, como antes.
         self.fabrica_voz = fabrica_voz
+        # fabrica_captura_tela(cliente) -> CapturaTelaRemota do
+        # controlador (recriacao/cliente/vd_cliente_captura_tela.py);
+        # None = captura de tela nao e tratada, como antes.
+        self.fabrica_captura_tela = fabrica_captura_tela
         # fabrica_display(cliente) -> DisplayRemoto do
         # controlador (recriacao/cliente/vd_cliente_display.py);
         # None = display do host nao e tratado, como antes.
@@ -595,6 +612,16 @@ class ClienteSessao:
             except Exception:
                 self.voz = None
                 self._registrar("voz_indisponivel")
+
+        # CapturaTelaRemota desta sessão (ou None sem a fábrica
+        # da configuração): criada uma vez, morre com a sessão.
+        self.captura_tela = None
+        if self.config.fabrica_captura_tela is not None:
+            try:
+                self.captura_tela = self.config.fabrica_captura_tela(self)
+            except Exception:
+                self.captura_tela = None
+                self._registrar("captura_tela_indisponivel")
 
         # ImpressoraRemota desta sessão (ou None sem a fábrica da
         # configuração): criada uma vez, morre com a sessão.
@@ -839,6 +866,11 @@ class ClienteSessao:
                 self.voz.encerrar_sessao()
             except Exception:
                 pass
+        if self.captura_tela is not None:
+            try:
+                self.captura_tela.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -938,6 +970,8 @@ class ClienteSessao:
             return self._receber_caixa(msg)
         if tipo == "chamada_voz_estado":
             return self._receber_voz(msg)
+        if tipo == "captura_tela":
+            return self._receber_captura_tela(msg)
         if tipo == "impressora_estado":
             return self._receber_impressora(msg)
         if tipo == "display_virtual_estado":
@@ -1789,6 +1823,50 @@ class ClienteSessao:
                             motivo=resultado.get("motivo"))
         return []
 
+    def _receber_captura_tela(self, msg):
+        """Foto da captura de tela vindo do host: sempre pela
+        CapturaTelaRemota (que valida a forma fechada e só aceita
+        casando com o pedido pendente)."""
+        if self.captura_tela is None:
+            return self._falhar("captura_tela_indisponivel")
+        resultado = self.captura_tela.receber(msg)
+        if resultado.get("ok"):
+            self._registrar("captura_tela_recebida",
+                            monitor=resultado.get("monitor"))
+        else:
+            self._registrar("captura_tela_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def pedir_captura_tela(self, monitor=0):
+        """Pedido local de quem controla: devolve a mensagem de
+        pedido pro host, ou [] sem sessão ativa, sem fábrica ou
+        com outro pedido pendente."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.captura_tela is None:
+            return self._falhar("captura_tela_indisponivel")
+        pedido = self.captura_tela.pedir(monitor)
+        if pedido is None:
+            return self._falhar("captura_tela_recusada")
+        self._registrar("captura_tela_pedida", monitor=monitor)
+        return [pedido]
+
+    def visao_captura_tela(self):
+        """Metadados da captura de tela pra interface (resumo
+        seguro, sem os dados da foto), ou None sem a fábrica."""
+        if self.captura_tela is None:
+            return None
+        return self.captura_tela.resumo()
+
+    def dados_captura_tela(self):
+        """Base64 da última foto pra interface salvar, ou None
+        sem a fábrica ou sem foto recebida."""
+        if self.captura_tela is None:
+            return None
+        return self.captura_tela.dados_ultima()
+
     def pedir_chamada_voz(self):
         """Pedido local de quem controla: devolve a mensagem de
         pedido pro host, ou [] sem sessão ativa, sem fábrica ou
@@ -2174,6 +2252,9 @@ class ClienteSessao:
                     is not None else None),
                 "voz": (
                     self.voz.resumo() if self.voz
+                    is not None else None),
+                "captura_tela": (
+                    self.captura_tela.resumo() if self.captura_tela
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "pedidos_quadro_chave": self.pedidos_quadro_chave,
