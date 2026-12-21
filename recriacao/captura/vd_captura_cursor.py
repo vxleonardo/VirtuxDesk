@@ -23,6 +23,14 @@ O que este módulo faz:
   estável derivado do conteúdo (hash curto dos pixels/dimensões/
   hotspot, ou do nome do sistema); forma já enviada que volta a ser
   a atual sai como `cursor_usar`, sem repetir os pixels;
+- o conjunto de formas já enviadas tem limite (`limite_formas`,
+  padrão 32, faixa 1..256 — os mesmos valores do consumidor
+  `CursorRemoto`): é um cache LRU, usar uma forma a torna recente e,
+  ao passar do limite, a forma menos recente é esquecida e contada
+  em `resumo()`; se ela voltar a ser a atual, sai de novo como
+  `cursor_forma` completa. Sem esse limite dos dois lados iguais,
+  o host mandava `cursor_usar` de uma forma que o cliente já tinha
+  esquecido e o cliente recusava com `forma_nao_guardada`;
 - posição sai como `cursor_posicao` com sequência própria que só
   avança quando posição, monitor ou visibilidade mudam de verdade;
   mudança só de visibilidade sai como `cursor_visivel`;
@@ -45,6 +53,9 @@ Uso:
 """
 
 import hashlib
+from collections import OrderedDict
+
+_LIMITE_PADRAO = 32
 
 FORMAS_DO_SISTEMA = frozenset({
     "seta", "texto", "espera", "mao", "cruz", "mover",
@@ -77,15 +88,29 @@ def _inteiro(valor):
 class CapturaCursorHost:
     """Produtor das mensagens de cursor do host, por passo de leitura."""
 
-    def __init__(self, fonte=None):
+    def __init__(self, fonte=None, limite_formas=_LIMITE_PADRAO):
+        if isinstance(limite_formas, bool) \
+                or not isinstance(limite_formas, int) \
+                or not (1 <= limite_formas <= 256):
+            raise ValueError("limite_formas fora da faixa 1..256")
         self._fonte = fonte
-        self._formas_enviadas = set()
+        self._limite_formas = limite_formas
+        self._formas_enviadas = OrderedDict()  # id -> None, LRU
+        self.formas_esquecidas = 0
         self._forma_atual = None
         self._posicao = None  # (x, y, monitor, visivel)
         self._sequencia = 0
         self.emitidas = 0
         self.recusadas = {}
         self.ultimo_erro = None
+
+    def _registrar_forma_enviada(self, fid):
+        """Marca a forma como enviada/recente e aplica o limite LRU."""
+        self._formas_enviadas[fid] = None
+        self._formas_enviadas.move_to_end(fid)
+        while len(self._formas_enviadas) > self._limite_formas:
+            self._formas_enviadas.popitem(last=False)
+            self.formas_esquecidas += 1
 
     def _contar_recusa(self, motivo):
         self.recusadas[motivo] = self.recusadas.get(motivo, 0) + 1
@@ -168,9 +193,10 @@ class CapturaCursorHost:
             if fid != self._forma_atual:
                 if msg_forma is not None:
                     mensagens.append(msg_forma)
-                    self._formas_enviadas.add(fid)
+                    self._registrar_forma_enviada(fid)
                 else:
                     mensagens.append({"tipo": "cursor_usar", "id": fid})
+                    self._formas_enviadas.move_to_end(fid)
                 self._forma_atual = fid
         atual = (x, y, monitor, visivel)
         if self._posicao is None:
@@ -195,6 +221,8 @@ class CapturaCursorHost:
 
     def resumo(self):
         return {"emitidas": self.emitidas,
+                "limite_formas": self._limite_formas,
+                "formas_esquecidas": self.formas_esquecidas,
                 "formas_enviadas": len(self._formas_enviadas),
                 "forma_atual": self._forma_atual,
                 "sequencia": self._sequencia,
