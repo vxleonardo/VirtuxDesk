@@ -2456,3 +2456,11 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Validação: 35 verificações locais passaram nos dois módulos novos (puros, ponta a ponta entre eles, recusas sem suporte/sem permissão de forma/backend falhando); a ligação nos núcleos foi conferida por leitura na master e análise estática de sintaxe, sem executar o código baixado do repo. Pendente de máquina real: entrega de verdade da sequência (SAS no Windows / caminho do sistema no Linux) na máquina do Leozera.
 - Commits: servidor atenção c8ab1bf, cliente atenção 32b97c4, servidor sessão c6668ec, cliente sessão 342caa5, README servidor 81dd860, README cliente 9d443f5, BRANDING (este registro). Verificado por leitura na master (fabrica_atencao presente nos dois núcleos, AtencaoSeguraHost presente).
 - Build: nenhum disparado. Fork e design intocados. Branch do intensivo não tocada.
+
+## 21/12/2026 06:52 — RE núcleo (sessão): bloquear computador ligado nos dois núcleos
+
+- Estudo: ESPEC-RECRIACAO-05 §3.9 item 12 ("Bloquear computador"), §3.10 (opção "Bloquear o computador ao fim da sessão") e ESPEC-RECRIACAO-02 §5.2 (Misc da sessão).
+- Auditoria: nenhum tipo de bloqueio de tela do computador existia nos dois núcleos de sessão (head 0c9c9c5) — só o bloqueio de entrada local (item 13); o pedido cairia em tipo_desconhecido. Lacuna real de núcleo provada por leitura.
+- Implementação (só recriacao/, código novo): `vd_servidor_bloqueio_tela.py` (BloqueioTelaHost, backend injetável, simulado honesto, segundo bloqueio recusado, ao_encerrar bloqueia uma vez no fim da sessão) e `vd_cliente_bloqueio_tela.py` (BloqueioTelaRemota, estado só com a confirmação do host); núcleos com `fabrica_bloqueio_tela=`, tipo bloquear_tela, permissão teclado dos dois lados, `enviar_bloquear_tela()`/`visao_bloqueio_tela()` no cliente, `bloqueios_tela` na visao_cm e o bloqueio ao encerrar no fechamento da sessão do servidor. READMEs atualizados.
+- Validação: 25 verificações locais passaram nos dois módulos novos puros (ponta a ponta entre eles e recusas); ligação nos núcleos conferida por leitura na master e análise estática de sintaxe, sem executar o código baixado do repo. Pendente de máquina real: bloqueio de verdade pelo mecanismo do sistema na máquina do Leozera.
+- Build: nenhum disparado. Fork e design intocados. Branch do intensivo não tocada.
