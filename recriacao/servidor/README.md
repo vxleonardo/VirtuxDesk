@@ -1769,3 +1769,7 @@ passaram (módulos puros e login completo dos dois núcleos
 reais, com desativar/religar ponta a ponta e regressão do
 test_delay). Pendente de máquina real: o backend de áudio de
 verdade parando a entrega na máquina do Leozera.
+
+## Mostrar cursor remoto (ESPEC-02 §5.2, ESPEC-05 §3.10)
+
+Novo `vd_servidor_mostrar_cursor.py` — `MostrarCursorHost`: guarda a definição de mostrar/ocultar o cursor desta sessão no host (visível é o padrão; ocultar é o item "Mostrar cursor remoto" desmarcado no menu de exibição do controlador). Antes nenhum tipo da sessão levava essa escolha pelo fio (`cursor_mostrar_definir`/`cursor_mostrar_estado` não apareciam em nenhum dos dois núcleos), então o host seguia mandando forma, posição e visibilidade do cursor mesmo com o cursor "oculto" na tela. Definição `{"tipo": "cursor_mostrar_definir", "visivel": ...}` com visivel booleano de verdade: aplica no backend injetável (o simulado honesto guarda em memória e declara isso na visão) e só então responde `{"tipo": "cursor_mostrar_estado", "visivel": ...}`. Campo desconhecido, valor não booleano ou campo com cara de segredo recusa sem mudar o estado; backend que falha também. Com o cursor oculto, `passo_cursor()` não emite nada. Encerrar volta pro visível. Ligado no `vd_servidor_sessao.py` com `fabrica_mostrar_cursor=` e `mostrar_cursor` na `visao_cm()`; o tipo exige o serviço de cursor assinado; sem a fábrica, `mostrar_cursor_indisponivel`. 28 verificações locais passaram. Pendente de máquina real: o cursor sumindo/aparecendo na tela do programa de verdade.
