@@ -492,3 +492,18 @@ Validado com 42 verificações locais junto do servidor real
 permissão tirada e fim de sessão desligando, plataforma sem
 suporte recusando). Pendente de máquina real: ver a tela local
 coberta de verdade no host.
+
+## Câmera como fonte de vídeo ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 00:42): as câmeras anunciadas pelo
+host no login ficam em `cameras` do cliente. O pedido local sai
+por `trocar_fonte_video(fonte, indice)`: câmera só com a
+permissão efetiva `camera` e índice anunciado (sem isso o pedido
+nem sai); a confirmação `fonte_video_alterada` do host muda
+`fonte_video`/`camera_atual` — confirmação de índice
+desconhecido é ignorada sem mudar nada. Em modo câmera,
+`_receber_quadro` só aceita quadro da câmera escolhida e ignora
+quadro de monitor (e o inverso em modo monitor). `visao_local()`
+expõe `fonte_video` e `camera`. Validado com 31 verificações
+locais junto do servidor real. Pendente de máquina real: ver a
+câmera de verdade do host na máquina do Leozera.
