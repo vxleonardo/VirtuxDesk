@@ -133,7 +133,10 @@ tcp.encerrar()
   troca de codec fechando o backend antigo, backend injetável por
   codec (comprimido sem fábrica falha fechado) e backend cru puro
   `CRU` pra prova local; ligar com `como_callback()` no
-  `ao_receber_quadro` do cliente.
+  `ao_receber_quadro` do cliente. Falha do backend invalida a
+  referência (volta a exigir quadro-chave) e, no teto de falhas
+  seguidas (padrão 3), o backend é descartado e refeito pela fábrica
+  no próximo quadro-chave, sem fechar o decodificador.
 - ~~Cifragem de ponta a ponta~~: feita (ciclo de 20/12/2026 06:42):
   `ClienteSessaoTcp` aceita `aperto=` + `id_esperado=` e faz o aperto
   do `vd_canal_cifrado` antes do `iniciar()`; o servidor aceita
