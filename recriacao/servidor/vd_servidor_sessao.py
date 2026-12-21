@@ -184,6 +184,19 @@ O que este módulo faz:
   espectador novo e troca de exibição pedem um quadro completo
   (ESPEC-03 §8). Sem o retorno, o tipo recebe
   quadro_chave_indisponivel e nenhuma solicitação sai.
+- gravação automática do host ligada de verdade (ESPEC-03 §1
+  passo 5 e §7, ESPEC-02 §5.2): com a fábrica de gravação injetada
+  no servidor, a GravacaoHost do servidor (vd_servidor_gravacao.py:
+  backend injetável, padrão dry-run honesto que conta pacotes e
+  bytes sem escrever arquivo) começa sozinha na ativação quando a
+  fábrica a cria com automatica ligada E a permissão gravacao foi
+  concedida, grava cada quadro que receber_quadro() aceita
+  distribuir (a mesma régua de fonte/monitor), avisa o controlador
+  pelo tipo gravacao_host_estado ao começar e ao parar, para na
+  hora se a permissão for tirada e fecha com os totais no fim da
+  sessão; o operador para e retoma localmente por
+  parar_gravacao_local() / retomar_gravacao_local(). Sem a
+  fábrica, nenhuma gravação de host acontece.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -561,6 +574,17 @@ class Sessao:
                 servidor.auditar("display_indisponivel",
                                  sessao=self.id)
 
+        # GravacaoHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.gravacao_host = None
+        if servidor.fabrica_gravacao is not None:
+            try:
+                self.gravacao_host = servidor.fabrica_gravacao(self)
+            except Exception:
+                self.gravacao_host = None
+                servidor.auditar("gravacao_indisponivel",
+                                 sessao=self.id)
+
         # ConversaChat desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.chat = None
@@ -724,7 +748,7 @@ class Sessao:
         self.estado = "ativa"
         self.servidor.auditar("sessao_ativa", sessao=self.id,
                               codec=self.codec)
-        return [self._emitir({
+        saida = [self._emitir({
             "tipo": "login_ok", "sessao": self.id, "codec": self.codec,
             "chroma": self.chroma, "permissoes": list(self.permissoes),
             "par_info": {
@@ -732,6 +756,19 @@ class Sessao:
                 "monitores": list(self.config.monitores),
                 "cameras": list(self.config.cameras),
                 "somente_ver": self.config.somente_ver}})]
+        if self.gravacao_host is not None \
+                and "gravacao" in self.permissoes:
+            # ESPEC-03 §7: gravação automática de sessão recebida
+            # começa na ativação; o aviso sai depois do login_ok.
+            try:
+                for msg in self.gravacao_host.iniciar_automatica(
+                        sessao=self.id, codec=self.codec,
+                        chroma=self.chroma):
+                    saida.append(self._emitir(msg))
+            except Exception:
+                self.servidor.auditar("gravacao_iniciar_falhou",
+                                      sessao=self.id)
+        return saida
 
     # Chamadas de quem opera o aparelho (não são mensagens do par).
     def aprovar(self):
@@ -823,6 +860,16 @@ class Sessao:
                         self._emitir(msg)
                 except Exception:
                     self.servidor.auditar("impressora_ajuste_falhou",
+                                          sessao=self.id)
+            if self.gravacao_host is not None \
+                    and "gravacao" not in grade:
+                # Tirar a permissão para a gravação na hora.
+                try:
+                    for msg in self.gravacao_host.ajustar_permissao(
+                            False):
+                        self._emitir(msg)
+                except Exception:
+                    self.servidor.auditar("gravacao_ajuste_falhou",
                                           sessao=self.id)
             if self.terminal is not None and "terminal" not in grade:
                 # Tirar a permissão fecha os terminais na hora.
@@ -1442,6 +1489,7 @@ class Sessao:
                 return False
             self.quadros_recebidos += 1
             self._emitir({"tipo": "quadro", "quadro": quadro})
+            self._gravar_quadro_host(quadro)
             return True
         if quadro.get("fonte") == "camera":
             return False
@@ -1456,7 +1504,49 @@ class Sessao:
             return False
         self.quadros_recebidos += 1
         self._emitir({"tipo": "quadro", "quadro": quadro})
+        self._gravar_quadro_host(quadro)
         return True
+
+    def _gravar_quadro_host(self, quadro):
+        """Entrega o quadro aceito pra gravação automática do
+        host, se ela estiver gravando; falha dela nunca derruba a
+        distribuição do quadro."""
+        if self.gravacao_host is None:
+            return
+        try:
+            self.gravacao_host.gravar_quadro(quadro)
+        except Exception:
+            self.servidor.auditar("gravacao_quadro_falhou",
+                                  sessao=self.id)
+
+    def parar_gravacao_local(self):
+        """Chamada local do operador: para a gravação automática
+        desta sessão; o aviso com os totais vai pro controlador.
+        Sem sessão ativa ou sem fábrica, []."""
+        if self.estado != "ativa" or self.gravacao_host is None:
+            return []
+        try:
+            mensagens = self.gravacao_host.parar()
+        except Exception:
+            self.servidor.auditar("gravacao_parar_falhou",
+                                  sessao=self.id)
+            return []
+        return [self._emitir(m) for m in mensagens or []]
+
+    def retomar_gravacao_local(self):
+        """Chamada local do operador: retoma a gravação
+        automática (só com a permissão gravacao vigente); o aviso
+        de início vai pro controlador."""
+        if self.estado != "ativa" or self.gravacao_host is None \
+                or "gravacao" not in self.permissoes:
+            return []
+        try:
+            mensagens = self.gravacao_host.retomar_local()
+        except Exception:
+            self.servidor.auditar("gravacao_retomar_falhou",
+                                  sessao=self.id)
+            return []
+        return [self._emitir(m) for m in mensagens or []]
 
     def receber_audio(self, pacote):
         """Entrega um pacote de áudio do host pra esta sessão.
@@ -1624,6 +1714,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("display_encerrar_falhou",
                                       sessao=self.id)
+        if self.gravacao_host is not None:
+            # ESPEC-03 §7: no fim da sessão a gravação automática
+            # para e o controlador recebe os totais finais.
+            try:
+                for msg in self.gravacao_host.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("gravacao_encerrar_falhou",
+                                      sessao=self.id)
         if self.audio_host is not None:
             # ESPEC-03 §3: no fim da sessão a captura de áudio do
             # host é fechada — nenhum pacote sai depois do fim.
@@ -1680,6 +1779,9 @@ class Sessao:
                 "display_virtual": (
                     self.display.visao() if self.display
                     is not None else None),
+                "gravacao_host": (
+                    self.gravacao_host.visao() if self.gravacao_host
+                    is not None else None),
                 "pedidos_quadro_chave": self.pedidos_quadro_chave,
                 "desde": self.criada_em}
 
@@ -1696,7 +1798,8 @@ class ServidorSessao:
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
                  fabrica_impressora=None, fabrica_audio=None,
-                 fabrica_display=None, ao_pedir_quadro_chave=None):
+                 fabrica_display=None, ao_pedir_quadro_chave=None,
+                 fabrica_gravacao=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -1768,6 +1871,10 @@ class ServidorSessao:
         # quadro_chave_indisponivel e nenhuma solicitação automática
         # (assinatura de vídeo, troca de monitor/fonte) sai.
         self.ao_pedir_quadro_chave = ao_pedir_quadro_chave
+        # fabrica_gravacao(sessao) -> GravacaoHost do host
+        # (recriacao/servidor/vd_servidor_gravacao.py); None =
+        # nenhuma gravação automática de host nas sessões.
+        self.fabrica_gravacao = fabrica_gravacao
         # fabrica_audio(sessao) -> CapturaAudioHost do host
         # (recriacao/servidor/vd_servidor_audio.py); None = nenhuma
         # captura de áudio sai das sessões (publicar_audio segue).
