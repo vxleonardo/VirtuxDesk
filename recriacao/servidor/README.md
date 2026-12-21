@@ -1685,3 +1685,22 @@ fechamento da sessão; sem a fábrica,
 `bloqueio_tela_indisponivel`. 25 verificações locais passaram
 nos dois módulos novos. Pendente de máquina real: o bloqueio de
 verdade pelo mecanismo do sistema na máquina do Leozera.
+
+## Nota da sessão (ESPEC-02 §5.2, ESPEC-05 §3.9 item 9)
+
+Novo `vd_servidor_nota.py` — `NotaSessaoHost`: guarda o texto
+atual da nota desta sessão no host. Leitura
+`{"tipo": "nota_pedir"}` (sem campo extra) devolve o texto
+anterior pra abrir o diálogo carregado; envio
+`{"tipo": "nota_sessao", "texto": "..."}` grava e só confirma
+depois de gravar; texto vazio limpa a nota. Campo com cara de
+segredo ou desconhecido recusa, texto que não é texto ou que
+passa de 4000 caracteres recusa sem mudar a nota vigente, e a
+visão traz só contagens e tamanho, nunca o texto. Ligado no
+`vd_servidor_sessao.py` com `fabrica_nota=` e `nota` na
+`visao_cm()`; sem a fábrica, `nota_indisponivel`. 26
+verificações locais passaram nos dois módulos novos; a ligação
+nos núcleos foi conferida por leitura e análise estática de
+sintaxe, sem executar o código baixado do repo. Pendente de
+máquina real: abrir o diálogo de anotações no programa de
+verdade e ver o texto anterior carregado.
