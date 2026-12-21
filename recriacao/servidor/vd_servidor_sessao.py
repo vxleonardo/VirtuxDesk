@@ -147,6 +147,7 @@ O que este módulo faz:
   resposta só depois que o backend aplica, geometria anunciada
   atualizada e restauração da resolução original no fim da
   sessão). Sem a fábrica, o tipo recebe resolucao_indisponivel.
+- pastas do host ligadas de verdade (ESPEC-02 §5.2): com a fábrica de pastas injetada, os tipos pasta_listar/pasta_remover/pasta_renomear só valem com a permissão arquivo E o serviço de arquivo assinado e passam pela PastasHost (vd_servidor_pastas.py: caminho relativo sem '..', remover só com confirmar literal True, resposta só após o backend aceitar). Sem a fábrica, pastas_indisponivel.
 - impressora remota ligada de verdade (ESPEC-02 §5.2): com a
   fábrica de impressora injetada no servidor, o tipo imprimir só
   vale com a permissão impressora e passa pela ImpressoraHost do
@@ -585,6 +586,13 @@ class Sessao:
                 servidor.auditar("gravacao_indisponivel",
                                  sessao=self.id)
 
+        self.pastas = None
+        if servidor.fabrica_pastas is not None:
+            try:
+                self.pastas = servidor.fabrica_pastas(self)
+            except Exception:
+                self.pastas = None
+                servidor.auditar("pastas_indisponivel", sessao=self.id)
         # ConversaChat desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.chat = None
@@ -965,6 +973,8 @@ class Sessao:
             return self._tratar_display(msg)
         if tipo == "pedir_quadro_chave":
             return self._tratar_pedir_quadro_chave(msg)
+        if tipo in ("pasta_listar", "pasta_remover", "pasta_renomear"):
+            return self._tratar_pastas(msg)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -1231,6 +1241,22 @@ class Sessao:
             return self._erro("impressora_recusada")
         if respostas is None:
             return self._erro("impressora_recusada")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- pastas do host (ESPEC-02 §5.2) ----------
+    def _tratar_pastas(self, msg):
+        if "arquivo" not in self.permissoes:
+            return self._erro("sem_permissao_arquivo")
+        if "arquivo" not in self.servicos:
+            return self._erro("sem_assinatura_arquivo")
+        if self.pastas is None:
+            return self._erro("pastas_indisponivel")
+        try:
+            respostas = self.pastas.receber(msg)
+        except Exception:
+            return self._erro("pastas_recusado")
+        if respostas is None:
+            return self._erro("pastas_recusado")
         return [self._emitir(m) for m in respostas]
 
     # ---------- display virtual (ESPEC-03 §2/§7) ----------
@@ -1782,6 +1808,9 @@ class Sessao:
                 "gravacao_host": (
                     self.gravacao_host.visao() if self.gravacao_host
                     is not None else None),
+                "pastas": (
+                    self.pastas.visao() if self.pastas
+                    is not None else None),
                 "pedidos_quadro_chave": self.pedidos_quadro_chave,
                 "desde": self.criada_em}
 
@@ -1798,6 +1827,7 @@ class ServidorSessao:
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
                  fabrica_impressora=None, fabrica_audio=None,
+                 fabrica_pastas=None,
                  fabrica_display=None, ao_pedir_quadro_chave=None,
                  fabrica_gravacao=None):
         self.config = config or ConfigSessao()
@@ -1875,6 +1905,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_gravacao.py); None =
         # nenhuma gravação automática de host nas sessões.
         self.fabrica_gravacao = fabrica_gravacao
+        # fabrica_pastas(sessao) -> PastasHost do host
+        # (recriacao/servidor/vd_servidor_pastas.py); None = os
+        # tipos pasta_* recebem pastas_indisponivel.
+        self.fabrica_pastas = fabrica_pastas
         # fabrica_audio(sessao) -> CapturaAudioHost do host
         # (recriacao/servidor/vd_servidor_audio.py); None = nenhuma
         # captura de áudio sai das sessões (publicar_audio segue).
