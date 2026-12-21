@@ -779,3 +779,23 @@ verificações locais no módulo novo; a interoperação com o
 servidor foi conferida por leitura dos campos da consulta e
 da resposta. Pendente de máquina real: ver os indicadores
 de presença na lista de aparelhos de verdade.
+
+## Caixa de mensagem do host (MessageBox / BackNotification)
+
+Feito (ciclo de 21/12/2026 05:22): o lado do controlador da família
+da ESPEC-02 §5.2. `vd_cliente_caixa.py` — `CaixaMensagemCliente`:
+aceita `caixa_mensagem` na forma fechada do contrato (mesma régua
+do host, campo desconhecido ou com cara de segredo recusado), uma
+pendente por vez sem trocar a que está na tela, cancelamento do
+host só com o id da pendente e confirmação só do id respondido;
+`responder(botao)` monta a `caixa_mensagem_resposta` (a
+BackNotification) uma vez só, com botão oferecido. Ligada no
+`vd_cliente_sessao.py` com `fabrica_caixa=`,
+`responder_caixa_mensagem()` e `visao_caixa()`; sem a fábrica,
+`caixa_indisponivel`. O resumo só traz contadores e o último
+botão, nunca título nem texto. 36 verificações locais passaram
+nos dois módulos novos, com o fluxo completo de ponta a ponta;
+a ligação nos núcleos foi conferida por leitura e análise
+estática de sintaxe, sem executar o código baixado do repo.
+Pendente de máquina real: a caixa desenhada na interface de
+verdade.
