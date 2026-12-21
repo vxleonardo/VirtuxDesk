@@ -424,3 +424,26 @@ raiz errada recusadas, vínculo vencido recusado e aperto de mão
 completo dos dois lados com lacrar/abrir; vínculo de outra raiz
 falha o aperto fechado. Pendente de prova na máquina do Leozera:
 montagem do programa com a chave pública real do servidor dele.
+
+## Rajada de furo do lado controlado
+
+Arquivo: `vd_encontro_rajada.py` (original, ESPEC-02 secao 4.3
+passo 7). Quem faltava no furo: o servidor avisava o alvo com
+`{"tipo": "furo", "de": ..., "endereco": "ip:porta publico do
+controlador", "nat": ..., "tipo_conexao": ...}` e esperava o
+`furo_enviado`, mas nenhum modulo disparava a rajada nem montava
+a confirmacao — o alvo nunca abria o proprio NAT. `RajadaFuro`
+valida o aviso de forma fechada (tipo, controlador, endereco
+ip:porta, tipo de conexao da lista da spec, campo com cara de
+segredo recusa), dispara as rajadas em UDP e TCP pelos remetentes
+injetaveis com intervalos crescentes (padrao 0,2 s dobrando, teto
+5,0 s, 6 rajadas), conta falha de um canal sem derrubar o outro,
+para entre rajadas com `parar()` (sem confirmacao de sucesso) e
+so monta `{"tipo": "furo_enviado", "para": ..., "nat": ...,
+"rajadas": ...}` depois de rajada com pacote aceito — os campos
+que o `furo_enviado` do ServidorEncontro espera. Sem remetente,
+falha fechado: rajada nao se finge. 26 verificacoes locais
+passaram (plano com teto, recusas, ordem/destino/seq, backoff,
+falha de canal, parar, confirmacao). Pendente de maquina real:
+disparar a rajada por UDP/TCP de verdade contra o NAT do
+prestador.
