@@ -676,6 +676,17 @@ class Sessao:
                 servidor.auditar("som_indisponivel",
                                  sessao=self.id)
 
+        # MostrarCursorHost desta conexão (ou None sem a fábrica
+        # do servidor): criada uma vez, morre com a sessão.
+        self.mostrar_cursor = None
+        if servidor.fabrica_mostrar_cursor is not None:
+            try:
+                self.mostrar_cursor = servidor.fabrica_mostrar_cursor(self)
+            except Exception:
+                self.mostrar_cursor = None
+                servidor.auditar("mostrar_cursor_indisponivel",
+                                 sessao=self.id)
+
         # NotaSessaoHost desta conexão (ou None sem a fábrica
         # do servidor): criada uma vez, morre com a sessão.
         self.nota = None
@@ -1274,6 +1285,8 @@ class Sessao:
             return self._tratar_seguir(msg)
         if tipo == "som_definir":
             return self._tratar_som(msg)
+        if tipo == "cursor_mostrar_definir":
+            return self._tratar_mostrar_cursor(msg)
         if tipo in ("nota_pedir", "nota_sessao"):
             return self._tratar_nota(msg)
         if tipo == "privacidade":
@@ -1562,6 +1575,25 @@ class Sessao:
             return self._erro("som_recusado")
         if respostas is None:
             return self._erro("som_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- mostrar cursor remoto (ESPEC-05 §3.10) ----------
+
+    def _tratar_mostrar_cursor(self, msg):
+        # Item "Mostrar cursor remoto" do menu de exibição do
+        # controlador: só com o serviço de cursor assinado, e só
+        # pelo MostrarCursorHost — sem a fábrica,
+        # mostrar_cursor_indisponivel.
+        if "cursor" not in self.servicos:
+            return self._erro("sem_assinatura_cursor")
+        if self.mostrar_cursor is None:
+            return self._erro("mostrar_cursor_indisponivel")
+        try:
+            respostas = self.mostrar_cursor.receber(msg)
+        except Exception:
+            return self._erro("mostrar_cursor_recusado")
+        if respostas is None:
+            return self._erro("mostrar_cursor_recusado")
         return [self._emitir(m) for m in respostas]
 
     # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
@@ -2279,6 +2311,9 @@ class Sessao:
             return []
         if "cursor" not in self.servicos:
             return []
+        if self.mostrar_cursor is not None \
+                and not self.mostrar_cursor.visivel:
+            return []
         try:
             mensagens = self.cursor.passo()
         except Exception:
@@ -2377,6 +2412,12 @@ class Sessao:
                 self.som.encerrar_sessao()
             except Exception:
                 self.servidor.auditar("som_encerrar_falhou",
+                                      sessao=self.id)
+        if self.mostrar_cursor is not None:
+            try:
+                self.mostrar_cursor.encerrar_sessao()
+            except Exception:
+                self.servidor.auditar("mostrar_cursor_encerrar_falhou",
                                       sessao=self.id)
         if self.privacidade is not None:
             # ESPEC-01/ESPEC-02 §5.2: no fim da sessão a tela local
@@ -2529,6 +2570,9 @@ class Sessao:
                 "som": (
                     self.som.visao() if self.som
                     is not None else None),
+                "mostrar_cursor": (
+                    self.mostrar_cursor.visao() if self.mostrar_cursor
+                    is not None else None),
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
@@ -2587,6 +2631,7 @@ class ServidorSessao:
                  fabrica_troca_lado=None, fabrica_atencao=None,
                  fabrica_bloqueio_tela=None, fabrica_nota=None,
                  fabrica_seguir=None, fabrica_som=None,
+                 fabrica_mostrar_cursor=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2662,6 +2707,11 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_som.py); None = o
         # tipo som_definir recebe som_indisponivel.
         self.fabrica_som = fabrica_som
+        # fabrica_mostrar_cursor(sessao) -> MostrarCursorHost do
+        # host (recriacao/servidor/vd_servidor_mostrar_cursor.py);
+        # None = o tipo cursor_mostrar_definir recebe
+        # mostrar_cursor_indisponivel.
+        self.fabrica_mostrar_cursor = fabrica_mostrar_cursor
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
