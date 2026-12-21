@@ -454,3 +454,21 @@ por `abrir_tunel()` / `enviar_dados_tunel()` /
 `tunel_indisponivel`. Validado com 27 verificações locais junto do
 servidor real (eco de ponta a ponta entre os núcleos). Pendente de
 máquina real: a escuta local do controlador ligada de verdade.
+
+## Bloqueio da entrada local ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 00:22): a `ConfigCliente` aceita
+`fabrica_bloqueio=`, que cria o `BloqueioRemoto` de
+`vd_cliente_bloqueio.py` (estado que só muda com a confirmação do
+host: pedido pendente não finge que já valeu, e sem confirmação o
+estado é desconhecido, não falso — o rótulo do menu mostra o
+estado real, ESPEC-05 §3.7 item 13). O pedido local sai por
+`definir_bloqueio_entrada(bloquear)`, só com a sessão ativa e a
+permissão efetiva `bloquear_entrada`; a resposta `bloqueio_entrada`
+do host passa pelo módulo, `visao_bloqueio()` expõe o estado e
+`visao_local()` expõe `entrada_bloqueada`; fechar a sessão volta o
+estado pra desconhecido. Sem a fábrica, `visao_bloqueio()` é None.
+Validado com 30 verificações locais junto do servidor real
+(bloqueio e desbloqueio de ponta a ponta, desbloqueio local do
+operador, permissão tirada e fim de sessão desbloqueando).
+Pendente de máquina real: ver o bloqueio real na tela do host.
