@@ -161,6 +161,19 @@ O que este módulo faz:
   que exige a sessão ativa. Sem a fábrica, as mensagens marcam
   caixa_indisponivel.
 
+- chamada de voz ligada de verdade: com a fábrica de voz injetada
+  na configuração, o pedido local sai por pedir_chamada_voz() pela
+  ChamadaVozRemota do cliente (vd_cliente_voz.py: uma chamada por
+  vez, estados aguardando/ativa/recusada/encerrada, campo
+  desconhecido ou com cara de segredo recusado sem mudar o
+  estado), o tipo chamada_voz_estado vindo do host passa por ela
+  (ativa/recusada só com pedido aguardando) e o encerramento local
+  sai por encerrar_chamada_voz(); a interface lê o estado de
+  visao_voz() e de visao_local(). Sem a fábrica, os pedidos e as
+  mensagens marcam voz_indisponivel. Não é o áudio de reprodução
+  do host: é a conversa entre as duas pessoas, e sem aceite não
+  há canal de voz.
+
 - impressora remota ligada de verdade (ESPEC-02 §5.2): com a
   fábrica de impressora injetada na configuração, o tipo
   impressora_estado vindo do host passa pela ImpressoraRemota do
@@ -287,7 +300,7 @@ class ConfigCliente:
                  fabrica_resolucao=None, fabrica_impressora=None,
                  fabrica_display=None, fabrica_gravacao_host=None,
                  fabrica_pastas=None, fabrica_monitores=None,
-                 fabrica_caixa=None):
+                 fabrica_caixa=None, fabrica_voz=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -369,6 +382,10 @@ class ConfigCliente:
         # None = caixa de mensagem do host nao e tratada, como
         # antes.
         self.fabrica_caixa = fabrica_caixa
+        # fabrica_voz(cliente) -> ChamadaVozRemota do controlador
+        # (recriacao/cliente/vd_cliente_voz.py); None = chamada
+        # de voz nao e tratada, como antes.
+        self.fabrica_voz = fabrica_voz
         # fabrica_display(cliente) -> DisplayRemoto do
         # controlador (recriacao/cliente/vd_cliente_display.py);
         # None = display do host nao e tratado, como antes.
@@ -568,6 +585,16 @@ class ClienteSessao:
             except Exception:
                 self.caixa = None
                 self._registrar("caixa_indisponivel")
+
+        # ChamadaVozRemota desta sessão (ou None sem a fábrica
+        # da configuração): criada uma vez, morre com a sessão.
+        self.voz = None
+        if self.config.fabrica_voz is not None:
+            try:
+                self.voz = self.config.fabrica_voz(self)
+            except Exception:
+                self.voz = None
+                self._registrar("voz_indisponivel")
 
         # ImpressoraRemota desta sessão (ou None sem a fábrica da
         # configuração): criada uma vez, morre com a sessão.
@@ -807,6 +834,11 @@ class ClienteSessao:
                 self.gravacao_host.encerrar_sessao()
             except Exception:
                 pass
+        if self.voz is not None:
+            try:
+                self.voz.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -904,6 +936,8 @@ class ClienteSessao:
         if tipo in ("caixa_mensagem", "caixa_mensagem_cancelada",
                     "caixa_mensagem_confirmada"):
             return self._receber_caixa(msg)
+        if tipo == "chamada_voz_estado":
+            return self._receber_voz(msg)
         if tipo == "impressora_estado":
             return self._receber_impressora(msg)
         if tipo == "display_virtual_estado":
@@ -1740,6 +1774,58 @@ class ClienteSessao:
         return {"pendente": self.caixa.pendente,
                 "resumo": self.caixa.resumo()}
 
+    def _receber_voz(self, msg):
+        """Estado da chamada de voz vindo do host: sempre pela
+        ChamadaVozRemota (que valida a forma fechada e só muda o
+        estado numa transição que casa)."""
+        if self.voz is None:
+            return self._falhar("voz_indisponivel")
+        resultado = self.voz.receber(msg)
+        if resultado.get("ok"):
+            self._registrar("voz_atualizada",
+                            estado=resultado.get("estado"))
+        else:
+            self._registrar("voz_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def pedir_chamada_voz(self):
+        """Pedido local de quem controla: devolve a mensagem de
+        pedido pro host, ou [] sem sessão ativa, sem fábrica ou
+        com uma chamada aguardando ou ativa."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.voz is None:
+            return self._falhar("voz_indisponivel")
+        pedido = self.voz.pedir()
+        if pedido is None:
+            return self._falhar("voz_recusada")
+        self._registrar("voz_pedida")
+        return [pedido]
+
+    def encerrar_chamada_voz(self):
+        """Pedido local de quem controla: devolve a mensagem de
+        encerramento pro host, ou [] sem sessão ativa, sem
+        fábrica ou sem chamada aguardando ou ativa."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.voz is None:
+            return self._falhar("voz_indisponivel")
+        pedido = self.voz.encerrar()
+        if pedido is None:
+            return self._falhar("voz_recusada")
+        self._registrar("voz_encerrada_local")
+        return [pedido]
+
+    def visao_voz(self):
+        """Estado da chamada de voz pra interface (com o resumo
+        seguro), ou None sem a fábrica de voz."""
+        if self.voz is None:
+            return None
+        return self.voz.resumo()
+
     def capturar_monitores(self):
         """Pedido local: recapturar a lista de monitores do host.
         Só com a sessão ativa e o serviço de exibição assinado; a
@@ -2085,6 +2171,9 @@ class ClienteSessao:
                     is not None else None),
                 "pastas": (
                     self.pastas.visao() if self.pastas
+                    is not None else None),
+                "voz": (
+                    self.voz.resumo() if self.voz
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "pedidos_quadro_chave": self.pedidos_quadro_chave,
