@@ -1149,6 +1149,32 @@ recebe `resolucao_indisponivel`. `visao_cm()` expõe
 cliente real. Pendente de máquina real: backend de plataforma
 que troca o modo de vídeo de verdade na máquina do Leozera.
 
+## Recaptura de monitores ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 05:12): recapturar o conjunto de
+monitores do host no meio da sessão (ESPEC-02 §5.2
+`CaptureDisplays`, ESPEC-03 §8) não tinha tipo nenhum — se um
+monitor fosse ligado ou desligado no host, o controlador ficava
+com a lista da abertura até reconectar. Motor próprio,
+`vd_servidor_monitores.py` — `MonitoresHost` sobre um backend
+injetável `capturar()` que também declara `suportado`, com o
+`BackendMonitoresSimulado` (devolve a lista anunciada; enumerar
+os monitores de verdade é prova de máquina real) de referência.
+O `ServidorSessao` aceita `fabrica_monitores=`; o tipo
+`capturar_monitores` só vale com o serviço de exibição assinado
+e passa pelo motor (lista validada: índice único, posição
+inteira, largura 320..7680 e altura 200..4320, escala positiva;
+campo com cara de segredo recusa; backend que levanta ou
+devolve lista inválida não muda nada). A resposta
+`monitores_estado` só sai depois que o backend devolve a
+lista, e a lista anunciada da sessão acompanha a recaptura
+(monitor atual que sumiu volta pro primeiro). Sem a fábrica, o
+tipo recebe `monitores_indisponivel`. `visao_cm()` expõe
+`monitores_captura`. Validado com 25 verificações locais junto
+do cliente real. Pendente de máquina real: backend de
+plataforma que enumera os monitores de verdade na máquina do
+Leozera.
+
 ## Impressora remota ligada nos dois núcleos
 
 Feito (ciclo de 21/12/2026 01:32): a permissão `impressora`,
