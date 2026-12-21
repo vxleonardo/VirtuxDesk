@@ -192,6 +192,17 @@ O que este módulo faz:
   a chamada. Sem a fábrica, os tipos recebem voz_indisponivel.
   Não é o áudio de reprodução do host: é a conversa entre as duas
   pessoas, e sem aceite não há canal de voz.
+- captura de tela ligada de verdade (ESPEC-01 §6): com a fábrica
+  de captura de tela injetada no servidor, o tipo
+  captura_tela_pedir só vale com a sessão ativa e o serviço de
+  vídeo assinado, e passa pela CapturaTelaHost do servidor
+  (vd_servidor_captura_tela.py: backend injetável que declara
+  suporte, monitor inteiro >= 0, foto validada em dimensões,
+  formato png/jpeg e base64 de até 20 MiB, campo desconhecido
+  ou com cara de segredo recusado); a resposta captura_tela sai
+  só depois que o backend devolve a foto. Sem a fábrica, o tipo
+  recebe captura_tela_indisponivel. Não mexe no fluxo contínuo
+  de vídeo: é uma foto parada do monitor pedido.
 - pastas do host ligadas de verdade (ESPEC-02 §5.2): com a fábrica de pastas injetada, os tipos pasta_listar/pasta_remover/pasta_renomear só valem com a permissão arquivo E o serviço de arquivo assinado e passam pela PastasHost (vd_servidor_pastas.py: caminho relativo sem '..', remover só com confirmar literal True, resposta só após o backend aceitar). Sem a fábrica, pastas_indisponivel.
 - impressora remota ligada de verdade (ESPEC-02 §5.2): com a
   fábrica de impressora injetada no servidor, o tipo imprimir só
@@ -642,6 +653,17 @@ class Sessao:
                 servidor.auditar("voz_indisponivel",
                                  sessao=self.id)
 
+        # CapturaTelaHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.captura_tela = None
+        if servidor.fabrica_captura_tela is not None:
+            try:
+                self.captura_tela = servidor.fabrica_captura_tela(self)
+            except Exception:
+                self.captura_tela = None
+                servidor.auditar("captura_tela_indisponivel",
+                                 sessao=self.id)
+
         # ImpressoraHost desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.impressora = None
@@ -1076,6 +1098,8 @@ class Sessao:
             return self._tratar_voz_pedir(msg)
         if tipo == "chamada_voz_encerrar":
             return self._tratar_voz_encerrar(msg)
+        if tipo == "captura_tela_pedir":
+            return self._tratar_captura_tela(msg)
         if tipo == "imprimir":
             return self._tratar_impressora(msg)
         if tipo == "display_virtual":
@@ -1430,6 +1454,19 @@ class Sessao:
             return self._erro("voz_recusada")
         if respostas is None:
             return self._erro("voz_recusada")
+        return [self._emitir(m) for m in respostas]
+
+    def _tratar_captura_tela(self, msg):
+        if "video" not in self.servicos:
+            return self._erro("sem_assinatura_video")
+        if self.captura_tela is None:
+            return self._erro("captura_tela_indisponivel")
+        try:
+            respostas = self.captura_tela.receber(msg)
+        except Exception:
+            return self._erro("captura_tela_recusada")
+        if respostas is None:
+            return self._erro("captura_tela_recusada")
         return [self._emitir(m) for m in respostas]
 
     def aceitar_chamada_voz_local(self):
@@ -2125,6 +2162,9 @@ class Sessao:
                 "voz": (
                     self.voz.visao() if self.voz
                     is not None else None),
+                "captura_tela": (
+                    self.captura_tela.visao() if self.captura_tela
+                    is not None else None),
                 "pedidos_quadro_chave": self.pedidos_quadro_chave,
                 "desde": self.criada_em}
 
@@ -2145,7 +2185,8 @@ class ServidorSessao:
                  fabrica_pastas=None,
                  fabrica_display=None, ao_pedir_quadro_chave=None,
                  fabrica_gravacao=None, fabrica_monitores=None,
-                 fabrica_caixa=None, fabrica_voz=None):
+                 fabrica_caixa=None, fabrica_voz=None,
+                 fabrica_captura_tela=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -2216,6 +2257,11 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_voz.py); None = os
         # tipos de chamada de voz recebem voz_indisponivel.
         self.fabrica_voz = fabrica_voz
+        # fabrica_captura_tela(sessao) -> CapturaTelaHost do host
+        # (recriacao/servidor/vd_servidor_captura_tela.py); None =
+        # o tipo captura_tela_pedir recebe
+        # captura_tela_indisponivel.
+        self.fabrica_captura_tela = fabrica_captura_tela
         # fabrica_display(sessao) -> DisplayHost do host
         # (recriacao/servidor/vd_servidor_display.py); None = o
         # tipo display_virtual recebe display_indisponivel.
