@@ -472,6 +472,16 @@ por `abrir_tunel()` / `enviar_dados_tunel()` /
 servidor real (eco de ponta a ponta entre os núcleos). Pendente de
 máquina real: a escuta local do controlador ligada de verdade.
 
+## Modo de teclado na entrada (ESPEC-03 §4)
+
+- `enviar_entrada` aceita `modo_teclado` (mapa/traduzido/legado) e
+  o põe na mensagem de entrada; o host aplica a decisão do módulo
+  de modos da captura ao injetar. Modo fora da lista falha aqui
+  (`modo_teclado_desconhecido`) e nada sai; sem o argumento, a
+  mensagem é a de sempre. Provado na integração com o servidor
+  real: 27 verificações locais passaram junto com a frente de
+  captura.
+
 ## Bloqueio da entrada local ligado nos dois núcleos
 
 Feito (ciclo de 21/12/2026 00:22): a `ConfigCliente` aceita
