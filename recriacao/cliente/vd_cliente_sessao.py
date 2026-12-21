@@ -323,7 +323,7 @@ class ConfigCliente:
                  fabrica_bloqueio=None, fabrica_troca_lado=None,
                  fabrica_atencao=None, fabrica_bloqueio_tela=None,
                  fabrica_nota=None, fabrica_seguir=None,
-                 fabrica_som=None,
+                 fabrica_som=None, fabrica_mostrar_cursor=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
                  fabrica_opcoes=None,
@@ -408,6 +408,12 @@ class ConfigCliente:
         # tipo som_estado recebe som_indisponivel e
         # definir_som() monta o pedido cru.
         self.fabrica_som = fabrica_som
+        # fabrica_mostrar_cursor(cliente) -> MostrarCursorRemoto
+        # (recriacao/cliente/vd_cliente_mostrar_cursor.py); None =
+        # o tipo cursor_mostrar_estado recebe
+        # mostrar_cursor_indisponivel e definir_mostrar_cursor()
+        # monta o pedido cru.
+        self.fabrica_mostrar_cursor = fabrica_mostrar_cursor
         # fabrica_atencao(cliente) -> AtencaoSeguraRemota do
         # controlador (recriacao/cliente/vd_cliente_atencao.py);
         # None = atenção segura do host nao e tratada, como antes.
@@ -624,6 +630,15 @@ class ClienteSessao:
             except Exception:
                 self.som = None
                 self._registrar("som_indisponivel")
+
+        # MostrarCursorRemoto desta sessão (ou None sem a fábrica):
+        self.mostrar_cursor = None
+        if self.config.fabrica_mostrar_cursor is not None:
+            try:
+                self.mostrar_cursor = self.config.fabrica_mostrar_cursor(self)
+            except Exception:
+                self.mostrar_cursor = None
+                self._registrar("mostrar_cursor_indisponivel")
 
         # NotaSessaoRemota desta sessão (ou None sem a fábrica
         # da configuração): criada uma vez, morre com a sessão.
@@ -957,6 +972,11 @@ class ClienteSessao:
                 self.som.encerrar_sessao()
             except Exception:
                 pass
+        if self.mostrar_cursor is not None:
+            try:
+                self.mostrar_cursor.encerrar_sessao()
+            except Exception:
+                pass
         if self.nota is not None:
             try:
                 self.nota.encerrar_sessao()
@@ -1113,6 +1133,8 @@ class ClienteSessao:
             return self._receber_seguir(msg)
         if tipo == "som_estado":
             return self._receber_som(msg)
+        if tipo == "cursor_mostrar_estado":
+            return self._receber_mostrar_cursor(msg)
         if tipo == "nota_sessao":
             return self._receber_nota(msg)
         if tipo == "privacidade_estado":
@@ -1978,6 +2000,35 @@ class ClienteSessao:
         if self.som is None:
             return None
         return self.som.visao()
+
+    # ---------- mostrar cursor remoto (ESPEC-05 §3.10) ----------
+
+    def _receber_mostrar_cursor(self, msg):
+        if self.mostrar_cursor is None:
+            return self._falhar("mostrar_cursor_indisponivel")
+        resultado = self.mostrar_cursor.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("mostrar_cursor_confirmado",
+                            visivel=resultado.get("visivel"))
+        else:
+            self._registrar("mostrar_cursor_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_mostrar_cursor(self, visivel):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.mostrar_cursor is not None:
+            pedido = self.mostrar_cursor.montar_definicao(visivel)
+            self.mostrar_cursor.marcar_definicao()
+            return [pedido]
+        return [{"tipo": "cursor_mostrar_definir", "visivel": visivel}]
+
+    def visao_mostrar_cursor(self):
+        if self.mostrar_cursor is None:
+            return None
+        return self.mostrar_cursor.visao()
 
     # ---------- nota da sessão (ESPEC-05 §3.9 item 9) ----------
 
