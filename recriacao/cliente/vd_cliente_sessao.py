@@ -458,6 +458,8 @@ class ClienteSessao:
         self.quadros_chave_confirmados = 0
         self.quadros_ignorados = 0
         self.ultimo_atraso = None
+        self.qos_estado = None  # último qos_estado confirmado do host
+        self.sondas_qos_enviadas = 0
         self.ultimo_erro = None
         self.motivo_fim = None
         self.historico = []  # eventos simples, sem senha nem prova
@@ -910,6 +912,8 @@ class ClienteSessao:
             return []
         if tipo == "test_delay_resposta":
             return self._receber_test_delay(msg)
+        if tipo == "qos_estado":
+            return self._receber_qos_estado(msg)
         if tipo == "fonte_video_alterada":
             return self._receber_fonte_video(msg)
         if tipo == "exibicao_alterada":
@@ -1307,7 +1311,33 @@ class ClienteSessao:
             return self._falhar("test_delay_sem_pedido")
         self.ultimo_atraso = self.config.relogio() - enviado_em
         self._registrar("test_delay", atraso=self.ultimo_atraso)
+        # ESPEC-03 §7: a sonda só adapta se o atraso voltar pro
+        # host — o relatório qos_sonda é a volta do test_delay.
+        self.sondas_qos_enviadas += 1
+        return [{"tipo": "qos_sonda",
+                 "atraso_ms": round(self.ultimo_atraso * 1000.0, 3)}]
+
+    def _receber_qos_estado(self, msg):
+        """Confirmação do QoS vinda do host: só guarda estado com
+        parâmetros de forma válida; forma errada é recusada sem
+        tocar no estado vigente."""
+        parametros = msg.get("parametros")
+        if not isinstance(parametros, dict):
+            return self._falhar("qos_estado_invalido")
+        for campo in ("fps", "taxa_bps"):
+            valor = parametros.get(campo)
+            if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+                return self._falhar("qos_estado_invalido")
+        self.qos_estado = {"parametros": dict(parametros),
+                           "destinos": dict(msg.get("destinos") or {}),
+                           "resumo": dict(msg.get("resumo") or {})}
+        self._registrar("qos_estado", fps=parametros.get("fps"),
+                        taxa_bps=parametros.get("taxa_bps"))
         return []
+
+    def visao_qos(self):
+        """Último estado de QoS confirmado pelo host, ou None."""
+        return self.qos_estado
 
     # ---------- sessão ativa: pedidos ----------
     def _exigir_ativa(self):
