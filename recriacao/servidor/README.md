@@ -960,3 +960,23 @@ sessão fecha todos os canais na hora. Sem a fábrica, os três tipos
 recebem `tunel_indisponivel`. Validado com 27 verificações locais
 junto do cliente real. Pendente de máquina real: o backend de
 soquete TCP de verdade pros destinos na rede do Leozera.
+
+## Bloqueio da entrada local ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 00:22): a permissão `bloquear_entrada`,
+que existia na grade sem consumidor nenhum, ganhou motor próprio,
+`vd_servidor_bloqueio.py` — `BloqueioEntradaHost` sobre um backend
+injetável `definir(bloqueado)`, com o `BackendBloqueioSimulado`
+(guarda o estado em memória; o bloqueio real, BlockInput no
+Windows, é prova de máquina real) de referência. O `ServidorSessao`
+aceita `fabrica_bloqueio=`; o tipo `bloquear_entrada` só vale com a
+permissão `bloquear_entrada` e passa pelo motor (booleano de
+verdade validado, campo com cara de segredo recusado, backend que
+não confirma não muda o estado), e a resposta `bloqueio_entrada`
+sai sempre com o estado real. Tirar a permissão da grade ou
+encerrar a sessão desbloqueia na hora, e o operador desbloqueia
+localmente por `Sessao.desbloquear_bloqueio_local()`. Sem a
+fábrica, o tipo recebe `bloqueio_indisponivel`. `visao_cm()` expõe
+`entrada_bloqueada`. Validado com 30 verificações locais junto do
+cliente real. Pendente de máquina real: o backend de plataforma
+que trava teclado e mouse de verdade na máquina do Leozera.
