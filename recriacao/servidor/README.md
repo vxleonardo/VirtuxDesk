@@ -1135,3 +1135,30 @@ recebe `resolucao_indisponivel`. `visao_cm()` expõe
 `resolucao`. Validado com 31 verificações locais junto do
 cliente real. Pendente de máquina real: backend de plataforma
 que troca o modo de vídeo de verdade na máquina do Leozera.
+
+## Impressora remota ligada nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:32): a permissão `impressora`,
+que existia na grade sem consumidor nenhum (o módulo de extras
+`vd_impressora.py` vivia isolado), ganhou motor próprio,
+`vd_servidor_impressora.py` — `ImpressoraHost` sobre um backend
+injetável que declara `suportado` e as impressoras disponíveis
+(`impressoras`), com o `BackendImpressoraSimulado` (só registra
+o trabalho em memória; imprimir de verdade é prova de máquina
+real) de referência. O `ServidorSessao` aceita
+`fabrica_impressora=`; o tipo `imprimir` só vale com a
+permissão `impressora` e passa pelo motor (documento é só o
+nome do trabalho, formato pdf/texto/imagem/bruto, cópias
+inteiras de 1 a 20, impressora pedida precisa estar entre as
+disponíveis do backend, campo com cara de segredo ou
+desconhecido recusa sem tocar no backend, backend que não
+aceita ou não suporta não aceita trabalho nenhum), e a
+resposta `impressora_estado` só sai depois que o backend
+aceita. Aceito uma vez, o trabalho não se desfaz: tirar a
+permissão ou encerrar a sessão não cancela um trabalho já
+aceito. Sem a fábrica, o tipo recebe
+`impressora_indisponivel`. `visao_cm()` expõe `impressora`
+(só suporte, impressoras disponíveis e contadores, sem nome
+nem conteúdo de documento). Validado com 51 verificações
+locais junto do cliente real. Pendente de máquina real: o
+backend que imprime de verdade na máquina do Leozera.
