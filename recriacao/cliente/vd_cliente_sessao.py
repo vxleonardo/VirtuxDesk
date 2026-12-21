@@ -111,6 +111,16 @@ O que este módulo faz:
   a confirmação literal em booleano True, pela mesma régua. Sem
   a fábrica, as mensagens marcam reinicio_indisponivel.
 
+- elevação de privilégio ligada de verdade (ESPEC-02 §5.2 e
+  ESPEC-05 §3.7 item 1): com a fábrica de elevação injetada na
+  configuração, o tipo elevacao_estado vindo do host passa pela
+  ElevacaoRemota do cliente (vd_cliente_elevacao.py: forma
+  validada, campo com cara de segredo recusado, estado só muda
+  com a confirmação do host), sempre com a permissão efetiva
+  teclado; o pedido local sai por pedir_elevar(), sem credencial
+  nenhuma — quem confirma é a pessoa no aparelho. Sem a fábrica,
+  as mensagens marcam elevacao_indisponivel.
+
 - opções de exibição ligadas de verdade (ESPEC-02 §5.2 e ESPEC-03
   §7): com a fábrica de opções injetada na configuração, o tipo
   opcoes_estado vindo do host passa pelas OpcoesRemotas do cliente
@@ -251,7 +261,8 @@ class ConfigCliente:
                  fabrica_terminal=None, fabrica_chat=None,
                  fabrica_gravacao=None, fabrica_tunel=None,
                  fabrica_bloqueio=None, fabrica_privacidade=None,
-                 fabrica_reinicio=None, fabrica_opcoes=None,
+                 fabrica_reinicio=None, fabrica_elevacao=None,
+                 fabrica_opcoes=None,
                  fabrica_resolucao=None, fabrica_impressora=None,
                  fabrica_display=None, fabrica_gravacao_host=None,
                  fabrica_pastas=None):
@@ -314,6 +325,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_reinicio.py);
         # None = reinicio do host nao e tratado, como antes.
         self.fabrica_reinicio = fabrica_reinicio
+        # fabrica_elevacao(cliente) -> ElevacaoRemota do
+        # controlador (recriacao/cliente/vd_cliente_elevacao.py);
+        # None = elevacao do host nao e tratada, como antes.
+        self.fabrica_elevacao = fabrica_elevacao
         # fabrica_opcoes(cliente) -> OpcoesRemotas do controlador
         # (recriacao/cliente/vd_cliente_opcoes.py); None = opcoes
         # do host nao sao tratadas, como antes.
@@ -469,6 +484,16 @@ class ClienteSessao:
             except Exception:
                 self.reinicio = None
                 self._registrar("reinicio_indisponivel")
+
+        # ElevacaoRemota desta sessão (ou None sem a fábrica da
+        # configuração): criada uma vez, morre com a sessão.
+        self.elevacao = None
+        if self.config.fabrica_elevacao is not None:
+            try:
+                self.elevacao = self.config.fabrica_elevacao(self)
+            except Exception:
+                self.elevacao = None
+                self._registrar("elevacao_indisponivel")
 
         # OpcoesRemotas desta sessão (ou None sem a fábrica da
         # configuração): criada uma vez, morre com a sessão.
@@ -693,6 +718,11 @@ class ClienteSessao:
                 self.reinicio.encerrar_sessao()
             except Exception:
                 pass
+        if self.elevacao is not None:
+            try:
+                self.elevacao.encerrar_sessao()
+            except Exception:
+                pass
         if self.opcoes is not None:
             try:
                 self.opcoes.encerrar_sessao()
@@ -804,6 +834,8 @@ class ClienteSessao:
             return self._receber_privacidade(msg)
         if tipo == "reiniciar_estado":
             return self._receber_reinicio(msg)
+        if tipo == "elevacao_estado":
+            return self._receber_elevacao(msg)
         if tipo == "opcoes_estado":
             return self._receber_opcoes(msg)
         if tipo == "resolucao_estado":
@@ -1434,6 +1466,41 @@ class ClienteSessao:
             self.reinicio.marcar_pedido(confirmar)
         return [{"tipo": "reiniciar", "confirmar": True}]
 
+    # ---------- elevação de privilégio (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
+
+    def _receber_elevacao(self, msg):
+        """Confirmação da elevação vinda do host: só com a
+        permissão efetiva teclado e sempre pela ElevacaoRemota
+        (que valida a forma e só muda o estado com a
+        confirmação)."""
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if self.elevacao is None:
+            return self._falhar("elevacao_indisponivel")
+        resultado = self.elevacao.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("elevacao_confirmada",
+                            estado=resultado.get("estado"))
+        else:
+            self._registrar("elevacao_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def pedir_elevar(self):
+        """Pedido local: elevar o processo do host. Só com a
+        sessão ativa e a permissão efetiva teclado (ESPEC-05
+        §3.7 item 1); sai sem credencial nenhuma — quem confirma
+        é a pessoa no aparelho, na caixa do sistema — e o estado
+        local só muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if self.elevacao is not None:
+            self.elevacao.marcar_pedido()
+        return [{"tipo": "elevar"}]
+
     # ---------- opções de exibição (ESPEC-02 §5.2, ESPEC-03 §7) ----------
 
     def _receber_opcoes(self, msg):
@@ -1739,6 +1806,13 @@ class ClienteSessao:
             return None
         return self.reinicio.visao()
 
+    def visao_elevacao(self):
+        """Estado confirmado da elevação pra interface desenhar,
+        ou None sem a fábrica de elevação."""
+        if self.elevacao is None:
+            return None
+        return self.elevacao.visao()
+
     def visao_privacidade(self):
         """Estado confirmado da privacidade pra interface desenhar,
         ou None sem a fábrica de privacidade."""
@@ -1838,6 +1912,9 @@ class ClienteSessao:
                     is not None else None),
                 "reinicio_estado": (
                     self.reinicio.estado if self.reinicio
+                    is not None else None),
+                "elevacao_estado": (
+                    self.elevacao.estado if self.elevacao
                     is not None else None),
                 "opcoes": (
                     self.opcoes.visao() if self.opcoes
