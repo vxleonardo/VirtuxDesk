@@ -150,6 +150,17 @@ O que este módulo faz:
   sessão ativa e o serviço de exibição assinado. Sem a fábrica,
   as mensagens marcam monitores_indisponivel.
 
+- caixa de mensagem ligada de verdade (ESPEC-02 §5.2 MessageBox e
+  BackNotification): com a fábrica de caixa injetada na
+  configuração, os tipos caixa_mensagem, caixa_mensagem_cancelada
+  e caixa_mensagem_confirmada vindos do host passam pela
+  CaixaMensagemCliente do cliente (vd_cliente_caixa.py: forma
+  fechada validada, uma pendente por vez, campo com cara de
+  segredo recusado); a interface desenha a pendente de
+  visao_caixa() e a escolha sai por responder_caixa_mensagem(),
+  que exige a sessão ativa. Sem a fábrica, as mensagens marcam
+  caixa_indisponivel.
+
 - impressora remota ligada de verdade (ESPEC-02 §5.2): com a
   fábrica de impressora injetada na configuração, o tipo
   impressora_estado vindo do host passa pela ImpressoraRemota do
@@ -275,7 +286,8 @@ class ConfigCliente:
                  fabrica_opcoes=None,
                  fabrica_resolucao=None, fabrica_impressora=None,
                  fabrica_display=None, fabrica_gravacao_host=None,
-                 fabrica_pastas=None, fabrica_monitores=None):
+                 fabrica_pastas=None, fabrica_monitores=None,
+                 fabrica_caixa=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -352,6 +364,11 @@ class ConfigCliente:
         # None = monitores recapturados do host nao sao tratados,
         # como antes.
         self.fabrica_monitores = fabrica_monitores
+        # fabrica_caixa(cliente) -> CaixaMensagemCliente do
+        # controlador (recriacao/cliente/vd_cliente_caixa.py);
+        # None = caixa de mensagem do host nao e tratada, como
+        # antes.
+        self.fabrica_caixa = fabrica_caixa
         # fabrica_display(cliente) -> DisplayRemoto do
         # controlador (recriacao/cliente/vd_cliente_display.py);
         # None = display do host nao e tratado, como antes.
@@ -540,6 +557,17 @@ class ClienteSessao:
             except Exception:
                 self.monitores_recaptura = None
                 self._registrar("monitores_indisponivel")
+
+        # CaixaMensagemCliente desta sessão (ou None sem a
+        # fábrica da configuração): criada uma vez, morre com a
+        # sessão.
+        self.caixa = None
+        if self.config.fabrica_caixa is not None:
+            try:
+                self.caixa = self.config.fabrica_caixa(self)
+            except Exception:
+                self.caixa = None
+                self._registrar("caixa_indisponivel")
 
         # ImpressoraRemota desta sessão (ou None sem a fábrica da
         # configuração): criada uma vez, morre com a sessão.
@@ -873,6 +901,9 @@ class ClienteSessao:
             return self._receber_resolucao(msg)
         if tipo == "monitores_estado":
             return self._receber_monitores(msg)
+        if tipo in ("caixa_mensagem", "caixa_mensagem_cancelada",
+                    "caixa_mensagem_confirmada"):
+            return self._receber_caixa(msg)
         if tipo == "impressora_estado":
             return self._receber_impressora(msg)
         if tipo == "display_virtual_estado":
@@ -1667,6 +1698,47 @@ class ClienteSessao:
             self._registrar("monitores_recusados",
                             motivo=resultado.get("motivo"))
         return []
+
+    def _receber_caixa(self, msg):
+        """Caixa de mensagem vinda do host: sempre pela
+        CaixaMensagemCliente (que valida a forma fechada e só
+        guarda a pendente na forma certa); a interface desenha a
+        pendente de visao_caixa() e a escolha volta por
+        responder_caixa_mensagem()."""
+        if self.caixa is None:
+            return self._falhar("caixa_indisponivel")
+        resultado = self.caixa.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("caixa_atualizada",
+                            tipo=msg.get("tipo"))
+        else:
+            self._registrar("caixa_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def responder_caixa_mensagem(self, botao):
+        """Escolha local de quem viu a caixa: devolve a
+        mensagem de resposta (a BackNotification) pro host, ou
+        [] sem pendente, sem fábrica ou com botão que a caixa
+        não ofereceu."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if self.caixa is None:
+            return self._falhar("caixa_indisponivel")
+        resposta = self.caixa.responder(botao)
+        if resposta is None:
+            return self._falhar("caixa_recusada")
+        self._registrar("caixa_respondida", botao=botao)
+        return [resposta]
+
+    def visao_caixa(self):
+        """Caixa pendente pra interface desenhar (com o resumo
+        seguro), ou None sem a fábrica de caixa."""
+        if self.caixa is None:
+            return None
+        return {"pendente": self.caixa.pendente,
+                "resumo": self.caixa.resumo()}
 
     def capturar_monitores(self):
         """Pedido local: recapturar a lista de monitores do host.
