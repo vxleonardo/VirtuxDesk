@@ -1082,3 +1082,30 @@ já aceito. Sem a fábrica, o tipo recebe `reinicio_indisponivel`.
 verificações locais junto do cliente real. Pendente de máquina
 real: o backend de plataforma que reinicia o aparelho de verdade
 na máquina do Leozera.
+
+## Opções de exibição ligadas nos dois núcleos
+
+Feito (ciclo de 21/12/2026 01:12): qualidade, FPS, codec e croma
+que o controlador escolhe na sessão (ESPEC-02 §5.2, ESPEC-03 §7)
+não tinham tipo nenhum — o pedido caía em tipo_desconhecido e o
+ControladorQos nunca recebia a escolha de quem assiste. Motor
+próprio, `vd_servidor_opcoes.py` — `OpcoesSessaoHost` sobre um
+backend injetável `aplicar(opcoes)` que também declara
+`suportado`, com o `BackendOpcoesSimulado` (só registra; aplicar
+no encoder de verdade é prova de máquina real) de referência. O
+`ServidorSessao` aceita `fabrica_opcoes=`; o tipo `opcoes` passa
+pelo motor (qualidade automática/melhor/equilibrada/rápida/
+personalizada, FPS inteiro de 1 a 120, codec preferido, croma
+I444 só com codec que sustenta, campo desconhecido ou com cara
+de segredo recusa o pedido inteiro, backend que não aceita não
+muda o estado vigente) e, com o QoS injetado na fábrica, a
+escolha entra como espectador: FPS personalizado e qualidade
+fixa limitam o codificador único pelo pior caso. A resposta
+`opcoes_estado` sai com as opções vigentes e os parâmetros do
+QoS. Opções não têm permissão própria na grade — são
+preferência de quem assiste; encerrar a sessão tira o
+espectador do QoS e volta tudo pro padrão. Sem a fábrica, o
+tipo recebe `opcoes_indisponivel`. `visao_cm()` expõe
+`opcoes`. Validado com 34 verificações locais junto do cliente
+real. Pendente de máquina real: aplicar as opções no encoder
+de verdade (FFmpeg/libvpx) na máquina do Leozera.
