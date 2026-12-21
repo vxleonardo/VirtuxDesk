@@ -1686,6 +1686,21 @@ fechamento da sessão; sem a fábrica,
 nos dois módulos novos. Pendente de máquina real: o bloqueio de
 verdade pelo mecanismo do sistema na máquina do Leozera.
 
+Atualização (bloquear ao fim definido pelo controlador): a opção
+do §3.10 mora no menu de exibição de quem controla, mas só a
+fábrica local definia o `ao_encerrar` do host — nenhum tipo da
+sessão levava a escolha pelo fio. `BloqueioTelaHost` ganhou
+`receber_definicao()`: `{"tipo": "bloqueio_fim_definir",
+"ativo": true|false}` (só booleano de verdade; inteiro, campo
+desconhecido ou com cara de segredo recusa sem mudar a opção)
+aplica e só então responde `{"tipo": "bloqueio_fim_estado",
+"ativo": ...}`. Ligado no `vd_servidor_sessao.py` com a mesma
+permissão `teclado` do `bloquear_tela`, erro
+`bloqueio_fim_recusado`/`bloqueio_tela_indisponivel` e
+`bloqueio_ao_encerrar` na `visao_cm()`. 34 verificações locais
+passaram (módulos puros e login completo dos dois núcleos, com
+o host bloqueando ao encerrar depois da definição).
+
 ## Nota da sessão (ESPEC-02 §5.2, ESPEC-05 §3.9 item 9)
 
 Novo `vd_servidor_nota.py` — `NotaSessaoHost`: guarda o texto
