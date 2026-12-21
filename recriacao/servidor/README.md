@@ -1743,3 +1743,29 @@ opções pro desligado. Ligado no `vd_servidor_sessao.py` com
 definição ponta a ponta e regressão do test_delay). Pendente
 de máquina real: a viewport do programa de verdade seguindo o
 cursor e a janela ativa na máquina do Leozera.
+
+## Desativar som da sessão (ESPEC-02 §5.2, ESPEC-05 §3.10)
+
+Novo `vd_servidor_som.py` — `SomHost`: guarda a definição de
+som desta sessão no host (ligado é o padrão; desativado é o
+item "Desativar som" do menu de exibição do controlador).
+Antes nenhum tipo da sessão levava essa escolha pelo fio
+(`som_definir`/`som_estado` não apareciam em nenhum dos dois
+núcleos), então o host seguia capturando e mandando o áudio
+mesmo com o som "desativado" na tela. Definição
+`{"tipo": "som_definir", "ativo": ...}` com ativo booleano de
+verdade: aplica no backend injetável (quem para a entrega do
+áudio desta conexão; o simulado honesto guarda em memória e
+declara isso na visão) e só então responde
+`{"tipo": "som_estado", "ativo": ...}` com o estado vigente.
+Campo desconhecido, valor não booleano ou campo com cara de
+segredo recusa sem mudar o estado; backend que falha ou nega
+também. Encerrar a sessão volta o som pro ligado. Ligado no
+`vd_servidor_sessao.py` com `fabrica_som=` e `som` na
+`visao_cm()`; o tipo exige a permissão de áudio E o serviço
+de áudio assinado (`sem_permissao_audio`/`sem_assinatura_audio`);
+sem a fábrica, `som_indisponivel`. 38 verificações locais
+passaram (módulos puros e login completo dos dois núcleos
+reais, com desativar/religar ponta a ponta e regressão do
+test_delay). Pendente de máquina real: o backend de áudio de
+verdade parando a entrega na máquina do Leozera.
