@@ -2530,3 +2530,11 @@ Novo `recriacao/assistente/vd_assistente_concorrencia.py` (original, da ESPEC-04
 - Validação: 29 verificações locais passaram (módulos puros + login completo dos dois núcleos reais, ligar/atualizar/desligar ponta a ponta, recusas, regressão test_delay). Pendente de máquina real: sobreposição com dados de verdade no programa real.
 - Commits: 2f4f0f6 721eb6c afc437e 170791d f7e752b e5acfa0, BRANDING (este registro). Verificado por leitura na master.
 - Build: nenhum disparado. Fork e design intocados. Branch do intensivo não tocada.
+
+## 21/12/2026 08:22 — RE núcleo (sessão/exibição): estilo de rolagem ligado nos dois núcleos
+- Estudo: ESPEC-RECRIACAO-02 §5.2 (Misc, comandos menores de exibição) e ESPEC-RECRIACAO-05 §3.5/§3.10 (estilo de rolagem automática, barra ou bordas, com a espessura da borda, e a seleção sempre do estado real da sessão).
+- Auditoria: rolagem_definir/rolagem_estado zerados nos dois núcleos (head 63bd688); a palavra rolagem nem existia neles — o marcado no menu era o que a tela achava, sem estado real. Lacuna real provada.
+- Implementação (só recriacao/, código novo): `vd_servidor_rolagem.py` (RolagemHost, backend injetável, simulado honesto, estilo automática/barra/bordas, espessura opcional inteiro 1 a 500 com padrão 100, segredo/campo desconhecido recusados, resposta só após aplicar, encerrar volta pro padrão) e `vd_cliente_rolagem.py` (RolagemRemota, estado só com confirmação); núcleos com `fabrica_rolagem=`, despacho dos dois tipos, `definir_rolagem()`/`visao_rolagem()` no cliente e `rolagem` na visao_cm. READMEs atualizados.
+- Validação: 41 verificações locais passaram (módulos puros + login completo dos dois núcleos reais, ponta a ponta, recusas, sem fábrica, regressão test_delay), reconfirmadas contra os arquivos baixados da master. Pendente de máquina real: estilo escolhido no programa de verdade.
+- Commits: servidor rolagem 8e407c9, cliente rolagem ca24886, servidor sessão a6072f7, cliente sessão 0cc7131, README servidor 959ddc1, README cliente 1105c7d, BRANDING (este registro). Verificado por leitura na master.
+- Build: nenhum disparado. Fork e design intocados. Branch do intensivo não tocada.
