@@ -528,3 +528,31 @@ verificações locais passaram no módulo novo; a ligação no
 ClienteEncontro foi conferida por leitura e análise estática de
 sintaxe, sem executar o código baixado do repo. Pendente de máquina
 real: o atalho fechando pela LAN de verdade com dois aparelhos.
+
+## Proxy HTTP pela sinalização (HttpProxy)
+
+`vd_encontro_proxy_http.py` — a família HttpProxyRequest/
+HttpProxyResponse da ESPEC-02 §5.1, que nenhum núcleo falava: o
+`ClienteEncontro` levantava mensagem inesperada pra resposta e o
+`ServidorEncontro` respondia tipo_desconhecido pro pedido. Lado
+cliente, `ProxyHttpCliente` monta o pedido validado (método da lista
+fechada, caminho relativo sem endereço absoluto, cabeçalhos
+conferidos, corpo com teto; cabeçalho com nome de segredo recusa o
+pedido inteiro) e casa a resposta com o pedido pendente pelo
+identificador — resposta órfã ou repetida é recusada e o pendente é
+consumido. Lado servidor, `ProxyHttpEncontro` valida com a mesma
+regra e só então chama o executor injetável (quem faz o HTTP de
+verdade é de quem monta); sem executor, `executor_indisponivel`, e
+exceção do executor vira `executor_falhou` sem vazar o texto. A
+resposta sai normalizada, com set-cookie e cabeçalhos de segredo
+fora e corpo com teto. O `ClienteEncontro` ganhou
+`pedir_http_proxy()` (levanta em pedido inválido, nada é enviado),
+o tratamento de `HttpProxyResponse` em qualquer estado sem mudar de
+estado, `resposta_http_proxy`, `motivo_http_proxy` e
+`proxy_http_resumo()`; sem o módulo vizinho, pedir levanta erro e a
+resposta é recusada. `resumo()` dos dois lados traz só contadores.
+22 verificações locais passaram no módulo novo; as ligações nos dois
+núcleos foram conferidas por leitura e análise estática de sintaxe,
+sem executar o código baixado do repo. Pendente de máquina real:
+chamada HTTP de verdade através da sinalização na máquina do
+Leozera.
