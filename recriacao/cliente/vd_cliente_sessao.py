@@ -320,7 +320,8 @@ class ConfigCliente:
                  fabrica_audio=None, fabrica_cursor=None,
                  fabrica_terminal=None, fabrica_chat=None,
                  fabrica_gravacao=None, fabrica_tunel=None,
-                 fabrica_bloqueio=None, fabrica_privacidade=None,
+                 fabrica_bloqueio=None, fabrica_troca_lado=None,
+                 fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
                  fabrica_opcoes=None,
                  fabrica_resolucao=None, fabrica_impressora=None,
@@ -379,6 +380,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_bloqueio.py);
         # None = bloqueio do host nao e tratado, como antes.
         self.fabrica_bloqueio = fabrica_bloqueio
+        # fabrica_troca_lado(cliente) -> TrocaLadoRemota do
+        # controlador (recriacao/cliente/vd_cliente_troca_lado.py);
+        # None = troca de lado do host nao e tratada, como antes.
+        self.fabrica_troca_lado = fabrica_troca_lado
         # fabrica_privacidade(cliente) -> PrivacidadeRemota do
         # controlador (recriacao/cliente/vd_cliente_privacidade.py);
         # None = privacidade do host nao e tratada, como antes.
@@ -551,6 +556,16 @@ class ClienteSessao:
             except Exception:
                 self.bloqueio = None
                 self._registrar("bloqueio_indisponivel")
+
+        # TrocaLadoRemota desta sessão (ou None sem a fábrica da
+        # configuração): criada uma vez, morre com a sessão.
+        self.troca_lado = None
+        if self.config.fabrica_troca_lado is not None:
+            try:
+                self.troca_lado = self.config.fabrica_troca_lado(self)
+            except Exception:
+                self.troca_lado = None
+                self._registrar("troca_lado_indisponivel")
 
         # PrivacidadeRemota desta sessão (ou None sem a fábrica da
         # configuração): criada uma vez, morre com a sessão.
@@ -839,6 +854,11 @@ class ClienteSessao:
                 self.bloqueio.encerrar_sessao()
             except Exception:
                 pass
+        if self.troca_lado is not None:
+            try:
+                self.troca_lado.encerrar_sessao()
+            except Exception:
+                pass
         if self.privacidade is not None:
             try:
                 self.privacidade.encerrar_sessao()
@@ -978,6 +998,8 @@ class ClienteSessao:
             return self._receber_tunel(msg, tipo)
         if tipo == "bloqueio_entrada":
             return self._receber_bloqueio(msg)
+        if tipo == "troca_lado":
+            return self._receber_troca_lado(msg)
         if tipo == "privacidade_estado":
             return self._receber_privacidade(msg)
         if tipo == "reiniciar_estado":
@@ -1589,6 +1611,54 @@ class ClienteSessao:
         if self.bloqueio is None:
             return None
         return self.bloqueio.visao()
+
+    # ---------- troca de lado (ESPEC-02 §5.2, ESPEC-05 §3.7 item 14) ----------
+
+    def _receber_troca_lado(self, msg):
+        """Confirmação da troca vinda do host: só com a permissão
+        efetiva de teclado e sempre pela TrocaLadoRemota (que valida
+        a forma e só muda o estado com a confirmação)."""
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if self.troca_lado is None:
+            return self._falhar("troca_lado_indisponivel")
+        resultado = self.troca_lado.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("troca_confirmada",
+                            aceita=resultado.get("aceita"))
+        else:
+            self._registrar("troca_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def pedir_troca_lado(self, versao=1):
+        """Pedido local: trocar de lado com o host. A confirmação
+        já aconteceu na interface; só com a sessão ativa e a
+        permissão efetiva de teclado. O estado local só muda quando
+        o host confirmar — e confirmar encerra esta sessão."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if self.troca_lado is not None:
+            pedido = self.troca_lado.montar_pedido(versao)
+            if pedido is None:
+                return self._falhar("troca_invalida")
+            self.troca_lado.marcar_pedido()
+            return [pedido]
+        if isinstance(versao, bool) or not isinstance(versao, int) \
+                or versao < 1:
+            return self._falhar("troca_invalida")
+        return [{"tipo": "trocar_lado", "confirmar": True,
+                 "versao": versao}]
+
+    def visao_troca_lado(self):
+        """Estado confirmado da troca pra interface desenhar,
+        ou None sem a fábrica de troca."""
+        if self.troca_lado is None:
+            return None
+        return self.troca_lado.visao()
 
     # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
 
