@@ -170,6 +170,15 @@ O que este módulo faz:
   resposta monitores_estado só depois que o backend devolve a
   lista; a lista anunciada da sessão acompanha a recaptura).
   Sem a fábrica, o tipo recebe monitores_indisponivel.
+- caixa de mensagem ligada de verdade (ESPEC-02 §5.2 MessageBox e
+  BackNotification): com a fábrica de caixa injetada no servidor,
+  o pedido local mostrar_caixa_mensagem() sai pela
+  CaixaMensagemHost do servidor (vd_servidor_caixa.py: uma caixa
+  por vez, título/texto/botões/ícone validados, resposta só casa
+  com a caixa pendente e o botão oferecido) e a volta
+  caixa_mensagem_resposta do controlador passa por ela, com a
+  confirmação só depois do casamento. Sem a fábrica, o tipo
+  recebe caixa_indisponivel.
 - pastas do host ligadas de verdade (ESPEC-02 §5.2): com a fábrica de pastas injetada, os tipos pasta_listar/pasta_remover/pasta_renomear só valem com a permissão arquivo E o serviço de arquivo assinado e passam pela PastasHost (vd_servidor_pastas.py: caminho relativo sem '..', remover só com confirmar literal True, resposta só após o backend aceitar). Sem a fábrica, pastas_indisponivel.
 - impressora remota ligada de verdade (ESPEC-02 §5.2): com a
   fábrica de impressora injetada no servidor, o tipo imprimir só
@@ -596,6 +605,17 @@ class Sessao:
             except Exception:
                 self.monitores_captura = None
                 servidor.auditar("monitores_indisponivel",
+                                 sessao=self.id)
+
+        # CaixaMensagemHost desta conexão (ou None sem a fábrica
+        # do servidor): criada uma vez, morre com a sessão.
+        self.caixa = None
+        if servidor.fabrica_caixa is not None:
+            try:
+                self.caixa = servidor.fabrica_caixa(self)
+            except Exception:
+                self.caixa = None
+                servidor.auditar("caixa_indisponivel",
                                  sessao=self.id)
 
         # ImpressoraHost desta conexão (ou None sem a fábrica do
@@ -1026,6 +1046,8 @@ class Sessao:
             return self._tratar_resolucao(msg)
         if tipo == "capturar_monitores":
             return self._tratar_capturar_monitores(msg)
+        if tipo == "caixa_mensagem_resposta":
+            return self._tratar_caixa_resposta(msg)
         if tipo == "imprimir":
             return self._tratar_impressora(msg)
         if tipo == "display_virtual":
@@ -1306,6 +1328,53 @@ class Sessao:
             self.monitor_atual = indices[0]
             self.ver_todos = False
         return [self._emitir(m) for m in respostas]
+
+    # ---------- caixa de mensagem (ESPEC-02 §5.2) ----------
+
+    def _tratar_caixa_resposta(self, msg):
+        if self.caixa is None:
+            return self._erro("caixa_indisponivel")
+        try:
+            respostas = self.caixa.receber(msg)
+        except Exception:
+            return self._erro("caixa_recusada")
+        if respostas is None:
+            return self._erro("caixa_recusada")
+        return [self._emitir(m) for m in respostas]
+
+    def mostrar_caixa_mensagem(self, titulo, texto, botoes=None,
+                               icone=None):
+        """Pedido local do host: mostrar uma caixa de mensagem
+        ao controlador e esperar a escolha dele (a
+        BackNotification). Só com a sessão ativa e a fábrica de
+        caixa; com uma caixa pendente ou pedido inválido, []."""
+        if self.estado != "ativa" or self.caixa is None:
+            return []
+        try:
+            mensagens = self.caixa.mostrar(titulo, texto,
+                                           botoes=botoes,
+                                           icone=icone)
+        except Exception:
+            self.servidor.auditar("caixa_mostrar_falhou",
+                                  sessao=self.id)
+            return []
+        if not mensagens:
+            return []
+        return [self._emitir(m) for m in mensagens]
+
+    def cancelar_caixa_mensagem_local(self):
+        """Pedido local do host: fechar a caixa pendente no
+        controlador, sem resposta. Sem sessão ativa ou sem
+        fábrica, []."""
+        if self.estado != "ativa" or self.caixa is None:
+            return []
+        try:
+            mensagens = self.caixa.cancelar_local()
+        except Exception:
+            self.servidor.auditar("caixa_cancelar_falhou",
+                                  sessao=self.id)
+            return []
+        return [self._emitir(m) for m in mensagens or []]
 
     def restaurar_resolucao_local(self):
         """Chamada local do operador: volta os monitores trocados
@@ -1962,7 +2031,8 @@ class ServidorSessao:
                  fabrica_impressora=None, fabrica_audio=None,
                  fabrica_pastas=None,
                  fabrica_display=None, ao_pedir_quadro_chave=None,
-                 fabrica_gravacao=None, fabrica_monitores=None):
+                 fabrica_gravacao=None, fabrica_monitores=None,
+                 fabrica_caixa=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -2024,6 +2094,11 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_monitores.py); None = o
         # tipo capturar_monitores recebe monitores_indisponivel.
         self.fabrica_monitores = fabrica_monitores
+        # fabrica_caixa(sessao) -> CaixaMensagemHost do host
+        # (recriacao/servidor/vd_servidor_caixa.py); None = o
+        # tipo caixa_mensagem_resposta recebe
+        # caixa_indisponivel e nenhuma caixa sai das sessões.
+        self.fabrica_caixa = fabrica_caixa
         # fabrica_display(sessao) -> DisplayHost do host
         # (recriacao/servidor/vd_servidor_display.py); None = o
         # tipo display_virtual recebe display_indisponivel.
