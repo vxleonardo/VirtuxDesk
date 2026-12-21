@@ -438,3 +438,19 @@ anunciado (fora da lista, conta como ignorado). Trocar pra um índice
 único desliga o modo. `visao_local()` expõe `ver_todos`. Validado
 com 25 verificações locais junto do servidor real. Pendente de
 máquina real: a interface desenhar os monitores lado a lado.
+
+## Túnel de portas da sessão ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 00:12): o serviço `tunel` entrou em
+`SERVICOS` e a `ConfigCliente` aceita `fabrica_tunel=`, que cria o
+`TunelRemoto` de `vd_cliente_tunel.py` (estado por canal, destino
+confirmado, bytes que voltaram guardados com teto de 256 mil por
+canal e descarte contado). As mensagens `tunel_aberto`,
+`tunel_dados` e `tunel_fechado` do host passam por ele, sempre com
+a permissão efetiva e o serviço assinado; os pedidos locais saem
+por `abrir_tunel()` / `enviar_dados_tunel()` /
+`receber_dados_tunel()` / `fechar_tunel()`, pela mesma régua, e
+`visao_tunel()` expõe o estado. Sem a fábrica, as mensagens marcam
+`tunel_indisponivel`. Validado com 27 verificações locais junto do
+servidor real (eco de ponta a ponta entre os núcleos). Pendente de
+máquina real: a escuta local do controlador ligada de verdade.
