@@ -599,10 +599,9 @@ Reconexão do mesmo lado pede a prova de novo; `reemitir()` troca a
 prova de um lado matando a antiga; `visao()` só traz contadores e a
 impressão curta do resumo. Validado localmente com 24 verificações,
 incluindo sequestro recusado com o legítimo intacto e repasse
-seguindo, troca com prova, reemissão e vencimento. Falta o
-integrador fazer a volta TCP/UDP do relé chamar `anexar` da guarda
-em vez do núcleo e a camada de pareamento distribuir as provas pela
-sinalização — registrado como pendência, sem fingir ligação.
+seguindo, troca com prova, reemissão e vencimento. A ligação da
+guarda nas voltas e no pareamento foi feita depois, no integrador
+abaixo.
 
 ## Teste de NAT sob a troca Kx (21115)
 
@@ -629,3 +628,23 @@ classificação lacrada, replay/adulteração recusados e regressão do
 modo claro. Falta o handler principal de 21115 criar uma conexão da
 guarda por conexão de rede — registrado como pendência, sem fingir
 ligação; prova com NAT e chave real fica pra máquina do prestador.
+
+## Prova de posse ligada nas voltas do relé (integrador)
+
+Arquivo: `vd_servidor_rele_integracao.py` (biblioteca padrão),
+escrito do zero a partir da ESPEC-02 §4.4 e da pendência acima: a
+guarda existia, mas a volta TCP e a volta UDP seguiam chamando
+`anexar` do núcleo sem prova, e o pareamento registrava sem emitir
+prova. `PareamentoComProvas` apresenta o código ao encontro e, só
+no pareamento de verdade, registra pela guarda; `mensagem_para()`
+separa a entrega — cada lado só recebe a própria prova, pela
+sinalização cifrada. `ServidorReleTcpGuardado` exige
+{"sessao", "aparelho", "prova"} na apresentação TCP e
+`ServidorReleUdpGuardado` exige o campo `prova` no `apresentar`
+UDP; sem a prova certa daquele lado, nada toca no núcleo e o
+transporte legítimo segue intacto. O fim da sessão nas duas voltas
+apaga as provas da guarda. Validado localmente com 24
+verificações, incluindo pareamento com provas separadas por lado,
+sequestro TCP/UDP recusado com o legítimo repassando, repasse nos
+dois sentidos e provas apagadas no fim. Falta só a prova com dois
+aparelhos de verdade na rede do prestador.
