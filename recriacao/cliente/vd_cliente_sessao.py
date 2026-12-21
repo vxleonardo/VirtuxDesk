@@ -35,6 +35,10 @@ O que este módulo faz:
   resposta, devolve o tempo de ida e volta pelo relógio injetável;
 - troca de monitor só pra índice anunciado pelo par; pedido fora da
   lista nem é enviado;
+- entrada respeita o serviço assinado (ESPEC-03 §4): enviar_entrada
+  só sai com a permissão efetiva de teclado E o serviço de entrada
+  assinado; sem a assinatura, o pedido nem sai daqui, porque o host
+  com o serviço de entrada ligado o recusaria na porta.
 - encerra dos dois lados: pedido local emite o encerramento, e
   encerrada/erro do par fecham a máquina de estados sem reabrir.
 - clipboard da sessão ligado de verdade (ESPEC-03 §5): com a
@@ -649,6 +653,10 @@ class ClienteSessao:
         return [msg]
 
     def enviar_entrada(self, evento):
+        if "entrada" not in self.servicos:
+            if not self._exigir_ativa():
+                return self._falhar("sessao_nao_ativa")
+            return self._falhar("sem_assinatura_entrada")
         return self._pedido_com_permissao("entrada",
                                           {"evento": evento})
 
