@@ -138,6 +138,18 @@ O que este módulo faz:
   permissão efetiva impressora. Sem a fábrica, as mensagens
   marcam impressora_indisponivel.
 
+- display virtual ligado de verdade (ESPEC-03 §2/§7): com a
+  fábrica de display injetada na configuração, o tipo
+  display_virtual_estado vindo do host passa pelo DisplayRemoto
+  do cliente (vd_cliente_display.py: mesma validação do host,
+  campo com cara de segredo ou desconhecido recusado, monitor só
+  entra nos ligados com a confirmação do host); os pedidos locais
+  saem por criar_display_virtual() / trocar_modo_display_virtual()
+  / desligar_display_virtual(), que exigem a sessão ativa e o
+  serviço de exibição assinado. Display não tem permissão própria
+  na grade. Sem a fábrica, as mensagens marcam
+  display_indisponivel.
+
 - chat da sessão ligado de verdade (ESPEC-01 e ESPEC-05 §3.15):
   com a fábrica de chat injetada na configuração, o tipo chat
   vindo do host passa pelo ChatRemoto do cliente
@@ -216,7 +228,8 @@ class ConfigCliente:
                  fabrica_gravacao=None, fabrica_tunel=None,
                  fabrica_bloqueio=None, fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_opcoes=None,
-                 fabrica_resolucao=None, fabrica_impressora=None):
+                 fabrica_resolucao=None, fabrica_impressora=None,
+                 fabrica_display=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -284,6 +297,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_resolucao.py);
         # None = resolucao do host nao e tratada, como antes.
         self.fabrica_resolucao = fabrica_resolucao
+        # fabrica_display(cliente) -> DisplayRemoto do
+        # controlador (recriacao/cliente/vd_cliente_display.py);
+        # None = display do host nao e tratado, como antes.
+        self.fabrica_display = fabrica_display
         # fabrica_impressora(cliente) -> ImpressoraRemota do
         # controlador (recriacao/cliente/vd_cliente_impressora.py);
         # None = impressora do host nao e tratada, como antes.
@@ -446,6 +463,16 @@ class ClienteSessao:
             except Exception:
                 self.impressora = None
                 self._registrar("impressora_indisponivel")
+
+        # DisplayRemoto desta sessão (ou None sem a fábrica da
+        # configuração): criado uma vez, morre com a sessão.
+        self.display = None
+        if self.config.fabrica_display is not None:
+            try:
+                self.display = self.config.fabrica_display(self)
+            except Exception:
+                self.display = None
+                self._registrar("display_indisponivel")
 
         # GravadorSessao desta sessão (ou None sem a fábrica da
         # configuração): criado uma vez, morre com a sessão.
@@ -627,6 +654,11 @@ class ClienteSessao:
                 self.impressora.encerrar_sessao()
             except Exception:
                 pass
+        if self.display is not None:
+            try:
+                self.display.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -714,6 +746,8 @@ class ClienteSessao:
             return self._receber_resolucao(msg)
         if tipo == "impressora_estado":
             return self._receber_impressora(msg)
+        if tipo == "display_virtual_estado":
+            return self._receber_display(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -1478,6 +1512,69 @@ class ClienteSessao:
             return None
         return self.impressora.visao()
 
+    # ---------- display virtual (ESPEC-03 §2/§7) ----------
+
+    def _receber_display(self, msg):
+        """Confirmação do display virtual vinda do host: só com
+        o serviço de exibição assinado e sempre pelo DisplayRemoto
+        (que valida a forma e só muda os ligados locais com a
+        confirmação do host)."""
+        if "exibicao" not in self.servicos:
+            return self._falhar("sem_assinatura_exibicao")
+        if self.display is None:
+            return self._falhar("display_indisponivel")
+        resultado = self.display.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("display_confirmado",
+                            acao=resultado.get("evento"),
+                            indice=resultado.get("indice"))
+        else:
+            self._registrar("display_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def _pedir_display(self, acao, **kw):
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "exibicao" not in self.servicos:
+            return self._falhar("sem_assinatura_exibicao")
+        if self.display is None:
+            # Sem o espelho local, o pedido ainda sai na forma do
+            # fio: quem recusa forma errada é o host.
+            msg = {"tipo": "display_virtual", "acao": acao}
+            msg.update({k: v for k, v in kw.items() if v is not None})
+            return [msg]
+        msg = self.display.montar_pedido(acao, **kw)
+        if msg is None:
+            return self._falhar("display_recusado")
+        return [msg]
+
+    def criar_display_virtual(self, finalidade="extra",
+                              largura=None, altura=None, hz=None):
+        """Pedido local: ligar um monitor virtual no host."""
+        return self._pedir_display(
+            "criar", finalidade=finalidade, largura=largura,
+            altura=altura, hz=hz)
+
+    def trocar_modo_display_virtual(self, indice, largura, altura,
+                                    hz):
+        """Pedido local: trocar o modo de um monitor virtual."""
+        return self._pedir_display(
+            "trocar_modo", indice=indice, largura=largura,
+            altura=altura, hz=hz)
+
+    def desligar_display_virtual(self, indice):
+        """Pedido local: desligar um monitor virtual do host."""
+        return self._pedir_display("desligar", indice=indice)
+
+    def visao_display(self):
+        """Monitores confirmados pra interface desenhar, ou
+        None sem a fábrica de display."""
+        if self.display is None:
+            return None
+        return self.display.visao()
+
     def visao_reinicio(self):
         """Estado confirmado do reinício pra interface desenhar,
         ou None sem a fábrica de reinício."""
@@ -1593,6 +1690,9 @@ class ClienteSessao:
                     is not None else None),
                 "impressora": (
                     self.impressora.visao() if self.impressora
+                    is not None else None),
+                "display_virtual": (
+                    self.display.visao() if self.display
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "quadros_recebidos": self.quadros_recebidos,
