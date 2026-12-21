@@ -32,6 +32,14 @@ O que este módulo faz:
   vale a preferência mais frequente; o voto entra na ativação e sai
   no encerramento. Sem o módulo da eleição, vale a negociação
   individual de antes;
+- sessão dedicada de transferência de arquivos (ESPEC-03 §6): o
+  login pode pedir "modo": "arquivo" e a sessão já nasce só de
+  arquivos — sem negociar codec (não há vídeo), com a permissão
+  efetiva reduzida a arquivo e a assinatura de qualquer outro
+  serviço recusada (servico_fora_do_modo_arquivo); modo com outro
+  valor é recusado no login (modo_invalido) e pedir o modo sem a
+  permissão de arquivo é recusado (sem_permissao_arquivo). Sem o
+  campo, vale o modo remoto de sempre;
 - calcula as permissões efetivas: padrão do host, interseção com o
   pedido, e modo somente-ver zerando tudo que é ação;
 - mantém o registro de serviços por conexão (vídeo, áudio, entrada,
@@ -508,6 +516,7 @@ class Sessao:
         self.sistema_par = None
         self.permissoes = []
         self.permissoes_teto = []
+        self.modo = "remoto"
         self.codec = None
         self.chroma = "I420"
         self.monitor_atual = 0
@@ -836,28 +845,48 @@ class Sessao:
                                       motivo="prova_invalida")
                 self._encerrar("prova_invalida")
                 return self._erro("prova_invalida")
-        if self.servidor.eleicao_codec is not None:
-            codec, falha = self.servidor.eleicao_codec.negociar(
-                cfg.codecs_codificar, cfg.criar_encoder,
-                msg.get("decodifica"), msg.get("prefere_codec"))
-        else:
-            codec, falha = negociar_codec(cfg, msg.get("decodifica"),
-                                          msg.get("prefere_codec"))
-        if codec is None:
+        modo = msg.get("modo") or "remoto"
+        if modo not in ("remoto", "arquivo"):
             self.servidor.auditar("login_recusado", sessao=self.id,
-                                  motivo=falha or "sem_codec_comum")
-            self._encerrar("sem_codec")
-            return self._erro(falha or "sem_codec_comum")
+                                  motivo="modo_invalido")
+            self._encerrar("modo_invalido")
+            return self._erro("modo_invalido")
+        permissoes = permissoes_efetivas(cfg, msg.get("permissoes"))
+        if modo == "arquivo":
+            # ESPEC-03 §6: sessão dedicada de arquivos não tem vídeo,
+            # então não negocia codec; nasce só com a permissão de
+            # arquivo (pastas usam a mesma permissão).
+            if "arquivo" not in permissoes:
+                self.servidor.auditar("login_recusado", sessao=self.id,
+                                      motivo="sem_permissao_arquivo")
+                self._encerrar("sem_permissao_arquivo")
+                return self._erro("sem_permissao_arquivo")
+            codec, chroma = None, None
+            permissoes = ["arquivo"]
+        else:
+            if self.servidor.eleicao_codec is not None:
+                codec, falha = self.servidor.eleicao_codec.negociar(
+                    cfg.codecs_codificar, cfg.criar_encoder,
+                    msg.get("decodifica"), msg.get("prefere_codec"))
+            else:
+                codec, falha = negociar_codec(cfg, msg.get("decodifica"),
+                                              msg.get("prefere_codec"))
+            if codec is None:
+                self.servidor.auditar("login_recusado", sessao=self.id,
+                                      motivo=falha or "sem_codec_comum")
+                self._encerrar("sem_codec")
+                return self._erro(falha or "sem_codec_comum")
+            chroma = ("I444" if (msg.get("quer_i444") and codec in
+                                 ("VP9", "AV1", "H265")) else "I420")
         dados = {
             "nome": msg.get("nome") or self.nome_par,
             "sistema": msg.get("sistema"),
+            "modo": modo,
             "decodifica": list(msg.get("decodifica") or []),
             "prefere_codec": msg.get("prefere_codec"),
             "codec": codec,
-            "chroma": "I444" if (msg.get("quer_i444") and codec in
-                                 ("VP9", "AV1", "H265")) else "I420",
-            "permissoes": permissoes_efetivas(cfg,
-                                              msg.get("permissoes")),
+            "chroma": chroma,
+            "permissoes": permissoes,
         }
         self.servidor.freio.registrar_sucesso(self.endereco)
         if cfg.exigir_2fa:
@@ -915,13 +944,15 @@ class Sessao:
     def _ativar(self, dados):
         self.nome_par = dados["nome"]
         self.sistema_par = dados["sistema"]
+        self.modo = dados.get("modo") or "remoto"
         self.codec = dados["codec"]
         self.chroma = dados["chroma"]
         self.permissoes = dados["permissoes"]
         self.permissoes_teto = list(dados["permissoes"])
-        if self.servidor.eleicao_codec is not None:
+        if self.servidor.eleicao_codec is not None and self.modo == "remoto":
             # ESPEC-03 §3: ativou, o voto entra na eleição
-            # compartilhada pros próximos logins.
+            # compartilhada pros próximos logins. Sessão dedicada de
+            # arquivos não vota: não consome vídeo.
             self.servidor.eleicao_codec.registrar(
                 self.id, dados.get("decodifica"),
                 dados.get("prefere_codec"))
@@ -929,7 +960,8 @@ class Sessao:
         self.servidor.auditar("sessao_ativa", sessao=self.id,
                               codec=self.codec)
         saida = [self._emitir({
-            "tipo": "login_ok", "sessao": self.id, "codec": self.codec,
+            "tipo": "login_ok", "sessao": self.id, "modo": self.modo,
+            "codec": self.codec,
             "chroma": self.chroma, "permissoes": list(self.permissoes),
             "par_info": {
                 "plataforma": self.config.plataforma,
@@ -1093,6 +1125,8 @@ class Sessao:
             servico = msg.get("servico")
             if servico not in SERVICOS:
                 return self._erro("servico_desconhecido")
+            if self.modo == "arquivo" and servico != "arquivo":
+                return self._erro("servico_fora_do_modo_arquivo")
             self.servicos.add(servico)
             if servico == "video":
                 # ESPEC-03 §8: espectador novo recebe um quadro
@@ -2220,6 +2254,7 @@ class Sessao:
         """O que o gerenciador de conexões pode mostrar (sem segredos)."""
         return {"sessao": self.id, "nome": self.nome_par,
                 "sistema": self.sistema_par, "estado": self.estado,
+                "modo": self.modo,
                 "permissoes": list(self.permissoes),
                 "permissoes_teto": list(
                     self._pendente["permissoes"]
