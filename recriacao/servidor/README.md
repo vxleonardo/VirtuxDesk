@@ -780,3 +780,26 @@ confirmação de retomada, cancelamento no meio com bloco seguinte
 recusado, sem permissão, sem assinatura, sem fábrica, segredo
 recusado e regressão de test_delay. Falta só a prova com disco e
 rede de verdade na máquina do prestador.
+
+## Áudio da sessão ligado nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-03 §3 e §8): o áudio viaja em
+serviço próprio, separado do vídeo, em pacotes curtos com sequência
+própria — mas nenhum núcleo transportava pacote nenhum: este
+servidor só distribuía quadros de vídeo (`publicar_quadro`) e o
+cliente nem despachava o tipo `audio` pro `TocadorAudioCliente`,
+que existia pronto e isolado no cliente. O som do host não tinha
+caminho até o controlador.
+
+Agora o servidor distribui o áudio na mesma régua do vídeo:
+
+- `publicar_audio(pacote)` entrega só pras sessões ativas com a
+  permissão de áudio E o serviço de áudio assinado; pacote sem a
+  forma mínima do fio (sequência inteira não negativa e
+  `dados_hex` presente) não sai pra ninguém;
+- a mensagem que sai leva só os campos do fio (`codec`, `taxa`,
+  `canais`, `sequencia`, `dados_hex`): campo estranho, inclusive
+  com cara de segredo, não viaja;
+- cada sessão conta os pacotes em `pacotes_audio_recebidos`; a
+  forma completa do pacote (codec, taxa, canais, teto) quem
+  confere é o tocador do controlador.
