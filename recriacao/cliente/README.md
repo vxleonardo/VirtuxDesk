@@ -607,3 +607,24 @@ host. Validado com 40 verificações locais junto do servidor
 real (login completo, criar/trocar modo/desligar confirmados
 de ponta a ponta, recusas dos dois lados). Pendente de
 máquina real: ver a tela virtual de verdade no aparelho.
+
+## Pedido de quadro-chave ligado no núcleo (ESPEC-03 §1, §3 e §8)
+
+Feito (ciclo de 21/12/2026 01:52): o `DecodificadorCliente`
+já marcava `precisa_chave` ao receber delta sem chave ou
+buraco na sequência ("a interface pede um quadro-chave
+novo"), mas o `ClienteSessao` não tinha como pedir — o vídeo
+só voltava no próximo quadro-chave do intervalo do
+codificador. O pedido local `pedir_quadro_chave(monitor=None)`
+só vale com a sessão ativa e o serviço de vídeo assinado,
+valida o monitor contra os anunciados ("todos" só no modo
+ver todos) e sai como `{"tipo": "pedir_quadro_chave",
+"monitor": alvo}`; a confirmação `quadro_chave_pedido` do
+host é contada em `quadros_chave_confirmados` (pedido
+pendente não finge que a chave já chegou) e os dois
+contadores saem na `visao_local()`. A montagem chama o
+pedido quando o decodificador marca `precisa_chave`.
+Validado com 21 verificações locais junto do servidor, do
+codificador e do decodificador reais. Pendente de máquina
+real: ver a tela se recuperar na hora com o encoder de
+verdade na máquina do prestador.
