@@ -40,6 +40,11 @@ try:
 except ImportError:  # módulo vizinho indisponível: guarda o campo cru
     ValidadorConfigUpdate = None
 
+try:
+    from vd_encontro_software_update import ValidadorSoftwareUpdate
+except ImportError:  # módulo vizinho indisponível: anúncio é recusado
+    ValidadorSoftwareUpdate = None
+
 __all__ = [
     "ClienteEncontro",
     "ErroEncontro",
@@ -148,6 +153,7 @@ class ClienteEncontro:
         chave_publica: bytes,
         gerar_uuid: Callable[[], str] = lambda: str(_uuid.uuid4()),
         ao_transitar: Optional[Callable[[Transicao], None]] = None,
+        versao_programa: Optional[str] = None,
     ) -> None:
         self._transporte = transporte
         self.meu_id = meu_id
@@ -170,6 +176,18 @@ class ClienteEncontro:
             else None
         )
         self.motivo_config_recusada: Optional[str] = None
+        # SoftwareUpdate (§5.1): anúncio de nova versão só entra
+        # validado (versão maior que a do programa, endereço https)
+        # por vd_encontro_software_update; sem versão do programa ou
+        # sem o módulo vizinho, todo anúncio é recusado, nunca cru.
+        self._validador_software = (
+            ValidadorSoftwareUpdate(versao_programa)
+            if versao_programa is not None
+            and ValidadorSoftwareUpdate is not None
+            else None
+        )
+        self.software_update: Optional[dict] = None
+        self.motivo_software_recusado: Optional[str] = None
 
         self.alvo: Optional[str] = None
         self.tipo_conexao = "sessao"
@@ -463,9 +481,25 @@ class ClienteEncontro:
     # Entrada de mensagens e encerramento
     # ------------------------------------------------------------------
 
+    def _ao_software_update(self, mensagem: dict) -> None:
+        # Anúncio de nova versão vale em qualquer estado (é aviso do
+        # servidor, não resposta de um pedido) e não muda o estado.
+        if self._validador_software is None:
+            self.motivo_software_recusado = "validacao_indisponivel"
+            return
+        ok, motivo, anuncio = self._validador_software.aplicar(mensagem)
+        if ok:
+            self.software_update = anuncio
+            self.motivo_software_recusado = None
+        else:
+            self.motivo_software_recusado = motivo
+
     def receber(self, mensagem: dict) -> None:
         """Entrega uma mensagem vinda do servidor de encontro."""
         tipo = mensagem.get("tipo")
+        if tipo == "SoftwareUpdate":
+            self._ao_software_update(mensagem)
+            return
         if self.estado is Estado.REGISTRANDO_CHAVE and tipo == "RegisterPkResponse":
             self._ao_register_pk_response(mensagem)
         elif (
