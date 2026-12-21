@@ -321,6 +321,7 @@ class ConfigCliente:
                  fabrica_terminal=None, fabrica_chat=None,
                  fabrica_gravacao=None, fabrica_tunel=None,
                  fabrica_bloqueio=None, fabrica_troca_lado=None,
+                 fabrica_atencao=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
                  fabrica_opcoes=None,
@@ -384,6 +385,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_troca_lado.py);
         # None = troca de lado do host nao e tratada, como antes.
         self.fabrica_troca_lado = fabrica_troca_lado
+        # fabrica_atencao(cliente) -> AtencaoSeguraRemota do
+        # controlador (recriacao/cliente/vd_cliente_atencao.py);
+        # None = atenção segura do host nao e tratada, como antes.
+        self.fabrica_atencao = fabrica_atencao
         # fabrica_privacidade(cliente) -> PrivacidadeRemota do
         # controlador (recriacao/cliente/vd_cliente_privacidade.py);
         # None = privacidade do host nao e tratada, como antes.
@@ -556,6 +561,16 @@ class ClienteSessao:
             except Exception:
                 self.bloqueio = None
                 self._registrar("bloqueio_indisponivel")
+
+        # AtencaoSeguraRemota desta sessão (ou None sem a fábrica
+        # da configuração): criada uma vez, morre com a sessão.
+        self.atencao = None
+        if self.config.fabrica_atencao is not None:
+            try:
+                self.atencao = self.config.fabrica_atencao(self)
+            except Exception:
+                self.atencao = None
+                self._registrar("atencao_indisponivel")
 
         # TrocaLadoRemota desta sessão (ou None sem a fábrica da
         # configuração): criada uma vez, morre com a sessão.
@@ -859,6 +874,11 @@ class ClienteSessao:
                 self.troca_lado.encerrar_sessao()
             except Exception:
                 pass
+        if self.atencao is not None:
+            try:
+                self.atencao.encerrar_sessao()
+            except Exception:
+                pass
         if self.privacidade is not None:
             try:
                 self.privacidade.encerrar_sessao()
@@ -1000,6 +1020,8 @@ class ClienteSessao:
             return self._receber_bloqueio(msg)
         if tipo == "troca_lado":
             return self._receber_troca_lado(msg)
+        if tipo == "ctrl_alt_del":
+            return self._receber_atencao(msg)
         if tipo == "privacidade_estado":
             return self._receber_privacidade(msg)
         if tipo == "reiniciar_estado":
@@ -1659,6 +1681,49 @@ class ClienteSessao:
         if self.troca_lado is None:
             return None
         return self.troca_lado.visao()
+
+    # ---------- atenção segura (ESPEC-02 §5.2, ESPEC-05 §3.9 item 10) ----------
+
+    def _receber_atencao(self, msg):
+        """Confirmação da atenção segura vinda do host: só com a
+        permissão efetiva de teclado e sempre pela
+        AtencaoSeguraRemota (que valida a forma e só muda o
+        estado com a confirmação)."""
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if self.atencao is None:
+            return self._falhar("atencao_indisponivel")
+        resultado = self.atencao.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("atencao_confirmada",
+                            enviada=resultado.get("enviada"))
+        else:
+            self._registrar("atencao_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def enviar_ctrl_alt_del(self):
+        """Pedido local: enviar Ctrl+Alt+Del pro host. Só com a
+        sessão ativa e a permissão efetiva de teclado (fora do
+        modo só visualização). O estado local só muda quando o
+        host confirmar a entrega."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if self.atencao is not None:
+            pedido = self.atencao.montar_pedido()
+            self.atencao.marcar_pedido()
+            return [pedido]
+        return [{"tipo": "ctrl_alt_del"}]
+
+    def visao_atencao(self):
+        """Estado confirmado da atenção segura pra interface,
+        ou None sem a fábrica de atenção."""
+        if self.atencao is None:
+            return None
+        return self.atencao.visao()
 
     # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
 
