@@ -943,6 +943,16 @@ efetiva `teclado` dos dois lados; sem a fábrica,
 nos dois módulos novos. Pendente de máquina real: o bloqueio de
 verdade pelo mecanismo do sistema na máquina do Leozera.
 
+Atualização (bloquear ao fim definido pelo controlador):
+`BloqueioTelaRemota` ganhou `montar_definicao(ativo)` /
+`marcar_definicao()` / `tratar_definicao()`: o estado local da
+opção (`bloqueio_fim_ativo` na visão) só muda com a confirmação
+`bloqueio_fim_estado` do host. Ligado no
+`vd_cliente_sessao.py` com `definir_bloqueio_fim(ativo)`, só com
+a sessão ativa e a permissão efetiva `teclado`. 34
+verificações locais passaram (módulos puros e login completo
+dos dois núcleos).
+
 ## Nota da sessão remota (ESPEC-02 §5.2, ESPEC-05 §3.9 item 9)
 
 Novo `vd_cliente_nota.py` — `NotaSessaoRemota`:
