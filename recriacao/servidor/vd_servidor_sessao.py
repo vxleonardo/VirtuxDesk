@@ -699,6 +699,18 @@ class Sessao:
                 servidor.auditar("area_transferencia_indisponivel",
                                  sessao=self.id)
 
+        # MonitorQualidadeHost desta conexão (ou None sem a
+        # fábrica do servidor): criada uma vez, morre com a sessão.
+        self.monitor_qualidade = None
+        if servidor.fabrica_monitor_qualidade is not None:
+            try:
+                self.monitor_qualidade = \
+                    servidor.fabrica_monitor_qualidade(self)
+            except Exception:
+                self.monitor_qualidade = None
+                servidor.auditar("monitor_qualidade_indisponivel",
+                                 sessao=self.id)
+
         # NotaSessaoHost desta conexão (ou None sem a fábrica
         # do servidor): criada uma vez, morre com a sessão.
         self.nota = None
@@ -1299,6 +1311,9 @@ class Sessao:
             return self._tratar_som(msg)
         if tipo == "cursor_mostrar_definir":
             return self._tratar_mostrar_cursor(msg)
+        if tipo in ("monitor_qualidade_definir",
+                    "monitor_qualidade_pedir"):
+            return self._tratar_monitor_qualidade(msg)
         if tipo == "clipboard_definir":
             return self._tratar_area_transferencia(msg)
         if tipo in ("nota_pedir", "nota_sessao"):
@@ -1589,6 +1604,28 @@ class Sessao:
             return self._erro("som_recusado")
         if respostas is None:
             return self._erro("som_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- monitor de qualidade (ESPEC-05 §3.10) ----------
+
+    def _tratar_monitor_qualidade(self, msg):
+        # Item "Exibir monitor de qualidade" do menu de exibição
+        # do controlador: só com o serviço de vídeo assinado, e
+        # só pelo MonitorQualidadeHost — sem a fábrica,
+        # monitor_qualidade_indisponivel.
+        if "video" not in self.servicos:
+            return self._erro("sem_assinatura_video")
+        if self.monitor_qualidade is None:
+            return self._erro("monitor_qualidade_indisponivel")
+        try:
+            if msg.get("tipo") == "monitor_qualidade_pedir":
+                respostas = self.monitor_qualidade.receber_pedido(msg)
+            else:
+                respostas = self.monitor_qualidade.receber(msg)
+        except Exception:
+            return self._erro("monitor_qualidade_recusado")
+        if respostas is None:
+            return self._erro("monitor_qualidade_recusado")
         return [self._emitir(m) for m in respostas]
 
     # ---------- mostrar cursor remoto (ESPEC-05 §3.10) ----------
@@ -2469,6 +2506,14 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("mostrar_cursor_encerrar_falhou",
                                       sessao=self.id)
+        if self.monitor_qualidade is not None:
+            # ESPEC-05 §3.10: a sobreposição morre com a sessão.
+            try:
+                self.monitor_qualidade.encerrar_sessao()
+            except Exception:
+                self.servidor.auditar(
+                    "monitor_qualidade_encerrar_falhou",
+                    sessao=self.id)
         if self.area_transferencia is not None:
             # ESPEC-05 §3.10: desabilitar a área morre com a
             # sessão — volta pro padrão (ativa, arquivos ligados).
@@ -2632,6 +2677,10 @@ class Sessao:
                 "mostrar_cursor": (
                     self.mostrar_cursor.visao() if self.mostrar_cursor
                     is not None else None),
+                "monitor_qualidade": (
+                    self.monitor_qualidade.visao()
+                    if self.monitor_qualidade
+                    is not None else None),
                 "area_transferencia": (
                     self.area_transferencia.visao()
                     if self.area_transferencia
@@ -2696,6 +2745,7 @@ class ServidorSessao:
                  fabrica_seguir=None, fabrica_som=None,
                  fabrica_mostrar_cursor=None,
                  fabrica_area_transferencia=None,
+                 fabrica_monitor_qualidade=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2782,6 +2832,12 @@ class ServidorSessao:
         # None = o tipo clipboard_definir recebe
         # area_transferencia_indisponivel.
         self.fabrica_area_transferencia = fabrica_area_transferencia
+        # fabrica_monitor_qualidade(sessao) -> MonitorQualidadeHost
+        # do host (recriacao/servidor/
+        # vd_servidor_monitor_qualidade.py); None = os tipos
+        # monitor_qualidade_* recebem
+        # monitor_qualidade_indisponivel.
+        self.fabrica_monitor_qualidade = fabrica_monitor_qualidade
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
