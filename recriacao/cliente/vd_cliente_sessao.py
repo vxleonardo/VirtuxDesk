@@ -118,6 +118,16 @@ O que este módulo faz:
   Opções não têm permissão própria: são preferência de quem
   assiste. Sem a fábrica, as mensagens marcam opcoes_indisponivel.
 
+- resolução do monitor ligada de verdade (ESPEC-02 §5.2 e
+  ESPEC-03 §7/§8): com a fábrica de resolução injetada na
+  configuração, o tipo resolucao_estado vindo do host passa pela
+  ResolucaoRemota do cliente (vd_cliente_resolucao.py: mesma
+  validação do host, campo com cara de segredo recusado,
+  geometria só muda com a confirmação do host); o pedido local
+  sai por definir_resolucao(), que exige a sessão ativa, o
+  serviço de exibição assinado e um monitor conhecido. Sem a
+  fábrica, as mensagens marcam resolucao_indisponivel.
+
 - chat da sessão ligado de verdade (ESPEC-01 e ESPEC-05 §3.15):
   com a fábrica de chat injetada na configuração, o tipo chat
   vindo do host passa pelo ChatRemoto do cliente
@@ -195,7 +205,8 @@ class ConfigCliente:
                  fabrica_terminal=None, fabrica_chat=None,
                  fabrica_gravacao=None, fabrica_tunel=None,
                  fabrica_bloqueio=None, fabrica_privacidade=None,
-                 fabrica_reinicio=None, fabrica_opcoes=None):
+                 fabrica_reinicio=None, fabrica_opcoes=None,
+                 fabrica_resolucao=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -259,6 +270,10 @@ class ConfigCliente:
         # (recriacao/cliente/vd_cliente_opcoes.py); None = opcoes
         # do host nao sao tratadas, como antes.
         self.fabrica_opcoes = fabrica_opcoes
+        # fabrica_resolucao(cliente) -> ResolucaoRemota do
+        # controlador (recriacao/cliente/vd_cliente_resolucao.py);
+        # None = resolucao do host nao e tratada, como antes.
+        self.fabrica_resolucao = fabrica_resolucao
         # fabrica_tunel(cliente) -> TunelRemoto do controlador
         # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
         # do host nao e tratado, como antes.
@@ -397,6 +412,16 @@ class ClienteSessao:
             except Exception:
                 self.opcoes = None
                 self._registrar("opcoes_indisponivel")
+
+        # ResolucaoRemota desta sessão (ou None sem a fábrica da
+        # configuração): criada uma vez, morre com a sessão.
+        self.resolucao = None
+        if self.config.fabrica_resolucao is not None:
+            try:
+                self.resolucao = self.config.fabrica_resolucao(self)
+            except Exception:
+                self.resolucao = None
+                self._registrar("resolucao_indisponivel")
 
         # GravadorSessao desta sessão (ou None sem a fábrica da
         # configuração): criado uma vez, morre com a sessão.
@@ -568,6 +593,11 @@ class ClienteSessao:
                 self.opcoes.encerrar_sessao()
             except Exception:
                 pass
+        if self.resolucao is not None:
+            try:
+                self.resolucao.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -651,6 +681,8 @@ class ClienteSessao:
             return self._receber_reinicio(msg)
         if tipo == "opcoes_estado":
             return self._receber_opcoes(msg)
+        if tipo == "resolucao_estado":
+            return self._receber_resolucao(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -1295,6 +1327,63 @@ class ClienteSessao:
             return None
         return self.opcoes.visao()
 
+    # ---------- resolução do monitor (ESPEC-02 §5.2, ESPEC-03 §7) ----------
+
+    def _receber_resolucao(self, msg):
+        """Confirmação da resolução vinda do host: sempre pela
+        ResolucaoRemota (que valida a forma e só muda a geometria
+        local com a confirmação do host); a geometria do monitor
+        conhecido acompanha a confirmação."""
+        if self.resolucao is None:
+            return self._falhar("resolucao_indisponivel")
+        resultado = self.resolucao.tratar(msg)
+        if resultado.get("ok"):
+            for m in self.monitores:
+                if m.get("indice") == resultado.get("monitor"):
+                    m["largura"] = resultado.get("largura")
+                    m["altura"] = resultado.get("altura")
+            self._registrar("resolucao_confirmada",
+                            monitor=resultado.get("monitor"),
+                            largura=resultado.get("largura"),
+                            altura=resultado.get("altura"))
+        else:
+            self._registrar("resolucao_recusada",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def definir_resolucao(self, monitor, largura, altura):
+        """Pedido local: trocar a resolução de um monitor do host.
+        Só com a sessão ativa e o serviço de exibição assinado; a
+        validação é a mesma do host e a geometria local só muda
+        quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "exibicao" not in self.servicos:
+            return self._falhar("sem_assinatura_exibicao")
+        if not any(m.get("indice") == monitor for m in self.monitores):
+            return self._falhar("monitor_invalido")
+        if self.resolucao is None:
+            # Sem o espelho local, o pedido ainda sai na forma do
+            # fio: quem recusa forma errada é o host.
+            if not isinstance(largura, int) or isinstance(largura, bool) \
+                    or not isinstance(altura, int) \
+                    or isinstance(altura, bool):
+                return self._falhar("resolucao_recusada")
+            return [{"tipo": "resolucao", "monitor": monitor,
+                     "largura": largura, "altura": altura}]
+        msg = self.resolucao.montar_pedido(monitor, largura, altura)
+        if msg is None:
+            return self._falhar("resolucao_recusada")
+        return [msg]
+
+    def visao_resolucao(self):
+        """Geometria confirmada pra interface desenhar, ou None
+        sem a fábrica de resolução."""
+        if self.resolucao is None:
+            return None
+        return self.resolucao.visao()
+
     def visao_reinicio(self):
         """Estado confirmado do reinício pra interface desenhar,
         ou None sem a fábrica de reinício."""
@@ -1404,6 +1493,9 @@ class ClienteSessao:
                     is not None else None),
                 "opcoes": (
                     self.opcoes.visao() if self.opcoes
+                    is not None else None),
+                "resolucao": (
+                    self.resolucao.visao() if self.resolucao
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "quadros_recebidos": self.quadros_recebidos,
