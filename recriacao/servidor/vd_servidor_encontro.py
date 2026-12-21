@@ -146,6 +146,11 @@ except ImportError:  # módulo vizinho indisponível: sem SoftwareUpdate
     AnuncioSoftwareUpdate = None
 
 try:
+    from vd_servidor_ice import RoteadorIce
+except ImportError:  # módulo vizinho indisponível: sem roteamento ICE
+    RoteadorIce = None
+
+try:
     from vd_servidor_rele_oferta import OfertasRele
 except ImportError:  # módulo vizinho indisponível: sem trava de oferta
     OfertasRele = None
@@ -275,7 +280,8 @@ class ServidorEncontro:
                  ofertas_rele=None, rele_sugerido=None,
                  distribuidor_rele=None, saude=None,
                  config_update=None, servidores_encontro=None,
-                 software_update=None, anuncio_software=None):
+                 software_update=None, anuncio_software=None,
+                 roteador_ice=None):
         self.ttl_presenca = ttl_presenca
         self.ttl_relay = ttl_relay
         self.aparelhos = {}       # id -> Aparelho
@@ -359,6 +365,13 @@ class ServidorEncontro:
         if anuncio_software is not None and \
                 self.software_update is not None:
             self.software_update.definir(*anuncio_software)
+        # Roteamento de candidatos ICE (§4.4/§5.1, injetável): o
+        # servidor só confere a forma e repassa ao destino, e só a
+        # ele. Sem o módulo vizinho, fica None e o pedido responde
+        # ice_indisponivel, nunca um repasse sem conferência.
+        if roteador_ice is None and RoteadorIce is not None:
+            roteador_ice = RoteadorIce()
+        self.roteador_ice = roteador_ice
         # Canal cifrado com o aparelho (injetável): `canal_assinar` é
         # o assinador da chave de identidade do servidor sobre a
         # mensagem canônica da troca; `fabrica_canal` devolve um canal
@@ -586,6 +599,25 @@ class ServidorEncontro:
         if self.software_update is None:
             return None
         return self.software_update.mensagem()
+
+    def encaminhar_ice(self, remetente, mensagem):
+        """Confere e prepara a entrega de um IceCandidate ao destino.
+
+        Devolve a mensagem pronta pra entregar só ao aparelho `para`
+        (sem o campo `para`), ou um dict de recusa com o motivo. Alvo
+        offline não recebe nada.
+        """
+        if self.roteador_ice is None:
+            return {"tipo": "ice_resposta",
+                    "resultado": "ice_indisponivel"}
+        para = mensagem.get("para") if isinstance(mensagem, dict) else None
+        alvo_online = isinstance(para, str) and \
+            self.aparelho_online(para) is not None
+        ok, motivo, entrega = self.roteador_ice.encaminhar(
+            mensagem, remetente, alvo_online)
+        if not ok:
+            return {"tipo": "ice_resposta", "resultado": motivo}
+        return entrega
 
     def verificar_saude(self, mensagem):
         """Saúde da conexão de sinalização (ESPEC-02 §3.5).
