@@ -894,3 +894,32 @@ Validado localmente com 27 verificações junto do cliente de sessão
 real (ver README do cliente). Falta só a prova com o
 pseudo-terminal de verdade de cada plataforma na máquina do
 prestador.
+
+## Chat da sessão ligado nos dois núcleos
+
+Rodada de engenharia reversa (ESPEC-01 e ESPEC-05 §3.15): o chat
+é parte da API de sessão e do gerenciador de conexões, por sessão,
+com contador de mensagens não lidas — mas nenhum núcleo tratava
+mensagem de chat: o tipo `chat` caía em `tipo_desconhecido` dos
+dois lados, e a conversa da interface (passo 8) não tinha núcleo.
+
+Agora o servidor guarda a conversa por fábrica injetável:
+
+- novo `vd_servidor_chat.py`: `ConversaChat` da sessão (texto
+  validado — não vazio depois de aparado, teto de 2000 caracteres;
+  campo com cara de segredo recusado antes de guardar; direção
+  par/eu por mensagem; não lidas deste lado com `marcar_lidas()`;
+  histórico com teto de 500 e descarte contado; `visao()` só com
+  contadores);
+- `ServidorSessao(..., fabrica_chat=...)` cria a conversa uma vez
+  por sessão; o tipo `chat` só vale com o serviço de chat assinado
+  (o chat não tem permissão própria na grade, quem o liga é a
+  assinatura do serviço) e passa pela conversa;
+- o operador do aparelho responde por `Sessao.enviar_chat()`,
+  pela mesma régua;
+- sem a fábrica, vale o callback `ao_receber_chat`; sem ele
+  também, `chat_indisponivel`.
+
+Validado localmente com 23 verificações junto do cliente de sessão
+real (ver README do cliente). Falta só a prova com a interface de
+verdade ligada na máquina do prestador.
