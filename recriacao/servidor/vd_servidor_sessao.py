@@ -132,6 +132,15 @@ O que este módulo faz:
   permissão ou encerrar a sessão desbloqueia na hora, e o operador
   desbloqueia localmente por desbloquear_bloqueio_local(). Sem a
   fábrica, o tipo recebe bloqueio_indisponivel.
+- troca de lado ligada de verdade (ESPEC-02 §5.2 e ESPEC-05
+  §3.7 item 14): com a fábrica de troca injetada no servidor, o
+  tipo trocar_lado só vale com a permissão teclado e passa pela
+  TrocaLadoHost do servidor (vd_servidor_troca_lado.py:
+  confirmação literal True, versão do par >= mínima, uma única
+  sessão ativa daquele par contada pelo núcleo, campo com cara de
+  segredo recusado); aceita, a sessão encerra com o motivo
+  troca_lado pros papéis reabrirem invertidos. Sem a fábrica, o
+  tipo recebe troca_lado_indisponivel.
 - modo privacidade ligado de verdade (ESPEC-01, ESPEC-02 §5.2 e
   ESPEC-05 §3.5/§3.7): com a fábrica de privacidade injetada no
   servidor, o tipo privacidade só vale com a permissão privacidade
@@ -612,6 +621,17 @@ class Sessao:
             except Exception:
                 self.bloqueio = None
                 servidor.auditar("bloqueio_indisponivel", sessao=self.id)
+
+        # TrocaLadoHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.troca_lado = None
+        if servidor.fabrica_troca_lado is not None:
+            try:
+                self.troca_lado = servidor.fabrica_troca_lado(self)
+            except Exception:
+                self.troca_lado = None
+                servidor.auditar("troca_lado_indisponivel",
+                                 sessao=self.id)
 
         # PrivacidadeHost desta conexão (ou None sem a fábrica
         # do servidor): criada uma vez, morre com a sessão.
@@ -1177,6 +1197,8 @@ class Sessao:
             return self._tratar_chat(msg)
         if tipo == "bloquear_entrada":
             return self._tratar_bloqueio(msg)
+        if tipo == "trocar_lado":
+            return self._tratar_troca_lado(msg)
         if tipo == "privacidade":
             return self._tratar_privacidade(msg)
         if tipo == "reiniciar":
@@ -1360,6 +1382,28 @@ class Sessao:
                                   sessao=self.id)
             return []
         return [self._emitir(m) for m in mensagens or []]
+
+    # ---------- troca de lado (ESPEC-02 §5.2, ESPEC-05 §3.7 item 14) ----------
+
+    def _tratar_troca_lado(self, msg):
+        if "teclado" not in self.permissoes:
+            return self._erro("sem_permissao_teclado")
+        if self.troca_lado is None:
+            return self._erro("troca_lado_indisponivel")
+        sessoes_do_par = sum(
+            1 for s in self.servidor.sessoes
+            if s.endereco == self.endereco and s.estado == "ativa")
+        try:
+            respostas = self.troca_lado.receber(msg, sessoes_do_par)
+        except Exception:
+            return self._erro("troca_lado_recusado")
+        if respostas is None:
+            return self._erro("troca_lado_recusado")
+        saida = [self._emitir(m) for m in respostas]
+        # Aceita, a sessão atual encerra: os papéis reabrem
+        # invertidos numa sessão nova.
+        saida.extend(self._encerrar("troca_lado"))
+        return saida
 
     # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
 
@@ -2267,6 +2311,9 @@ class Sessao:
                 "ver_todos": self.ver_todos,
                 "fonte_video": self.fonte_video,
                 "camera": self.camera_atual,
+                "troca_lado_aceita": (
+                    self.troca_lado.aceita if self.troca_lado
+                    is not None else None),
                 "entrada_bloqueada": (
                     self.bloqueio.bloqueado if self.bloqueio
                     is not None else None),
@@ -2322,6 +2369,7 @@ class ServidorSessao:
                  fabrica_entrada=None, fabrica_terminal=None,
                  ao_receber_chat=None, fabrica_chat=None,
                  fabrica_tunel=None, fabrica_bloqueio=None,
+                 fabrica_troca_lado=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
                  fabrica_elevacao=None,
                  fabrica_opcoes=None, fabrica_resolucao=None,
@@ -2372,6 +2420,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_bloqueio.py); None = o
         # tipo bloquear_entrada recebe bloqueio_indisponivel.
         self.fabrica_bloqueio = fabrica_bloqueio
+        # fabrica_troca_lado(sessao) -> TrocaLadoHost do host
+        # (recriacao/servidor/vd_servidor_troca_lado.py); None = o
+        # tipo trocar_lado recebe troca_lado_indisponivel.
+        self.fabrica_troca_lado = fabrica_troca_lado
         # fabrica_privacidade(sessao) -> PrivacidadeHost do host
         # (recriacao/servidor/vd_servidor_privacidade.py); None = o
         # tipo privacidade recebe privacidade_indisponivel.
