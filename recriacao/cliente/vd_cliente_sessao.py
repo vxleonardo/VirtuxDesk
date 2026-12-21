@@ -99,6 +99,16 @@ O que este módulo faz:
   o pedido local sai por definir_privacidade(), pela mesma régua.
   Sem a fábrica, as mensagens marcam privacidade_indisponivel.
 
+- reinício remoto ligado de verdade (ESPEC-02 §5.2 e ESPEC-05
+  §3.5/§3.7 item 11): com a fábrica de reinício injetada na
+  configuração, o tipo reiniciar_estado vindo do host passa pelo
+  ReinicioRemoto do cliente (vd_cliente_reinicio.py: forma
+  validada, campo com cara de segredo recusado, estado só muda
+  com a confirmação do host), sempre com a permissão efetiva
+  reiniciar; o pedido local sai por pedir_reiniciar(), que exige
+  a confirmação literal em booleano True, pela mesma régua. Sem
+  a fábrica, as mensagens marcam reinicio_indisponivel.
+
 - chat da sessão ligado de verdade (ESPEC-01 e ESPEC-05 §3.15):
   com a fábrica de chat injetada na configuração, o tipo chat
   vindo do host passa pelo ChatRemoto do cliente
@@ -175,7 +185,8 @@ class ConfigCliente:
                  fabrica_audio=None, fabrica_cursor=None,
                  fabrica_terminal=None, fabrica_chat=None,
                  fabrica_gravacao=None, fabrica_tunel=None,
-                 fabrica_bloqueio=None, fabrica_privacidade=None):
+                 fabrica_bloqueio=None, fabrica_privacidade=None,
+                 fabrica_reinicio=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -231,6 +242,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_privacidade.py);
         # None = privacidade do host nao e tratada, como antes.
         self.fabrica_privacidade = fabrica_privacidade
+        # fabrica_reinicio(cliente) -> ReinicioRemoto do
+        # controlador (recriacao/cliente/vd_cliente_reinicio.py);
+        # None = reinicio do host nao e tratado, como antes.
+        self.fabrica_reinicio = fabrica_reinicio
         # fabrica_tunel(cliente) -> TunelRemoto do controlador
         # (recriacao/cliente/vd_cliente_tunel.py); None = túnel
         # do host nao e tratado, como antes.
@@ -349,6 +364,16 @@ class ClienteSessao:
             except Exception:
                 self.privacidade = None
                 self._registrar("privacidade_indisponivel")
+
+        # ReinicioRemoto desta sessão (ou None sem a fábrica da
+        # configuração): criado uma vez, morre com a sessão.
+        self.reinicio = None
+        if self.config.fabrica_reinicio is not None:
+            try:
+                self.reinicio = self.config.fabrica_reinicio(self)
+            except Exception:
+                self.reinicio = None
+                self._registrar("reinicio_indisponivel")
 
         # GravadorSessao desta sessão (ou None sem a fábrica da
         # configuração): criado uma vez, morre com a sessão.
@@ -510,6 +535,11 @@ class ClienteSessao:
                 self.privacidade.encerrar_sessao()
             except Exception:
                 pass
+        if self.reinicio is not None:
+            try:
+                self.reinicio.encerrar_sessao()
+            except Exception:
+                pass
         self.servicos.clear()
         self._testes_pendentes.clear()
         self._registrar("sessao_encerrada", motivo=motivo)
@@ -589,6 +619,8 @@ class ClienteSessao:
             return self._receber_bloqueio(msg)
         if tipo == "privacidade_estado":
             return self._receber_privacidade(msg)
+        if tipo == "reiniciar_estado":
+            return self._receber_reinicio(msg)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -1145,6 +1177,48 @@ class ClienteSessao:
             self.privacidade.marcar_pedido(ativar)
         return [{"tipo": "privacidade", "ativar": ativar}]
 
+    # ---------- reinício remoto (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
+
+    def _receber_reinicio(self, msg):
+        """Confirmação do reinício vinda do host: só com a
+        permissão efetiva e sempre pelo ReinicioRemoto (que valida
+        a forma e só muda o estado com a confirmação)."""
+        if "reiniciar" not in self.permissoes:
+            return self._falhar("sem_permissao_reiniciar")
+        if self.reinicio is None:
+            return self._falhar("reinicio_indisponivel")
+        resultado = self.reinicio.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("reinicio_confirmado",
+                            estado=resultado.get("estado"))
+        else:
+            self._registrar("reinicio_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def pedir_reiniciar(self, confirmar):
+        """Pedido local: reiniciar o aparelho do host. Só com a
+        sessão ativa, a permissão efetiva e a confirmação literal
+        em booleano True (ESPEC-05 §3.7 item 11: confirmação com
+        aviso); o estado local só muda quando o host confirmar."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "reiniciar" not in self.permissoes:
+            return self._falhar("sem_permissao_reiniciar")
+        if confirmar is not True:
+            return self._falhar("reinicio_nao_confirmado")
+        if self.reinicio is not None:
+            self.reinicio.marcar_pedido(confirmar)
+        return [{"tipo": "reiniciar", "confirmar": True}]
+
+    def visao_reinicio(self):
+        """Estado confirmado do reinício pra interface desenhar,
+        ou None sem a fábrica de reinício."""
+        if self.reinicio is None:
+            return None
+        return self.reinicio.visao()
+
     def visao_privacidade(self):
         """Estado confirmado da privacidade pra interface desenhar,
         ou None sem a fábrica de privacidade."""
@@ -1241,6 +1315,9 @@ class ClienteSessao:
                     is not None else None),
                 "privacidade_ativa": (
                     self.privacidade.ativa if self.privacidade
+                    is not None else None),
+                "reinicio_estado": (
+                    self.reinicio.estado if self.reinicio
                     is not None else None),
                 "servicos": sorted(self.servicos),
                 "quadros_recebidos": self.quadros_recebidos,
