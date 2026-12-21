@@ -128,6 +128,16 @@ O que este módulo faz:
   resposta só depois que o backend aceita; aceito uma vez, o
   reinício não se desfaz ao tirar a permissão nem ao encerrar).
   Sem a fábrica, o tipo recebe reinicio_indisponivel.
+- opções de exibição ligadas de verdade (ESPEC-02 §5.2 e ESPEC-03
+  §7): com a fábrica de opções injetada no servidor, o tipo opcoes
+  passa pela OpcoesSessaoHost do servidor (vd_servidor_opcoes.py:
+  qualidade automática/melhor/equilibrada/rápida/personalizada, FPS
+  personalizado de 1 a 120, codec preferido e croma I444 só com
+  codec que sustenta, campo com cara de segredo recusado, resposta
+  só depois que o backend aceita e a escolha entra no QoS como
+  espectador pelo pior caso); opções não têm permissão própria na
+  grade — são preferência de quem assiste. Sem a fábrica, o tipo
+  recebe opcoes_indisponivel.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -461,6 +471,16 @@ class Sessao:
                 servidor.auditar("reinicio_indisponivel",
                                  sessao=self.id)
 
+        # OpcoesSessaoHost desta conexão (ou None sem a fábrica
+        # do servidor): criada uma vez, morre com a sessão.
+        self.opcoes = None
+        if servidor.fabrica_opcoes is not None:
+            try:
+                self.opcoes = servidor.fabrica_opcoes(self)
+            except Exception:
+                self.opcoes = None
+                servidor.auditar("opcoes_indisponivel", sessao=self.id)
+
         # ConversaChat desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.chat = None
@@ -793,6 +813,8 @@ class Sessao:
             return self._tratar_privacidade(msg)
         if tipo == "reiniciar":
             return self._tratar_reinicio(msg)
+        if tipo == "opcoes":
+            return self._tratar_opcoes(msg)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -991,6 +1013,19 @@ class Sessao:
             return self._erro("reinicio_recusado")
         if respostas is None:
             return self._erro("reinicio_recusado")
+        return [self._emitir(m) for m in respostas]
+
+    # ---------- opções de exibição (ESPEC-02 §5.2, ESPEC-03 §7) ----------
+
+    def _tratar_opcoes(self, msg):
+        if self.opcoes is None:
+            return self._erro("opcoes_indisponivel")
+        try:
+            respostas = self.opcoes.receber(msg)
+        except Exception:
+            return self._erro("opcoes_recusado")
+        if respostas is None:
+            return self._erro("opcoes_recusado")
         return [self._emitir(m) for m in respostas]
 
     # ---------- clipboard da sessão (ESPEC-03 §5) ----------
@@ -1318,6 +1353,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("reinicio_encerrar_falhou",
                                       sessao=self.id)
+        if self.opcoes is not None:
+            # ESPEC-03 §7: opção de exibição morre com a sessão e o
+            # espectador sai do QoS na hora.
+            try:
+                for msg in self.opcoes.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("opcoes_encerrar_falhou",
+                                      sessao=self.id)
         if self.audio_host is not None:
             # ESPEC-03 §3: no fim da sessão a captura de áudio do
             # host é fechada — nenhum pacote sai depois do fim.
@@ -1362,6 +1406,9 @@ class Sessao:
                 "reinicio_estado": (
                     self.reinicio.estado if self.reinicio
                     is not None else None),
+                "opcoes": (
+                    self.opcoes.visao() if self.opcoes
+                    is not None else None),
                 "desde": self.criada_em}
 
 
@@ -1375,6 +1422,7 @@ class ServidorSessao:
                  ao_receber_chat=None, fabrica_chat=None,
                  fabrica_tunel=None, fabrica_bloqueio=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
+                 fabrica_opcoes=None,
                  fabrica_audio=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
@@ -1421,6 +1469,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_reinicio.py); None = o
         # tipo reiniciar recebe reinicio_indisponivel.
         self.fabrica_reinicio = fabrica_reinicio
+        # fabrica_opcoes(sessao) -> OpcoesSessaoHost do host
+        # (recriacao/servidor/vd_servidor_opcoes.py); None = o
+        # tipo opcoes recebe opcoes_indisponivel.
+        self.fabrica_opcoes = fabrica_opcoes
         # fabrica_tunel(sessao) -> GerenciadorTuneis do host
         # (recriacao/servidor/vd_servidor_tunel.py); None = os
         # tipos de túnel recebem tunel_indisponivel.
