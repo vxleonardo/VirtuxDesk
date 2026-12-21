@@ -938,3 +938,25 @@ verificações locais junto do cliente real (login completo, quadros
 dos dois monitores, monitor não anunciado recusado, volta ao modo
 único e regressão de test_delay). Pendente de máquina real: a
 interface desenhar os monitores lado a lado na máquina do Leozera.
+
+## Túnel de portas da sessão ligado nos dois núcleos
+
+Feito (ciclo de 21/12/2026 00:12): o serviço `tunel` entrou em
+`SERVICOS` dos dois núcleos e ganhou motor próprio,
+`vd_servidor_tunel.py` — `GerenciadorTuneis` sobre um backend de
+conexão injetável (`conectar(destino_host, destino_porta)`), com a
+`ConexaoSimulada` (eco em memória) de referência. O
+`ServidorSessao` aceita `fabrica_tunel=`; os tipos `tunel_abrir`,
+`tunel_dados` e `tunel_fechar` só valem com a permissão `tunel` E o
+serviço assinado, e passam pelo gerenciador (canal curto validado,
+destino sem espaços com porta de 1 a 65535, teto de 8 canais por
+sessão, dados em hexadecimal de até 16384 bytes por mensagem,
+campo de segredo recusado antes de tocar na rede). A saída das
+conexões é drenada por `Sessao.passo_tunel()` /
+`ServidorSessao.passo_tunel()` (`tunel_dados` pelo que chegou e
+`tunel_fechado` com motivo `destino_encerrou` pelo que fechou
+sozinho). Tirar a permissão, cancelar a assinatura ou encerrar a
+sessão fecha todos os canais na hora. Sem a fábrica, os três tipos
+recebem `tunel_indisponivel`. Validado com 27 verificações locais
+junto do cliente real. Pendente de máquina real: o backend de
+soquete TCP de verdade pros destinos na rede do Leozera.
