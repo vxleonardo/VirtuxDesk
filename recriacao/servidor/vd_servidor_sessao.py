@@ -92,6 +92,14 @@ O que este módulo faz:
   ou encerrar a sessão fecha todos os terminais na hora. Sem a
   fábrica, os quatro tipos recebem terminal_indisponivel — não
   havia comportamento antigo de terminal pra preservar.
+- chat da sessão ligado de verdade (ESPEC-01 e ESPEC-05 §3.15):
+  com a fábrica de chat injetada no servidor, o tipo chat só vale
+  com o serviço de chat assinado (o chat não tem permissão própria
+  na grade, quem o liga é a assinatura) e passa pela ConversaChat
+  do servidor (vd_servidor_chat.py: texto validado, campo com cara
+  de segredo recusado, não lidas do operador); o operador responde
+  por enviar_chat(). Sem a fábrica, vale o callback
+  ao_receber_chat, ou chat_indisponivel sem ele.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -128,7 +136,7 @@ PERMISSOES_TODAS = (
 )
 
 SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
-            "arquivo", "terminal", "cursor")
+            "arquivo", "terminal", "cursor", "chat")
 
 # Tipos de mensagem do serviço de clipboard (ESPEC-03 §5).
 TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
@@ -348,6 +356,17 @@ class Sessao:
             except Exception:
                 self.terminal = None
                 servidor.auditar("terminal_indisponivel", sessao=self.id)
+
+        # ConversaChat desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.chat = None
+        self.mensagens_chat_recebidas = 0
+        if servidor.fabrica_chat is not None:
+            try:
+                self.chat = servidor.fabrica_chat(self)
+            except Exception:
+                self.chat = None
+                servidor.auditar("chat_indisponivel", sessao=self.id)
 
     # ---------- saída e auditoria ----------
     def _emitir(self, msg):
@@ -615,6 +634,8 @@ class Sessao:
             return self._tratar_clipboard(msg, tipo)
         if tipo in TIPOS_TERMINAL:
             return self._tratar_terminal(msg, tipo)
+        if tipo == "chat":
+            return self._tratar_chat(msg)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -656,6 +677,37 @@ class Sessao:
         if respostas is None:
             return self._erro("terminal_recusado")
         return [self._emitir(m) for m in respostas]
+
+    # ---------- chat da sessão (ESPEC-01, ESPEC-05 §3.15) ----------
+
+    def _tratar_chat(self, msg):
+        if "chat" not in self.servicos:
+            return self._erro("sem_assinatura_chat")
+        if self.chat is not None:
+            if self.chat.receber(msg):
+                self.mensagens_chat_recebidas += 1
+                return [self._emitir({"tipo": "chat_ok",
+                                      "aplicado": True})]
+            return self._erro("chat_recusado")
+        if self.servidor.ao_receber_chat:
+            self.servidor.ao_receber_chat(self, msg)
+            return [self._emitir({"tipo": "chat_ok"})]
+        return self._erro("chat_indisponivel")
+
+    def enviar_chat(self, texto):
+        """Chamada local do operador do aparelho: o texto dele
+        vira mensagem de chat pro controlador, só com a sessão
+        ativa, o serviço de chat assinado e a conversa criada;
+        sem isso, []."""
+        if self.estado != "ativa" or self.chat is None:
+            return []
+        if "chat" not in self.servicos:
+            return []
+        try:
+            mensagem = self.chat.enviar_local(texto)
+        except Exception:
+            return []
+        return [self._emitir(mensagem)]
 
     def passo_terminal(self):
         """Chamada local do laço do host: um passo dos processos
@@ -898,7 +950,8 @@ class ServidorSessao:
     def __init__(self, config=None, ao_receber_entrada=None,
                  ao_receber_clipboard=None, fabrica_clipboard=None,
                  fabrica_arquivos=None, fabrica_cursor=None,
-                 fabrica_entrada=None, fabrica_terminal=None):
+                 fabrica_entrada=None, fabrica_terminal=None,
+                 ao_receber_chat=None, fabrica_chat=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
         self.sessoes = []
@@ -925,6 +978,13 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_terminal.py); None = os
         # tipos de terminal recebem terminal_indisponivel.
         self.fabrica_terminal = fabrica_terminal
+        # ao_receber_chat(sessao, msg): caminho antigo do chat, só
+        # quando não há fábrica de conversa.
+        self.ao_receber_chat = ao_receber_chat
+        # fabrica_chat(sessao) -> ConversaChat do host
+        # (recriacao/servidor/vd_servidor_chat.py); None = chat só
+        # pelo callback acima, ou chat_indisponivel sem ele.
+        self.fabrica_chat = fabrica_chat
 
     def auditar(self, evento, **campos):
         linha = {"evento": evento, "em": self.config.relogio()}
