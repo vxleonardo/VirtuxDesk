@@ -25,6 +25,12 @@ O que este módulo entrega:
     se o estado ainda divergir (ESPEC-03 §4);
   - vigia de teclas presas: tecla apertada por tempo demais é solta
     sozinha, e tudo é solto quando a sessão termina ou a conexão cai;
+  - toque e caneta (ESPEC-02 §5.2, ESPEC-03 §4): eventos de toque
+    multitoque por identificador (iniciar/mover/encerrar/cancelar) e
+    de caneta (posição, pressão, inclinação e borracha) entram pelo
+    mesmo serviço, com coordenadas convertidas como as do mouse,
+    toques ativos vigiados e encerrados no fim da sessão — antes
+    desta rodada eles nem existiam e cairiam recusados;
   - mouse relativo por conexão (só o deslocamento importa);
   - coordenadas absolutas convertidas da resolução remota para a do
     host, sempre presas dentro da tela.
@@ -48,6 +54,16 @@ TRAVAS = ("numlock", "capslock", "scrolllock")
 # Limite de rolagem por evento, em "passos" de roda. Evita que um
 # evento malformado role a tela por minutos.
 ROLAGEM_MAXIMA = 120
+
+# Fases de um contato de toque. Contato fora desta lista é recusado.
+FASES_TOQUE = ("iniciar", "mover", "encerrar", "cancelar")
+
+# Pressão da caneta em milésimos (0 = só pairando, 1000 = pressão
+# máxima), como nos eventos de ponteiro das plataformas.
+PRESSAO_CANETA_MAXIMA = 1000
+
+# Inclinação da caneta em graus, nos dois eixos.
+INCLINACAO_CANETA_MAXIMA = 90
 
 # Tempo padrão até o vigia considerar uma tecla "presa" (segundos).
 # Segue a ordem de grandeza da especificação: tempo demais apertada
@@ -108,6 +124,39 @@ class EventoTecla:
     travas: frozenset = frozenset()
 
 
+@dataclass
+class EventoToque:
+    """Um contato de toque na tela do controlador.
+
+    ``identificador`` distingue contatos simultâneos (multitoque);
+    ``fase`` é uma de FASES_TOQUE; x/y são absolutos no referencial
+    remoto e convertidos como os do mouse.
+    """
+
+    identificador: int
+    fase: str
+    x: int = 0
+    y: int = 0
+
+
+@dataclass
+class EventoCaneta:
+    """Evento de caneta (ponteiro de precisão).
+
+    ``pressao`` em milésimos (0..1000); ``apertada`` diz se a ponta
+    toca a superfície; inclinações em graus (-90..90); ``borracha``
+    usa a ponta de apagar em vez da ponta de escrever.
+    """
+
+    x: int = 0
+    y: int = 0
+    pressao: int = 0
+    apertada: bool = False
+    inclinacao_x: int = 0
+    inclinacao_y: int = 0
+    borracha: bool = False
+
+
 class Injetor(ABC):
     """Interface de um backend de injeção de entrada."""
 
@@ -134,6 +183,14 @@ class Injetor(ABC):
     @abstractmethod
     def texto(self, texto: str) -> None:
         raise NotImplementedError
+
+    def toque(self, identificador: int, fase: str, x: int, y: int) -> None:
+        """Toque: backend sem suporte falha fechado, nunca finge."""
+        raise ErroEntrada("toque_indisponivel_neste_backend")
+
+    def caneta(self, ev: "EventoCaneta", x: int, y: int) -> None:
+        """Caneta: backend sem suporte falha fechado, nunca finge."""
+        raise ErroEntrada("caneta_indisponivel_neste_backend")
 
     @abstractmethod
     def estado_tecla(self, nome: str) -> bool:
@@ -179,6 +236,19 @@ class InjetorSimulado(Injetor):
     def texto(self, texto: str) -> None:
         self.eventos.append(("texto", texto))
 
+    def toque(self, identificador: int, fase: str, x: int, y: int) -> None:
+        self.eventos.append(("toque", identificador, fase, x, y))
+        chave = f"toque:{identificador}"
+        if fase in ("iniciar", "mover"):
+            self.estado[chave] = True
+        else:
+            self.estado[chave] = False
+
+    def caneta(self, ev: "EventoCaneta", x: int, y: int) -> None:
+        self.eventos.append(("caneta", x, y, ev.pressao, ev.apertada,
+                             ev.inclinacao_x, ev.inclinacao_y, ev.borracha))
+        self.estado["caneta"] = bool(ev.apertada)
+
     def estado_tecla(self, nome: str) -> bool:
         return bool(self.estado.get(nome, False))
 
@@ -212,6 +282,8 @@ class ServicoEntrada:
 
     _teclas: dict = field(default_factory=dict, repr=False)
     _botoes: dict = field(default_factory=dict, repr=False)
+    _toques: dict = field(default_factory=dict, repr=False)
+    _caneta: dict = field(default_factory=dict, repr=False)
     descartados: int = field(default=0, repr=False)
     travas_divergentes: list = field(default_factory=list, repr=False)
 
@@ -271,6 +343,86 @@ class ServicoEntrada:
             return False
         self.injetor.rolar(v, h)
         return True
+
+    # -- toque e caneta ----------------------------------------------
+
+    def toque_evento(self, ev: EventoToque) -> bool:
+        """Um contato de toque. Fase ou identificador inválidos são
+        recusados com ErroEntrada; sem permissão de entrada, o evento
+        é descartado e contado, como o mouse. Contato ativo é
+        vigiado: fim de sessão, queda e vigia encerram o contato,
+        porque nenhum "encerrar" chega depois disso."""
+        if ev.fase not in FASES_TOQUE:
+            raise ErroEntrada(f"fase de toque desconhecida: {ev.fase!r}")
+        if not isinstance(ev.identificador, int) \
+                or isinstance(ev.identificador, bool) \
+                or ev.identificador < 0:
+            raise ErroEntrada("identificador de toque inválido")
+        if not self.permitir_entrada:
+            self.descartados += 1
+            return False
+        x = self._converter(ev.x, self.largura_remota, self.largura_host)
+        y = self._converter(ev.y, self.altura_remota, self.altura_host)
+        self.injetor.toque(ev.identificador, ev.fase, x, y)
+        nome = f"toque:{ev.identificador}"
+        if ev.fase in ("iniciar", "mover"):
+            self._toques[ev.identificador] = _Apertado(nome, self._agora())
+        else:
+            self._toques.pop(ev.identificador, None)
+        return True
+
+    def caneta_evento(self, ev: EventoCaneta) -> bool:
+        """Um evento de caneta. Pressão ou inclinação fora da faixa
+        são recusadas com ErroEntrada; sem permissão de entrada, o
+        evento é descartado e contado. Caneta apertada entra no
+        vigia e no soltar tudo, como tecla e botão."""
+        if not isinstance(ev.pressao, int) \
+                or isinstance(ev.pressao, bool) \
+                or not 0 <= ev.pressao <= PRESSAO_CANETA_MAXIMA:
+            raise ErroEntrada("pressão de caneta fora da faixa")
+        for incl in (ev.inclinacao_x, ev.inclinacao_y):
+            if not isinstance(incl, int) or isinstance(incl, bool) \
+                    or not -INCLINACAO_CANETA_MAXIMA <= incl \
+                    <= INCLINACAO_CANETA_MAXIMA:
+                raise ErroEntrada("inclinação de caneta fora da faixa")
+        if not self.permitir_entrada:
+            self.descartados += 1
+            return False
+        x = self._converter(ev.x, self.largura_remota, self.largura_host)
+        y = self._converter(ev.y, self.altura_remota, self.altura_host)
+        self.injetor.caneta(ev, x, y)
+        if ev.apertada:
+            self._caneta["caneta"] = _Apertado("caneta", self._agora())
+            self._caneta["posicao"] = (ev, x, y)
+        else:
+            self._caneta.pop("caneta", None)
+            self._caneta.pop("posicao", None)
+        return True
+
+    def _soltar_toques_e_caneta(self) -> list:
+        soltos = []
+        for ident in list(self._toques):
+            try:
+                ultimo = self._toques[ident]
+                self.injetor.toque(ident, "encerrar", 0, 0)
+            except Exception:
+                pass
+            del self._toques[ident]
+            soltos.append(ultimo.nome)
+        if "caneta" in self._caneta:
+            ev, x, y = self._caneta.get("posicao", (EventoCaneta(), 0, 0))
+            solta = EventoCaneta(x=ev.x, y=ev.y, pressao=0, apertada=False,
+                                 inclinacao_x=ev.inclinacao_x,
+                                 inclinacao_y=ev.inclinacao_y,
+                                 borracha=ev.borracha)
+            try:
+                self.injetor.caneta(solta, x, y)
+            except Exception:
+                pass
+            self._caneta.pop("caneta", None)
+            self._caneta.pop("posicao", None)
+            soltos.append("caneta")
+        return soltos
 
     # -- teclado ------------------------------------------------------
 
@@ -366,6 +518,30 @@ class ServicoEntrada:
                 self.injetor.botao(nome, False)
                 del self._botoes[nome]
                 soltos.append(f"mouse:{nome}")
+        for ident, ap in list(self._toques.items()):
+            if agora - ap.desde >= self.tempo_tecla_presa:
+                try:
+                    self.injetor.toque(ident, "encerrar", 0, 0)
+                except Exception:
+                    pass
+                del self._toques[ident]
+                soltos.append(ap.nome)
+        ap = self._caneta.get("caneta")
+        if ap is not None and agora - ap.desde >= self.tempo_tecla_presa:
+            # Solta só a caneta, sem encerrar os toques junto.
+            ev, x, y = self._caneta.get("posicao", (EventoCaneta(), 0, 0))
+            solta = EventoCaneta(x=ev.x, y=ev.y, pressao=0,
+                                 apertada=False,
+                                 inclinacao_x=ev.inclinacao_x,
+                                 inclinacao_y=ev.inclinacao_y,
+                                 borracha=ev.borracha)
+            try:
+                self.injetor.caneta(solta, x, y)
+            except Exception:
+                pass
+            self._caneta.pop("caneta", None)
+            self._caneta.pop("posicao", None)
+            soltos.append("caneta")
         return soltos
 
     def soltar_tudo(self) -> list:
@@ -377,6 +553,7 @@ class ServicoEntrada:
             self.injetor.botao(nome, False)
             del self._botoes[nome]
             soltos.append(f"mouse:{nome}")
+        soltos.extend(self._soltar_toques_e_caneta())
         return soltos
 
     def encerrar_sessao(self) -> list:
@@ -397,7 +574,11 @@ class ServicoEntrada:
 
     def apertados(self) -> list:
         """Nomes do que está apertado agora (teclas e botões)."""
-        return list(self._teclas) + [f"mouse:{n}" for n in self._botoes]
+        nomes = list(self._teclas) + [f"mouse:{n}" for n in self._botoes]
+        nomes += [f"toque:{i}" for i in self._toques]
+        if "caneta" in self._caneta:
+            nomes.append("caneta")
+        return nomes
 
     def _agora(self) -> float:
         return float(self.relogio())
