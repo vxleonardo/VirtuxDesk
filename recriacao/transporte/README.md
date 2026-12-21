@@ -397,3 +397,25 @@ Arquivo: `vd_arquivos.py` (original, ESPEC-03 §6).
   volta completa entre dois gerenciadores, pular arquivo igual,
   retomada e resumo divergente. Falta só a prova com disco de
   verdade na máquina do prestador.
+
+## Ligação da raiz do cliente à fundação e ao aperto de mão
+
+Arquivo: `vd_raiz_ligacao.py` (original, ESPEC-02 §6). A
+`RaizCliente` existia sem consumidor: nascia sempre sem o callable
+de verificação e toda conferência morria em
+`verificador_nao_configurado`, porque ninguém amarrava a chave
+embutida à Ed25519 real da fundação nem montava o aperto de mão do
+cliente com ela. Este módulo é a ligação: `decodificar_chave_raiz`
+aceita a chave da montagem em base64/base64url ou hex e só vale com
+32 bytes (o resto é erro na montagem), `verificar_com_raiz` amarra
+a chave a `Identidade.verificar` da fundação, `criar_raiz` monta a
+`RaizCliente` já ligada (sem raiz, levanta `raiz_nao_embutida` na
+montagem) e `criar_aperto` devolve o `ApertoDeMao` de
+`vd_cripto_sessao` já com o verificador — o `aperto=` que o
+`ClienteSessaoTcp` espera. Validado localmente com 19 verificações
+com Ed25519 real da fundação, incluindo vínculo emitido pelo
+emissor do servidor conferido pela raiz ligada, adulterações e
+raiz errada recusadas, vínculo vencido recusado e aperto de mão
+completo dos dois lados com lacrar/abrir; vínculo de outra raiz
+falha o aperto fechado. Pendente de prova na máquina do Leozera:
+montagem do programa com a chave pública real do servidor dele.
