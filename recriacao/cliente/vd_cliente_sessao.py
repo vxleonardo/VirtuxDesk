@@ -57,6 +57,15 @@ O que este módulo faz:
   controlador -> host sai por iniciar_envio_arquivo() /
   proximo_bloco_arquivo() / cancelar_arquivo(). Sem a fábrica, os
   quatro tipos seguem desconhecidos, como antes.
+- cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
+  fábrica de cursor injetada na configuração, as mensagens
+  cursor_forma/cursor_usar/cursor_posicao/cursor_visivel vindas
+  do host passam pelo CursorRemoto do cliente (forma em cache por
+  identificador, posição com sequência própria), sempre com o
+  serviço de cursor assinado — o cursor não tem permissão própria
+  na grade; na exibicao_alterada, a posição é reenviada já no
+  referencial do novo monitor pelo ao_trocar_monitor do cursor.
+  Sem a fábrica, os quatro tipos seguem desconhecidos, como antes.
 - áudio da sessão ligado de verdade (ESPEC-03 §3 e §8): com a
   fábrica de áudio injetada na configuração, os pacotes de áudio
   vindos do host (serviço próprio, separado do vídeo, sequência
@@ -95,6 +104,10 @@ TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
 TIPOS_ARQUIVO = ("arquivo_inicio", "arquivo_bloco",
                  "arquivo_confirmacao", "arquivo_cancelar")
 
+# Tipos de mensagem do serviço de cursor (ESPEC-03 §3, §4 e §8).
+TIPOS_CURSOR = ("cursor_forma", "cursor_usar", "cursor_posicao",
+                "cursor_visivel")
+
 # Permissão que cada tipo de pedido exige, nas permissões efetivas.
 PERMISSAO_DO_PEDIDO = {"entrada": "teclado", "clipboard": "clipboard",
                        "arquivo": "arquivo"}
@@ -118,7 +131,7 @@ class ConfigCliente:
                  timeout_resposta=30.0, relogio=None,
                  ao_receber_quadro=None, codigo_2fa=None,
                  fabrica_clipboard=None, fabrica_arquivos=None,
-                 fabrica_audio=None):
+                 fabrica_audio=None, fabrica_cursor=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -150,6 +163,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_audio.py); None =
         # áudio do host nao e tratado, como antes.
         self.fabrica_audio = fabrica_audio
+        # fabrica_cursor(cliente) -> CursorRemoto do controlador
+        # (recriacao/cliente/vd_cliente_cursor.py); None = cursor
+        # do host nao e tratado, como antes.
+        self.fabrica_cursor = fabrica_cursor
 
 
 class ClienteSessao:
@@ -202,6 +219,15 @@ class ClienteSessao:
             except Exception:
                 self.audio = None
                 self._registrar("audio_indisponivel")
+        # CursorRemoto desta sessão (ou None sem a fábrica da
+        # configuração): criado uma vez, dono é o controlador.
+        self.cursor = None
+        if self.config.fabrica_cursor is not None:
+            try:
+                self.cursor = self.config.fabrica_cursor(self)
+            except Exception:
+                self.cursor = None
+                self._registrar("cursor_indisponivel")
 
     # ---------- apoio ----------
     def _registrar(self, evento, **campos):
@@ -357,6 +383,20 @@ class ClienteSessao:
                 self.monitor_atual = monitor.get("indice")
                 self._registrar("monitor_alterado",
                                 monitor=self.monitor_atual)
+                # ESPEC-03 §8: na troca, a posição do cursor é
+                # reenviada já no referencial do novo monitor.
+                if self.cursor is not None:
+                    largura = monitor.get("largura")
+                    altura = monitor.get("altura")
+                    if isinstance(largura, int) and largura >= 1 \
+                            and isinstance(altura, int) and altura >= 1:
+                        try:
+                            self.cursor.ao_trocar_monitor(
+                                self.monitor_atual, largura, altura)
+                            self._registrar("cursor_monitor_trocado",
+                                            monitor=self.monitor_atual)
+                        except Exception:
+                            self._registrar("cursor_monitor_falhou")
             return []
         if tipo in ("assinatura_ok", "assinatura_cancelada",
                     "entrada_ok", "clipboard_ok", "arquivo_ok"):
@@ -368,6 +408,8 @@ class ClienteSessao:
             return self._receber_arquivo(msg, tipo)
         if tipo == "audio":
             return self._receber_audio(msg)
+        if tipo in TIPOS_CURSOR:
+            return self._receber_cursor(msg, tipo)
         return self._falhar("tipo_desconhecido")
 
     def _receber_clipboard(self, msg, tipo):
@@ -431,6 +473,31 @@ class ClienteSessao:
             self._registrar("audio_recusado",
                             motivo=resultado.get("motivo"))
         return []
+
+    def _receber_cursor(self, msg, tipo):
+        """Cursor vindo do host: só com o serviço de cursor
+        assinado, e sempre pelo CursorRemoto (que valida a forma,
+        guarda em cache por identificador, barra posição atrasada
+        e guarda a visibilidade)."""
+        if "cursor" not in self.servicos:
+            return self._falhar("sem_assinatura_cursor")
+        if self.cursor is None:
+            return self._falhar("cursor_indisponivel")
+        resultado = self.cursor.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("cursor_recebido", tipo=tipo,
+                            evento_cursor=resultado.get("evento"))
+        else:
+            self._registrar("cursor_recusado", tipo=tipo,
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def visao_cursor(self):
+        """Estado atual do cursor remoto pra interface desenhar,
+        ou None sem a fábrica de cursor."""
+        if self.cursor is None:
+            return None
+        return self.cursor.visao()
 
     def definir_volume_audio(self, volume):
         """Volume local do áudio da sessão (0 a 100), no tocador."""
