@@ -90,6 +90,14 @@ O que este módulo faz:
   fechar_terminal(), pela mesma régua. Sem a fábrica, as mensagens
   marcam terminal_indisponivel.
 
+- chat da sessão ligado de verdade (ESPEC-01 e ESPEC-05 §3.15):
+  com a fábrica de chat injetada na configuração, o tipo chat
+  vindo do host passa pelo ChatRemoto do cliente
+  (vd_cliente_chat.py: texto validado, campo com cara de segredo
+  recusado, não lidas do prestador), sempre com o serviço de chat
+  assinado; o pedido local sai por enviar_chat(), pela mesma
+  régua. Sem a fábrica, as mensagens marcam chat_indisponivel.
+
 O que ele NÃO faz: não abre transporte (direto, relay ou LAN é outra
 frente), não decodifica vídeo de verdade (o decodificador é injetável
 e o padrão só conta os quadros) e não cifra o canal — a cifragem de
@@ -109,7 +117,7 @@ import time
 CODECS_DECODIFICAR_PADRAO = ("VP9", "VP8", "AV1", "H264", "H265")
 
 SERVICOS = ("video", "audio", "entrada", "clipboard", "exibicao",
-            "arquivo", "terminal", "cursor")
+            "arquivo", "terminal", "cursor", "chat")
 
 # Tipos de mensagem do serviço de clipboard (ESPEC-03 §5).
 TIPOS_CLIPBOARD = ("clipboard", "clipboard_multi", "clipboard_arquivos",
@@ -152,7 +160,7 @@ class ConfigCliente:
                  ao_receber_quadro=None, codigo_2fa=None,
                  fabrica_clipboard=None, fabrica_arquivos=None,
                  fabrica_audio=None, fabrica_cursor=None,
-                 fabrica_terminal=None):
+                 fabrica_terminal=None, fabrica_chat=None):
         if senha is not None and senha_hash is not None:
             raise ValueError("informe senha ou senha_hash, nao os dois")
         self.senha_hash = (senha_hash if senha_hash is not None
@@ -192,6 +200,10 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_terminal.py);
         # None = terminal do host nao e tratado, como antes.
         self.fabrica_terminal = fabrica_terminal
+        # fabrica_chat(cliente) -> ChatRemoto do controlador
+        # (recriacao/cliente/vd_cliente_chat.py); None = chat do
+        # host nao e tratado, como antes.
+        self.fabrica_chat = fabrica_chat
 
 
 class ClienteSessao:
@@ -262,6 +274,16 @@ class ClienteSessao:
             except Exception:
                 self.terminal = None
                 self._registrar("terminal_indisponivel")
+
+        # ChatRemoto desta sessão (ou None sem a fábrica da
+        # configuração): criado uma vez, morre com a sessão.
+        self.chat = None
+        if self.config.fabrica_chat is not None:
+            try:
+                self.chat = self.config.fabrica_chat(self)
+            except Exception:
+                self.chat = None
+                self._registrar("chat_indisponivel")
 
     # ---------- apoio ----------
     def _registrar(self, evento, **campos):
@@ -439,7 +461,7 @@ class ClienteSessao:
             return []
         if tipo in ("assinatura_ok", "assinatura_cancelada",
                     "entrada_ok", "clipboard_ok", "arquivo_ok",
-                    "terminal_ok"):
+                    "terminal_ok", "chat_ok"):
             self._registrar("confirmacao", tipo=tipo)
             return []
         if tipo in TIPOS_CLIPBOARD:
@@ -450,6 +472,8 @@ class ClienteSessao:
             return self._receber_audio(msg)
         if tipo in TIPOS_CURSOR:
             return self._receber_cursor(msg, tipo)
+        if tipo == "chat":
+            return self._receber_chat(msg)
         if tipo in TIPOS_TERMINAL:
             return self._receber_terminal(msg, tipo)
         return self._falhar("tipo_desconhecido")
@@ -773,6 +797,38 @@ class ClienteSessao:
         if not self._terminal_local_ok():
             return []
         return [{"tipo": "terminal_fechar", "terminal": tid}]
+
+    # ---------- chat da sessão (ESPEC-01, ESPEC-05 §3.15) ----------
+
+    def _receber_chat(self, msg):
+        """Chat vindo do host: só com o serviço de chat assinado,
+        e sempre pela conversa (que valida o texto, barra campo
+        com cara de segredo e conta as não lidas)."""
+        if "chat" not in self.servicos:
+            return self._falhar("sem_assinatura_chat")
+        if self.chat is None:
+            return self._falhar("chat_indisponivel")
+        if self.chat.tratar(msg):
+            self._registrar("chat_recebido")
+        else:
+            self._registrar("chat_recusado")
+        return []
+
+    def enviar_chat(self, texto):
+        """Pedido local: o texto do prestador vira a mensagem de
+        chat pro host, pela mesma régua (sessão ativa, serviço
+        assinado e conversa criada); texto inválido não sai."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "chat" not in self.servicos:
+            return self._falhar("sem_assinatura_chat")
+        if self.chat is None:
+            return self._falhar("chat_indisponivel")
+        try:
+            return [self.chat.enviar_local(texto)]
+        except Exception as exc:
+            return self._falhar(str(exc) or "chat_recusado")
 
     def visao_local(self):
         """Resumo seguro da sessão pra interface (sem senha nem prova)."""
