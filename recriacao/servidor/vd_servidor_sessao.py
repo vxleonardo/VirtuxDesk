@@ -138,6 +138,15 @@ O que este módulo faz:
   espectador pelo pior caso); opções não têm permissão própria na
   grade — são preferência de quem assiste. Sem a fábrica, o tipo
   recebe opcoes_indisponivel.
+- resolução do monitor ligada de verdade (ESPEC-02 §5.2 e
+  ESPEC-03 §7/§8): com a fábrica de resolução injetada no
+  servidor, o tipo resolucao só vale com o serviço de exibição
+  assinado e passa pela ResolucaoHost do servidor
+  (vd_servidor_resolucao.py: monitor anunciado, faixas e modos
+  do backend validados, campo com cara de segredo recusado,
+  resposta só depois que o backend aplica, geometria anunciada
+  atualizada e restauração da resolução original no fim da
+  sessão). Sem a fábrica, o tipo recebe resolucao_indisponivel.
 - cursor da sessão ligado de verdade (ESPEC-03 §3, §4 e §8): com a
   fábrica de cursor injetada no servidor, a CapturaCursorHost da
   captura produz forma/posição/visibilidade em mensagens separadas
@@ -481,6 +490,17 @@ class Sessao:
                 self.opcoes = None
                 servidor.auditar("opcoes_indisponivel", sessao=self.id)
 
+        # ResolucaoHost desta conexão (ou None sem a fábrica do
+        # servidor): criada uma vez, morre com a sessão.
+        self.resolucao = None
+        if servidor.fabrica_resolucao is not None:
+            try:
+                self.resolucao = servidor.fabrica_resolucao(self)
+            except Exception:
+                self.resolucao = None
+                servidor.auditar("resolucao_indisponivel",
+                                 sessao=self.id)
+
         # ConversaChat desta conexão (ou None sem a fábrica do
         # servidor): criada uma vez, morre com a sessão.
         self.chat = None
@@ -815,6 +835,8 @@ class Sessao:
             return self._tratar_reinicio(msg)
         if tipo == "opcoes":
             return self._tratar_opcoes(msg)
+        if tipo == "resolucao":
+            return self._tratar_resolucao(msg)
         if tipo in TIPOS_ARQUIVO:
             return self._tratar_arquivo(msg, tipo)
         if tipo == "arquivo":
@@ -1027,6 +1049,46 @@ class Sessao:
         if respostas is None:
             return self._erro("opcoes_recusado")
         return [self._emitir(m) for m in respostas]
+
+    # ---------- resolução do monitor (ESPEC-02 §5.2, ESPEC-03 §7) ----------
+
+    def _tratar_resolucao(self, msg):
+        if "exibicao" not in self.servicos:
+            return self._erro("sem_assinatura_exibicao")
+        if self.resolucao is None:
+            return self._erro("resolucao_indisponivel")
+        try:
+            respostas = self.resolucao.receber(msg)
+        except Exception:
+            return self._erro("resolucao_recusada")
+        if respostas is None:
+            return self._erro("resolucao_recusada")
+        # Geometria anunciada acompanha o modo aplicado: captura e
+        # cursor passam a trabalhar na resolução nova.
+        for m in self.config.monitores:
+            if m.get("indice") == msg.get("monitor"):
+                m["largura"] = msg.get("largura")
+                m["altura"] = msg.get("altura")
+        return [self._emitir(m) for m in respostas]
+
+    def restaurar_resolucao_local(self):
+        """Chamada local do operador: volta os monitores trocados
+        pra resolução original; sem sessão ativa ou sem fábrica,
+        []. A confirmação vai pro controlador."""
+        if self.estado != "ativa" or self.resolucao is None:
+            return []
+        try:
+            mensagens = self.resolucao.restaurar_local()
+        except Exception:
+            self.servidor.auditar("resolucao_restaurar_falhou",
+                                  sessao=self.id)
+            return []
+        for resposta in mensagens or []:
+            for m in self.config.monitores:
+                if m.get("indice") == resposta.get("monitor"):
+                    m["largura"] = resposta.get("largura")
+                    m["altura"] = resposta.get("altura")
+        return [self._emitir(m) for m in mensagens or []]
 
     # ---------- clipboard da sessão (ESPEC-03 §5) ----------
 
@@ -1362,6 +1424,15 @@ class Sessao:
             except Exception:
                 self.servidor.auditar("opcoes_encerrar_falhou",
                                       sessao=self.id)
+        if self.resolucao is not None:
+            # ESPEC-03 §7/§8: no fim da sessão o monitor volta pra
+            # resolução original pelo backend, sem emitir mensagem.
+            try:
+                for msg in self.resolucao.encerrar_sessao():
+                    self._emitir(msg)
+            except Exception:
+                self.servidor.auditar("resolucao_encerrar_falhou",
+                                      sessao=self.id)
         if self.audio_host is not None:
             # ESPEC-03 §3: no fim da sessão a captura de áudio do
             # host é fechada — nenhum pacote sai depois do fim.
@@ -1409,6 +1480,9 @@ class Sessao:
                 "opcoes": (
                     self.opcoes.visao() if self.opcoes
                     is not None else None),
+                "resolucao": (
+                    self.resolucao.visao() if self.resolucao
+                    is not None else None),
                 "desde": self.criada_em}
 
 
@@ -1422,7 +1496,7 @@ class ServidorSessao:
                  ao_receber_chat=None, fabrica_chat=None,
                  fabrica_tunel=None, fabrica_bloqueio=None,
                  fabrica_privacidade=None, fabrica_reinicio=None,
-                 fabrica_opcoes=None,
+                 fabrica_opcoes=None, fabrica_resolucao=None,
                  fabrica_audio=None):
         self.config = config or ConfigSessao()
         self.freio = FreioLogin(self.config)
@@ -1473,6 +1547,10 @@ class ServidorSessao:
         # (recriacao/servidor/vd_servidor_opcoes.py); None = o
         # tipo opcoes recebe opcoes_indisponivel.
         self.fabrica_opcoes = fabrica_opcoes
+        # fabrica_resolucao(sessao) -> ResolucaoHost do host
+        # (recriacao/servidor/vd_servidor_resolucao.py); None = o
+        # tipo resolucao recebe resolucao_indisponivel.
+        self.fabrica_resolucao = fabrica_resolucao
         # fabrica_tunel(sessao) -> GerenciadorTuneis do host
         # (recriacao/servidor/vd_servidor_tunel.py); None = os
         # tipos de túnel recebem tunel_indisponivel.
