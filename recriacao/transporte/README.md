@@ -54,7 +54,12 @@ especificação; a implementação é nova.
   informado por fora, e o caminho de reserva pelo relay
   (`RequestRelay`/`RelayResponse` com UUID de sessão). Estados e
   transições são nomeados (`Estado`, `Transicao`) e cada mudança fica
-  registrada em `cliente.historico`.
+  registrada em `cliente.historico`. Queda da sinalização no meio de
+  uma tentativa (furo, corrida direta, pedido de relay ou teste de
+  NAT) não perde a tentativa: o registro é refeito e ela é retomada
+  sozinha ao fim dele, como manda a ESPEC-02 §4.5; sessão já aberta
+  não é derrubada nem retomada (ciclo de 20/12/2026 22:22, 17
+  verificações locais passaram).
 
 - **`vd_encontro_nat.py`** — o teste de NAT do encontro (ciclo de
   20/12/2026 08:22): classificacao do mapeamento no espirito da
