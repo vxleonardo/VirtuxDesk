@@ -990,3 +990,23 @@ nas respostas e o pedido sai cru. 35 verificações locais
 passaram (módulos puros e login completo dos dois núcleos
 reais). Pendente de máquina real: marcar as opções no menu de
 exibição do programa de verdade e ver a tela acompanhar.
+
+## Desativar som da sessão (ESPEC-02 §5.2, ESPEC-05 §3.10)
+
+Novo `vd_cliente_som.py` — `SomRemoto`:
+`montar_definicao(ativo)` monta
+`{"tipo": "som_definir", "ativo": ...}` só com booleano de
+verdade (outro valor levanta ValueError), `marcar_definicao()`
+só registra a saída e `tratar()` só muda o estado local com a
+confirmação `som_estado` do host — é esse estado confirmado
+que o menu de exibição marca em "Desativar som". Forma
+inválida, campo extra ou campo de segredo recusa sem mudar o
+estado; fechar a sessão limpa o pendente e volta o som pro
+não confirmado, mantendo os totais. Ligado no
+`vd_cliente_sessao.py` com `fabrica_som=`, `definir_som(ativo)`
+(só com a sessão ativa) e `visao_som()`; sem a fábrica,
+`som_indisponivel` nas respostas e o pedido sai cru. 38
+verificações locais passaram (módulos puros e login completo
+dos dois núcleos reais). Pendente de máquina real: desativar
+o som no menu do programa de verdade e o áudio parar de
+chegar.
