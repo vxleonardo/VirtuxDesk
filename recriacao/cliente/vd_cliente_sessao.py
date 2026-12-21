@@ -321,7 +321,7 @@ class ConfigCliente:
                  fabrica_terminal=None, fabrica_chat=None,
                  fabrica_gravacao=None, fabrica_tunel=None,
                  fabrica_bloqueio=None, fabrica_troca_lado=None,
-                 fabrica_atencao=None,
+                 fabrica_atencao=None, fabrica_bloqueio_tela=None,
                  fabrica_privacidade=None,
                  fabrica_reinicio=None, fabrica_elevacao=None,
                  fabrica_opcoes=None,
@@ -385,6 +385,12 @@ class ConfigCliente:
         # controlador (recriacao/cliente/vd_cliente_troca_lado.py);
         # None = troca de lado do host nao e tratada, como antes.
         self.fabrica_troca_lado = fabrica_troca_lado
+        # fabrica_bloqueio_tela(cliente) -> BloqueioTelaRemota
+        # do controlador
+        # (recriacao/cliente/vd_cliente_bloqueio_tela.py); None =
+        # o tipo bloquear_tela recebe bloqueio_tela_indisponivel
+        # e enviar_bloquear_tela() monta o pedido cru.
+        self.fabrica_bloqueio_tela = fabrica_bloqueio_tela
         # fabrica_atencao(cliente) -> AtencaoSeguraRemota do
         # controlador (recriacao/cliente/vd_cliente_atencao.py);
         # None = atenção segura do host nao e tratada, como antes.
@@ -571,6 +577,16 @@ class ClienteSessao:
             except Exception:
                 self.atencao = None
                 self._registrar("atencao_indisponivel")
+
+        # BloqueioTelaRemota desta sessão (ou None sem a fábrica
+        # da configuração): criada uma vez, morre com a sessão.
+        self.bloqueio_tela = None
+        if self.config.fabrica_bloqueio_tela is not None:
+            try:
+                self.bloqueio_tela = self.config.fabrica_bloqueio_tela(self)
+            except Exception:
+                self.bloqueio_tela = None
+                self._registrar("bloqueio_tela_indisponivel")
 
         # TrocaLadoRemota desta sessão (ou None sem a fábrica da
         # configuração): criada uma vez, morre com a sessão.
@@ -879,6 +895,11 @@ class ClienteSessao:
                 self.atencao.encerrar_sessao()
             except Exception:
                 pass
+        if self.bloqueio_tela is not None:
+            try:
+                self.bloqueio_tela.encerrar_sessao()
+            except Exception:
+                pass
         if self.privacidade is not None:
             try:
                 self.privacidade.encerrar_sessao()
@@ -1022,6 +1043,8 @@ class ClienteSessao:
             return self._receber_troca_lado(msg)
         if tipo == "ctrl_alt_del":
             return self._receber_atencao(msg)
+        if tipo == "bloquear_tela":
+            return self._receber_bloqueio_tela(msg)
         if tipo == "privacidade_estado":
             return self._receber_privacidade(msg)
         if tipo == "reiniciar_estado":
@@ -1724,6 +1747,49 @@ class ClienteSessao:
         if self.atencao is None:
             return None
         return self.atencao.visao()
+
+    def _receber_bloqueio_tela(self, msg):
+        """Confirmação do bloqueio de tela vinda do host: só com
+        a permissão efetiva de teclado e sempre pela
+        BloqueioTelaRemota (que valida a forma e só muda o estado
+        com a confirmação — inclusive a do bloqueio ao encerrar
+        a sessão)."""
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if self.bloqueio_tela is None:
+            return self._falhar("bloqueio_tela_indisponivel")
+        resultado = self.bloqueio_tela.tratar(msg)
+        if resultado.get("ok"):
+            self._registrar("bloqueio_tela_confirmado",
+                            bloqueada=resultado.get("bloqueada"))
+        else:
+            self._registrar("bloqueio_tela_recusado",
+                            motivo=resultado.get("motivo"))
+        return []
+
+    def enviar_bloquear_tela(self):
+        """Pedido local: bloquear o computador do host (menu de
+        ações, ESPEC-05 §3.9 item 12). Só com a sessão ativa e a
+        permissão efetiva de teclado (fora do modo só
+        visualização). O estado local só muda quando o host
+        confirmar o bloqueio."""
+        if not self._exigir_ativa():
+            self._falhar("sessao_nao_ativa")
+            return []
+        if "teclado" not in self.permissoes:
+            return self._falhar("sem_permissao_teclado")
+        if self.bloqueio_tela is not None:
+            pedido = self.bloqueio_tela.montar_pedido()
+            self.bloqueio_tela.marcar_pedido()
+            return [pedido]
+        return [{"tipo": "bloquear_tela"}]
+
+    def visao_bloqueio_tela(self):
+        """Estado confirmado do bloqueio de tela pra interface,
+        ou None sem a fábrica de bloqueio de tela."""
+        if self.bloqueio_tela is None:
+            return None
+        return self.bloqueio_tela.visao()
 
     # ---------- modo privacidade (ESPEC-02 §5.2, ESPEC-05 §3.7) ----------
 
