@@ -72,18 +72,25 @@ O fluxo manual acima continua valendo pra compilar localmente.
 
 ## Desinstalação
 
-- `usUninstall` (antes dos arquivos saírem): roda
-  `rustdesk.exe --uninstall-service` — a remoção do serviço
-  depende do executável, por isso acontece nesse ponto e não
-  depois. Se esse passo falhar, o serviço pode ficar órfão
-  apontando pra um caminho removido; a limpeza manual é:
-  `sc.exe stop VirtuxDesk` e `sc.exe delete VirtuxDesk`
+Refeita em 22/12/2026 (a anterior chamava o executável do
+app e travava — ver "Correções pós-instalação real" no
+`DESIGN-APLICADO.md`):
+
+- `usUninstall` (antes dos arquivos saírem): o desinstalador
+  fecha o app (`taskkill` no executável) e roda UMA limpeza
+  elevada (um prompt UAC): `sc stop/delete VirtuxDesk`
   (o nome do serviço é o `APP_NAME` do núcleo, hoje
-  `VirtuxDesk`), numa janela elevada.
-- `usPostUninstall`: remove a regra de firewall "Virtux Desk"
-  (direto, ou com uma elevação pontual).
-- Atalhos, arquivos e a chave de desinstalação são removidos
-  pelo próprio Inno.
+  `VirtuxDesk`), remoção das regras de firewall
+  "Virtux Desk" e "VirtuxDesk Service" e do registro
+  `HKLM\Software\VirtuxDesk\InstallState`. Nenhum passo
+  chama o executável do app. Se a elevação for recusada, a
+  desinstalação termina mesmo assim; a limpeza manual é a
+  mesma sequência de comandos numa janela elevada.
+- `[UninstallDelete]`: apaga todo o conteúdo restante da
+  pasta de instalação e a pasta (arquivos criados em
+  execução e restos de instalações anteriores não ficam).
+- Atalhos e a chave de desinstalação são removidos pelo
+  próprio Inno.
 
 ## Assinatura digital
 

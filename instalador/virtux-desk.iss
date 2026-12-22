@@ -105,6 +105,16 @@ Name: "servicowindows"; Description: "Instalar o servico do Windows - o Virtux D
 [Files]
 Source: "{#SourcePath}..\pacote-final\VirtuxDesk\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
+[UninstallDelete]
+; Limpeza total da pasta no fim da desinstalacao: o Inno so
+; remove o que ele mesmo instalou; arquivos criados em
+; execucao (a copia do broker que o nucleo grava na pasta,
+; logs) e restos de instalacoes anteriores na mesma pasta
+; ficavam pra tras e a pasta nunca sumia - parte do relato
+; de 22/12/2026 de que a desinstalacao "nao conclui".
+Type: filesandordirs; Name: "{app}\*"
+Type: dirifempty; Name: "{app}"
+
 [Icons]
 Name: "{group}\{#AppNome}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"
 Name: "{group}\Desinstalar o {#AppNome}"; Filename: "{uninstallexe}"
@@ -130,8 +140,8 @@ var
   ("VirtuxDesk Service") no fluxo de instalacao dele; esta
   regra do Setup existe pra garantir a liberacao do executavel
   independentemente daquele fluxo, e as duas convivem sem
-  conflito. Na desinstalacao, esta sai pelo netsh e a do motor
-  sai pelo --uninstall-service.
+  conflito. Na desinstalacao, as duas saem pelo netsh no lote
+  elevado unico da limpeza (ver LimpezaElevadaDesinstalacao).
 
   Criar a regra pede elevacao, e a instalacao e por usuario
   (PrivilegesRequired=lowest) de proposito. A saida e a
@@ -175,19 +185,16 @@ begin
     Result := NetshFirewall('add', True);
 end;
 
-procedure RemoverRegraFirewall();
-begin
-  if not NetshFirewall('delete', False) then
-    NetshFirewall('delete', True);
-end;
-
-{ Servico do Windows pelo mecanismo do proprio motor: o
-  executavel se registra com --install-service (e ele mesmo
-  pede a elevacao pro Windows nesse caminho) e se remove com
-  --uninstall-service. O Setup nao monta comando sc.exe: quem
-  conhece o nome do servico, o binPath e as regras internas
-  e o motor (ver src/core_main.rs e
-  src/platform/windows.rs do fork). }
+{ Servico do Windows na INSTALACAO pelo mecanismo do proprio
+  motor: o executavel se registra com --install-service (e
+  ele mesmo pede a elevacao pro Windows nesse caminho). Quem
+  conhece o binPath e as regras internas e o motor (ver
+  src/core_main.rs e src/platform/windows.rs do fork) - por
+  isso o registro do InstallLocation (acima) roda ANTES
+  deste passo: e dele que o motor deriva o caminho e o
+  executavel do servico. Na DESINSTALACAO o desenho e outro
+  (ver LimpezaElevadaDesinstalacao): quem remove o servico
+  e o desinstalador, via sc.exe, sem chamar o executavel. }
 
 { Registro do local de instalacao onde o nucleo procura:
   HKLM\Software\VirtuxDesk\InstallState\VirtuxDesk,
@@ -224,17 +231,51 @@ begin
   ResultadoServico := Codigo;
 end;
 
-procedure RemoverServicoFork();
+{ Desinstalacao autossuficiente (correcao de 22/12/2026):
+  o desenho anterior chamava o executavel do app
+  (rustdesk.exe --uninstall-service) com espera SEM limite
+  dentro do usUninstall. Esse caminho (a) mira o caminho e o
+  nome de instalacao que o nucleo derivava - que nao eram os
+  desta instalacao, (b) pode bloquear por dentro (handoff
+  elevado e atualizacao de dispositivos confiaveis por rede
+  no nucleo) e prendia a desinstalacao inteira, e (c) nao
+  fechava o app aberto: com o app rodando, o desinstalador
+  apagava os arquivos por baixo da janela aberta, que ficava
+  branca na tela, e travava no arquivo em uso. Agora quem
+  para e remove o servico e o proprio desinstalador, com
+  comandos do Windows que voltam na hora, e o app e fechado
+  ANTES de qualquer arquivo sair. }
+
+procedure PararAppInstalado();
 var
   Codigo: Integer;
 begin
-  { Melhor esforco: na desinstalacao o executavel ainda esta
-    no lugar (usUninstall roda antes da remocao dos arquivos).
-    Se este passo falhar, o LEIA-ME.md desta pasta traz o
-    comando manual de limpeza. }
-  Exec(ExpandConstant('{app}\{#AppExe}'),
-    '--uninstall-service', '', SW_HIDE, ewWaitUntilTerminated,
-    Codigo);
+  { Fecha a janela e a bandeja DESTE aparelho (processos do
+    usuario). O processo do servico roda como SYSTEM e nao
+    cai aqui: quem para ele e o sc stop da limpeza elevada. }
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe}',
+    '', SW_HIDE, ewWaitUntilTerminated, Codigo);
+end;
+
+procedure LimpezaElevadaDesinstalacao();
+var
+  Codigo: Integer;
+  Cmd: String;
+begin
+  { UMA elevacao so (um prompt UAC) com comandos que voltam
+    na hora: para e remove o servico, apaga a regra de
+    firewall "Virtux Desk" e o registro do local de
+    instalacao. Nada aqui chama o executavel do app. Se a
+    elevacao for recusada ou falhar, a desinstalacao
+    CONTINUA e termina mesmo assim - o que ficar pra tras
+    esta documentado no LEIA-ME.md desta pasta. }
+  Cmd := '/c sc stop VirtuxDesk & sc delete VirtuxDesk' +
+    ' & netsh advfirewall firewall delete rule name="Virtux Desk"' +
+    ' & netsh advfirewall firewall delete rule name="VirtuxDesk Service"' +
+    ' & reg delete "HKLM\Software\VirtuxDesk\InstallState" /f';
+  if not ShellExec('runas', ExpandConstant('{sys}\cmd.exe'), Cmd,
+    '', SW_HIDE, ewWaitUntilTerminated, Codigo) then
+    Log('Virtux Desk: a limpeza elevada da desinstalacao nao executou (elevacao recusada ou falhou). Servico, regra de firewall e registro de instalacao podem precisar de remocao manual - ver instalador\LEIA-ME.md.');
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -285,12 +326,12 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
-    { Remove o servico ANTES dos arquivos sairem: a remocao
-      usa o proprio executavel (--uninstall-service), entao
-      ele precisa ainda estar no lugar. Diferente da
-      recriacao, nao ha segunda tentativa depois: sem o
-      executavel, este caminho nao existe mais. }
-    RemoverServicoFork();
-  if CurUninstallStep = usPostUninstall then
-    RemoverRegraFirewall();
+  begin
+    { Ordem importa: fecha o app primeiro (nada de janela
+      aberta perdendo os arquivos no meio), depois a limpeza
+      elevada (servico, firewall, registro) e so entao o
+      Inno remove os arquivos. }
+    PararAppInstalado();
+    LimpezaElevadaDesinstalacao();
+  end;
 end;
