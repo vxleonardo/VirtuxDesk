@@ -2011,7 +2011,10 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final dividerColor = isDark ? Colors.white12 : MyTheme.vdBorder;
     final labelColor = disabledTextColor(context, !locked);
-    final mutedColor = isDark ? Colors.white38 : MyTheme.vdTextSecondary;
+    // Virtux Desk (auditoria de contraste, 22/12/2026):
+    // white38 dava 3,2:1 sobre o cartao escuro (texto some);
+    // white60 da 6,1:1, o mesmo muted do restante da tela.
+    final mutedColor = isDark ? Colors.white60 : MyTheme.vdTextSecondary;
 
     Widget divider() => Divider(
           height: 1,
@@ -2886,7 +2889,7 @@ class __PrinterState extends State<_Printer> {
                   child: Text(failedMsg.value,
                           style: DefaultTextStyle.of(context)
                               .style
-                              .copyWith(color: MyTheme.vdError))
+                              .copyWith(color: MyTheme.vdErrorTextOf(context)))
                       .marginOnly(bottom: 10.0)),
         ),
         _Button('Install {$appName} Printer', () {
@@ -3807,7 +3810,7 @@ class _WaylandCardState extends State<WaylandCard> {
                 child: Text(_clearShortcutsInhibitorFailedMsg.value,
                         style: DefaultTextStyle.of(context)
                             .style
-                            .copyWith(color: MyTheme.vdError))
+                            .copyWith(color: MyTheme.vdErrorTextOf(context)))
                     .marginOnly(bottom: 10.0)),
       ),
       _Button(

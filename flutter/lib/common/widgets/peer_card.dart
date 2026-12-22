@@ -140,7 +140,7 @@ class _PeerCardState extends State<_PeerCard>
         : '${peer.username}${peer.username.isNotEmpty && peer.hostname.isNotEmpty ? '@' : ''}${peer.hostname}';
     final greyStyle = TextStyle(
         fontSize: 11,
-        color: Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.6));
+        color: Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.7));
     final showNote = _showNote(peer);
 
     return Row(
@@ -357,7 +357,7 @@ class _PeerCardState extends State<_PeerCard>
                                       child: Text(
                                         peer.note,
                                         style: const TextStyle(
-                                            color: Colors.white38,
+                                            color: Colors.white70,
                                             fontSize: 10),
                                         textAlign: TextAlign.center,
                                         overflow: TextOverflow.ellipsis,
@@ -1509,7 +1509,7 @@ Widget build_more(BuildContext context,
                       .textTheme
                       .titleLarge
                       ?.color
-                      ?.withOpacity(0.5)))));
+                      ?.withOpacity(0.65)))));
   if (onTap == null) return button;
   // Serial taps preserve cancellation without waiting for the card's double tap.
   return RawGestureDetector(

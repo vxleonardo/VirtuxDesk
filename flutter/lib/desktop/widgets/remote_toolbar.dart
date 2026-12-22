@@ -3372,7 +3372,10 @@ class _AssistantPanelState extends State<_AssistantPanel> {
               if (_rt.enabled)
                 Text('${translate('Assistant mode')}: ${_rt.mode}',
                     style: TextStyle(
-                        fontSize: 12, color: MyTheme.vdTextSecondary)),
+                        fontSize: 12,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white60
+                            : MyTheme.vdTextSecondary)),
             ],
           ),
           const SizedBox(height: 12),
@@ -3401,7 +3404,7 @@ class _AssistantPanelState extends State<_AssistantPanel> {
               OutlinedButton(
                 onPressed: running ? _onStop : null,
                 style: OutlinedButton.styleFrom(
-                    foregroundColor: MyTheme.vdError),
+                    foregroundColor: MyTheme.vdErrorTextOf(context)),
                 child: Text(translate('Stop assistant')),
               ),
             ],

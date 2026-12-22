@@ -297,8 +297,23 @@ class MyTheme {
   static const Color vdBorder = Color(0xFFD6DBDD);
   static const Color vdDarkSurface = Color(0xFF082F38);
   static const Color vdTextOnDark = Color(0xFFF8FAFC);
-  static const Color vdError = Color(0xFFDC4545);
-  static const Color vdWarn = Color(0xFFD99B24);
+  // Virtux Desk (auditoria de contraste, 22/12/2026): vdError
+  // escurecido de #DC4545 pra #C23333 - como texto sobre as
+  // superficies claras ficava em 3,8-4,2:1 e o branco sobre
+  // ele em 4,2:1; agora os dois passam de 5:1. Sobre o
+  // escuro ele e grafico (ponto de estado, sempre com rotulo
+  // ao lado); texto de erro no escuro usa vdErrorOnDark.
+  static const Color vdError = Color(0xFFC23333);
+  static const Color vdErrorOnDark = Color(0xFFF28B82);
+  // Virtux Desk (auditoria de contraste, 22/12/2026): o
+  // acento #016A7E nao le no escuro (2,3:1); vdAccentOnDark
+  // e o mesmo matiz clareado (5,8:1 sobre vdDarkSurface).
+  static const Color vdAccentOnDark = Color(0xFF4FB3C4);
+  // Virtux Desk (auditoria de contraste, 22/12/2026):
+  // vdWarn escurecido de #D99B24 pra #B57E14 - como icone
+  // sobre o claro ficava em 2,2:1 (some); agora passa de
+  // 3,5:1 no claro e de 4:1 no escuro, mesmo matiz.
+  static const Color vdWarn = Color(0xFFB57E14);
   static const Color vdBannerBg = Color(0xFFF3EDE2);
 
   // Bundled brand font (flutter/assets/fonts/Manrope.ttf, declared in
@@ -438,10 +453,15 @@ class MyTheme {
     focusColor: vdLime.withOpacity(0.16),
     // Virtux Desk (ciclo): disabled controls follow the vd text tokens,
     // softened secondary text instead of the default grey.
-    disabledColor: vdTextSecondary.withOpacity(0.38),
+    // Virtux Desk (auditoria de contraste, 22/12/2026): o
+    // desabilitado era vdTextSecondary a 38% = 1,7:1 (ilegivel);
+    // vdTextDark a 65% da 4,9:1 sobre vdContentBg.
+    disabledColor: vdTextDark.withOpacity(0.65),
     // Virtux Desk (ciclo): unselected toggles follow the vd text
     // tokens, softened secondary text instead of the default grey.
-    unselectedWidgetColor: vdTextSecondary.withOpacity(0.55),
+    // Virtux Desk (auditoria de contraste, 22/12/2026): 55%
+    // dava 2,2:1 (abaixo dos 3:1 de componente); 85% da 3,7:1.
+    unselectedWidgetColor: vdTextSecondary.withOpacity(0.85),
     // Virtux Desk (ciclo): tab indicator follows the vd petrol
     // token, instead of the default accent, on light surfaces.
     indicatorColor: vdPetrol,
@@ -568,7 +588,10 @@ class MyTheme {
         bodySmall: TextStyle(fontSize: 12, color: vdTextDark, height: 1.25),
         bodyMedium:
             TextStyle(fontSize: 14, color: vdTextDark, height: 1.25),
-        labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
+        // Virtux Desk (auditoria de contraste, 22/12/2026):
+        // labelLarge era accent80 (2,99:1 sobre vdContentBg);
+        // o acento solido da 5,7:1.
+        labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent)),
     // Virtux Desk (design REA): legacy card color is the vd surface
     // (white), matching cardTheme above.
     cardColor: vdSurface,
@@ -658,7 +681,9 @@ class MyTheme {
     focusColor: vdLime.withOpacity(0.20),
     // Virtux Desk (ciclo): disabled controls follow the vd text tokens,
     // softened light text on the dark vd surfaces.
-    disabledColor: vdTextOnDark.withOpacity(0.38),
+    // Virtux Desk (auditoria de contraste, 22/12/2026): 38%
+    // dava 3,2:1 (ilegivel); 58% da 5,6:1 sobre vdDarkSurface.
+    disabledColor: vdTextOnDark.withOpacity(0.58),
     // Virtux Desk (ciclo): unselected toggles stay readable on the
     // dark vd surfaces with the on-dark token, instead of grey.
     unselectedWidgetColor: vdTextOnDark.withOpacity(0.55),
@@ -772,21 +797,36 @@ class MyTheme {
             ),
           )
         : null,
+    // Virtux Desk (auditoria de contraste, 22/12/2026): o
+    // textTheme escuro nao declarava cor - titleLarge.color
+    // era null e todas as cadeias `titleLarge?.color?
+    // .withOpacity(...)` das telas vd (rotulos da home, cards
+    // de dispositivos) caiam num fallback indefinido, com os
+    // textos lavados que o dono reportou ("as letras estao
+    // sumindo"). Agora a cor e explicita: vdTextOnDark.
+    // labelLarge era accent80 = 1,7:1 sobre vdDarkSurface;
+    // vdAccentOnDark (mesmo matiz clareado) da 5,8:1.
     textTheme: const TextTheme(
-      titleLarge: TextStyle(fontSize: 19),
-      titleSmall: TextStyle(fontSize: 14),
-      bodySmall: TextStyle(fontSize: 12, height: 1.25),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.25),
+      titleLarge: TextStyle(fontSize: 19, color: vdTextOnDark),
+      titleSmall: TextStyle(fontSize: 14, color: vdTextOnDark),
+      bodySmall:
+          TextStyle(fontSize: 12, color: vdTextOnDark, height: 1.25),
+      bodyMedium:
+          TextStyle(fontSize: 14, color: vdTextOnDark, height: 1.25),
       labelLarge: TextStyle(
         fontSize: 16.0,
         fontWeight: FontWeight.bold,
-        color: accent80,
+        color: vdAccentOnDark,
       ),
     ),
     cardColor: vdDarkSurface,
     // Virtux Desk (ciclo): hint text stays readable on the dark vd
     // surfaces with the on-dark token, instead of the default grey.
-    hintColor: vdTextOnDark.withOpacity(0.45),
+    // Virtux Desk (auditoria de contraste, 22/12/2026): 45%
+    // dava 3,9:1 no placeholder (some dentro do campo);
+    // 62% da 6,1:1 sobre vdDarkSurface e 5,3:1 sobre o
+    // preenchimento vdPetrolLight dos campos.
+    hintColor: vdTextOnDark.withOpacity(0.62),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
@@ -903,6 +943,17 @@ class MyTheme {
 
   static ColorThemeExtension color(BuildContext context) {
     return Theme.of(context).extension<ColorThemeExtension>()!;
+  }
+
+  // Virtux Desk (auditoria de contraste, 22/12/2026): cor de
+  // TEXTO de erro conforme o tema - vdError (tuned pras
+  // superficies claras, 5:1) no claro e vdErrorOnDark
+  // (6:1 sobre vdDarkSurface) no escuro. Icones, pontos de
+  // estado e fundos de botao seguem no vdError.
+  static Color vdErrorTextOf(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? vdErrorOnDark
+        : vdError;
   }
 
   static TabbarTheme tabbar(BuildContext context) {

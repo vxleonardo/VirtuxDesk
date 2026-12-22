@@ -1077,7 +1077,7 @@ class _CmControlPanel extends StatelessWidget {
                     size: 14,
                   ),
                   text: "Dismiss",
-                  textColor: MyTheme.vdError,
+                  textColor: MyTheme.vdErrorTextOf(context),
                 ),
               )
             ],
@@ -1208,7 +1208,7 @@ class _CmControlPanel extends StatelessWidget {
                   size: 14,
                 ),
                 text: 'Cancel',
-                textColor: MyTheme.vdError,
+                textColor: MyTheme.vdErrorTextOf(context),
               ),
             ),
           ],
