@@ -7,6 +7,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Access ID", "Access ID"),
         ("Temporary Password", "Temporary password"),
         ("Enter the device ID", "Enter the device ID"),
+        ("Connect by ID, name or known device", "Connect by ID, name or known device"),
         ("Recent Devices", "Recent devices"),
         ("Search devices...", "Search devices..."),
         ("Ready for connections", "Ready for connections"),
