@@ -1384,84 +1384,63 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final titleColor = isDark
         ? Theme.of(context).textTheme.titleLarge?.color
         : MyTheme.vdTextDark;
-    final title = Text(
-      translate('Recent Devices'),
-      style: TextStyle(
-        fontSize: 19,
-        fontWeight: FontWeight.w700,
-        color: titleColor,
-      ),
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Virtux Desk ETAPA 03 (master doc section 6): on narrow content
-        // the search field moves to its own row, where it can shrink
-        // without disappearing or pushing the title off screen.
-        final Widget header;
-        if (constraints.maxWidth < 560) {
-          header = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              title,
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                      child: _buildVdPeerSearchField(context, fillWidth: true)),
-                  const SizedBox(width: 10),
-                  _buildVdViewToggle(context),
-                ],
-              ),
-            ],
-          );
-        } else {
-          header = Row(
-            children: [
-              Expanded(child: title),
-              _buildVdPeerSearchField(context),
-              const SizedBox(width: 10),
-              _buildVdViewToggle(context),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    // Virtux Desk (redesign da Home, 22/12/2026): a segunda
+    // busca da Home saiu. Quem procura um dispositivo e o
+    // campo unificado de conexao (ID, nome e conhecidos, com
+    // autocomplete); a busca da tela de Dispositivos segue
+    // intacta no PeerTabPage, com o mesmo estado global.
+    // A secao continua sendo a mesma visao dos recentes
+    // (RecentPeersView/PeerTableRow), sem estado novo.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            header,
-            const SizedBox(height: 10),
-            _buildVdRecentHeader(context),
             Expanded(
-              child: Obx(() => peerCardUiType.value == PeerUiType.grid
-                  ? RecentPeersView(menuPadding: kDesktopMenuPadding)
-                  : RecentPeersView(
-                      menuPadding: kDesktopMenuPadding,
-                      peerCardBuilder: (peer) => PeerTableRow(
-                        peer: peer,
-                        menuPadding: kDesktopMenuPadding,
-                      ),
-                    )),
+              child: Text(
+                translate('Recent Devices'),
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: titleColor,
+                ),
+              ),
             ),
+            _buildVdViewToggle(context),
           ],
-        );
-      },
+        ),
+        const SizedBox(height: 10),
+        _buildVdRecentHeader(context),
+        Expanded(
+          child: Obx(() => peerCardUiType.value == PeerUiType.grid
+              ? RecentPeersView(menuPadding: kDesktopMenuPadding)
+              : RecentPeersView(
+                  menuPadding: kDesktopMenuPadding,
+                  peerCardBuilder: (peer) => PeerTableRow(
+                    peer: peer,
+                    menuPadding: kDesktopMenuPadding,
+                  ),
+                )),
+        ),
+      ],
     );
   }
 
   Widget _buildVdRecentHeader(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final muted = isDark
-        ? Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.55)
-        : MyTheme.vdTextSecondary;
+    final muted =
+        isDark ? MyTheme.vdTextSecondaryOnDark : MyTheme.vdTextSecondary;
     final style = TextStyle(
-      fontSize: 12.5,
+      fontSize: 11,
       fontWeight: FontWeight.w600,
+      letterSpacing: 0.5,
       color: muted,
     );
     return Obx(() => peerCardUiType.value == PeerUiType.grid
         ? const SizedBox.shrink()
         : Container(
             height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
                 Expanded(
@@ -1482,65 +1461,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           ));
   }
 
-  /// Pastes an ID from the clipboard into the device search,
-  /// dropping grouping spaces so a copied ID finds its device.
-  Future<void> _pasteVdPeerSearch() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = (data?.text ?? '').trim().replaceAll(' ', '');
-    if (text.isEmpty) {
-      showToast(translate('Clipboard is empty'));
-      return;
-    }
-    peerSearchTextController.text = text;
-    peerSearchTextController.selection =
-        TextSelection.collapsed(offset: text.length);
-    peerSearchText.value = text;
-  }
-
-  Widget _buildVdPeerSearchField(BuildContext context,
-      {bool fillWidth = false}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: fillWidth ? double.infinity : 240,
-      height: 40,
-      decoration: BoxDecoration(
-        color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: isDark ? Colors.white12 : MyTheme.vdBorder,
-        ),
-      ),
-      child: TextField(
-        controller: peerSearchTextController,
-        onChanged: (v) => peerSearchText.value = v,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          prefixIcon: const Icon(Icons.search, size: 19),
-          suffixIcon: ValueListenableBuilder<TextEditingValue>(
-            valueListenable: peerSearchTextController,
-            builder: (context, value, child) => value.text.isEmpty
-                ? IconButton(
-                    icon: const Icon(Icons.content_paste, size: 18),
-                    tooltip: translate('Paste'),
-                    onPressed: _pasteVdPeerSearch,
-                  )
-                : IconButton(
-                    icon: const Icon(Icons.close, size: 18),
-                    tooltip: translate('Clear'),
-                    onPressed: () {
-                      peerSearchTextController.clear();
-                      peerSearchText.value = '';
-                    },
-                  ),
-          ),
-          hintText: translate('Search devices...'),
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
-        ),
-        style: const TextStyle(fontSize: 14),
-      ).workaroundFreezeLinuxMint(),
-    );
-  }
-
   Widget _buildVdViewToggle(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
@@ -1549,7 +1469,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: isDark ? Colors.white12 : MyTheme.vdBorder,
+          color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
         ),
       ),
       child: Obx(() {
@@ -1578,6 +1498,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     required bool selected,
     required VoidCallback onTap,
   }) {
+    // Virtux Desk (redesign da Home, 22/12/2026): segmento
+    // selecionado na superficie elevada (escuro) ou na
+    // selecao petroleo translucida (claro), icone na cor de
+    // texto do tema; nao selecionado na cor secundaria.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final selectedBg =
+        isDark ? MyTheme.vdSurfaceElevated : MyTheme.vdSelectionOnLight;
+    final iconColor = selected
+        ? (isDark ? MyTheme.vdTextOnDark : MyTheme.vdTextDark)
+        : (isDark ? MyTheme.vdTextSecondaryOnDark : MyTheme.vdTextSecondary);
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
@@ -1586,13 +1516,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         height: 34,
         margin: const EdgeInsets.all(2),
         decoration: BoxDecoration(
-          color: selected ? MyTheme.vdPetrolLight : null,
+          color: selected ? selectedBg : null,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Icon(
           icon,
           size: 19,
-          color: selected ? Colors.white : null,
+          color: iconColor,
         ),
       ),
     );
