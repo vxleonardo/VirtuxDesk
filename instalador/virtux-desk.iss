@@ -13,23 +13,35 @@
 ; (branding/virtux-desk.ico, ver [Setup]) e o VersionInfo
 ; completo (produto, empresa e descricao da Virtux Tech).
 ;
-; Etapas do assistente (desenho do produto):
-; 1. Boas-vindas e resumo do produto (pagina inicial + texto de
-;    boas-vindas.txt, exibido antes da escolha do local);
-; 2. Local de instalacao e opcoes (pasta + tarefas explicadas);
-; 3. Revisao (pagina "Pronto para instalar" do Inno) e
-;    instalacao com a descricao da atividade atual;
-; 4. Conclusao com acoes claras (abrir o Virtux Desk ou fechar).
-; Nome, versao e publicador aparecem sempre no cabecalho do
-; assistente e na pagina de conclusao.
+; Etapas do assistente (spec aprovada no Space "Direcao
+; visual do VirtuxDesk", secao do instalador):
+; 1. Boas-vindas com o resumo do produto (pagina inicial do
+;    Inno com os textos da spec, ver [Messages]);
+; 2. Local e opcoes numa pagina customizada so: pasta com
+;    Procurar, espaco necessario e livre calculados na hora,
+;    as duas opcoes explicadas (atalho e servico) e a revisao
+;    das escolhas ao vivo, na propria pagina. As paginas de
+;    pasta, de tarefas e de "Pronto para instalar" do Inno
+;    ficam fora do fluxo (ver ShouldSkipPage);
+; 3. Instalacao (pagina do Inno): progresso real da copia e
+;    a descricao da atividade atual;
+; 4. Conclusao (pagina do Inno) com o resumo real do que foi
+;    instalado (pasta, atalho, servico) e a acao de abrir o
+;    Virtux Desk ou fechar.
 ;
-; Limites do Inno Setup (registrados no DESIGN-APLICADO.md):
-; o assistente nao aceita tema de cores proprio (o chrome claro
-; e do Inno); a marca entra pelo icone do Setup, pelas imagens
-; do assistente preparadas da arte oficial sem distorcer
-; (wizard-grande.bmp e wizard-pequena.bmp, nesta pasta) e pelos
-; textos. O foco de teclado e a ordem de tabulacao sao os
-; nativos do Inno.
+; Visual: tema escuro proprio do Inno Setup 6.6+ (o estilo
+; dark do WizardStyle) com o fundo das paginas no petroleo
+; da marca (WizardBackColor, Inno 6.7.1+) - compilar com
+; Inno Setup 6.7.1 ou mais novo (o workflow instala a
+; versao atual pelo Chocolatey). A janela mira os 760x560
+; da spec (WizardSizePercent + ajuste em InitializeWizard).
+; A marca entra pelo icone do Setup, pelas imagens do
+; assistente da arte oficial sem distorcer (PNGs
+; wizard-grande-*.png e wizard-pequena-*.png, com
+; transparencia sobre o petroleo) e pelos textos. O que o
+; Inno nao entrega da spec esta listado no LEIA-ME.md desta
+; pasta (trilho de etapas, botao primario verde, painel de
+; erro dentro da pagina).
 ; Este instalador NAO e assinado digitalmente: nenhuma tela
 ; afirma assinatura ou certificacao.
 
@@ -40,6 +52,16 @@
 ; (ver branding/BRANDING.md): servico, scripts e a DLL do nucleo
 ; dependem desse nome. Nome de exibicao e outra coisa.
 #define AppExe "rustdesk.exe"
+
+; Tamanho do pacote em MB: aparece na etapa de opcoes como
+; "espaco necessario" e serve pra conferencia de espaco
+; livre antes de instalar. O workflow do instalador mede a
+; pasta pacote-final e passa o valor real na compilacao
+; (ISCC /DTamanhoPacoteMB=...); o numero abaixo e o padrao
+; pra compilacao manual.
+#ifndef TamanhoPacoteMB
+#define TamanhoPacoteMB 90
+#endif
 
 [Setup]
 ; O AppId e o GUID que o nucleo do fork procura na chave de
@@ -69,7 +91,21 @@ OutputDir={#SourcePath}..\saida-instalador
 OutputBaseFilename=VirtuxDesk-Setup
 Compression=lzma2
 SolidCompression=yes
-WizardStyle=modern
+; Tema escuro forcado do Inno 6.6+ (estilo "dark" sobre o
+; visual modern): assistente E desinstalador escuros em
+; qualquer Windows, sem depender do tema do sistema. O
+; fundo das paginas sai do cinza do estilo pro petroleo da
+; marca com o WizardBackColor (Inno 6.7.1+). Sem estilo
+; customizado de terceiros: um .vsf proprio (VCL Styles)
+; exigiria ferramenta de autoria externa; o desvio esta
+; registrado no LEIA-ME.md.
+WizardStyle=modern dark
+WizardBackColor=#012933
+; A janela mira os 760x560 da spec (minimo 680x500): o
+; percentual aproxima o tamanho (vale tambem pro
+; desinstalador) e o InitializeWizard acerta o numero
+; exato no assistente.
+WizardSizePercent=150,150
 ; O Restart Manager trata apenas os arquivos do pacote, sem
 ; encerrar processos de outras instalacoes pelo nome.
 CloseApplications=yes
@@ -81,26 +117,46 @@ RestartApplications=no
 ; app pelo build - instalador, app e atalhos com o mesmo icone.
 SetupIconFile={#SourcePath}..\branding\virtux-desk.ico
 ; Imagens do assistente geradas da arte oficial do repo
-; (branding/01-icone-app.png, a arte do icone do app) nos
-; tamanhos que o Inno espera, com a arte centralizada SEM
-; esticar e o fundo completado no petroleo da marca (#012933):
-; a grande (164x314) nas paginas de boas-vindas e de conclusao
-; e a pequena (55x55) no canto das paginas internas. A geracao
-; esta registrada no LEIA-ME.md desta pasta.
-WizardImageFile={#SourcePath}wizard-grande.bmp
-WizardSmallImageFile={#SourcePath}wizard-pequena.bmp
+; (branding/01-icone-app.png, a arte do icone do app), com a
+; arte centralizada SEM esticar, nas mesmas proporcoes das
+; imagens anteriores, agora em PNG com transparencia (o
+; Inno 6.5.2+ aceita PNG): quem da o petroleo atras e o
+; WizardImageBackColor/WizardBackColor, entao nao sobra
+; borda de quadrado em nenhum fundo do assistente. Tres
+; tamanhos de cada (100%, 150% e 200%) pro Inno escolher o
+; melhor pra escala da tela: a grande (164x314) nas paginas
+; de boas-vindas e de conclusao e a pequena (55x55) no canto
+; das paginas internas. A geracao esta registrada no
+; LEIA-ME.md desta pasta. Os BMPs antigos
+; (wizard-grande.bmp/wizard-pequena.bmp) ficaram na pasta
+; como referencia da composicao.
+WizardImageFile={#SourcePath}wizard-grande-100.png,{#SourcePath}wizard-grande-150.png,{#SourcePath}wizard-grande-200.png
+WizardSmallImageFile={#SourcePath}wizard-pequena-100.png,{#SourcePath}wizard-pequena-150.png,{#SourcePath}wizard-pequena-200.png
+WizardImageBackColor=#012933
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppNome}
-InfoBeforeFile={#SourcePath}boas-vindas.txt
 
 [Languages]
 Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
-[Tasks]
-; Cada opcao explica o que faz ANTES de ser ativada, no proprio
-; texto da tarefa.
-Name: "desktopicon"; Description: "Criar atalho na area de trabalho - abre o Virtux Desk com um clique, sem procurar no menu Iniciar"; GroupDescription: "Atalhos:"; Flags: checkedonce
-Name: "servicowindows"; Description: "Instalar o servico do Windows - o Virtux Desk fica disponivel pra conexao assim que o computador liga, antes mesmo do login; sem o servico, ele so recebe conexoes com o aplicativo aberto"; GroupDescription: "Disponibilidade:"; Flags: checkedonce
+[Messages]
+; Textos das telas nos moldes da spec aprovada (Space
+; "Direcao visual do VirtuxDesk"). O que nao esta aqui segue
+; o BrazilianPortuguese.isl do Inno (botoes e titulos das
+; paginas internas). Convencao do arquivo: textos sem
+; acento, como no restante deste script.
+WelcomeLabel1=Bem-vindo ao VirtuxDesk
+WelcomeLabel2=Este assistente instala o VirtuxDesk neste computador. Com ele, a equipe de suporte da Virtux consegue ver sua tela e te ajudar a distancia, sempre com a sua permissao na hora da conexao.%n%n- Instala o aplicativo e o componente de acesso remoto do VirtuxDesk neste computador.%n- Leva poucos minutos e nao apaga nada do seu computador.%n- Feche os outros programas antes de continuar.%n%nA instalacao e feita so pro seu usuario. Em dois momentos o Windows pode pedir sua confirmacao (UAC): pra criar a regra do firewall e pra instalar o servico.%n%nVersao {#AppVersao} - {#AppEditor}
+WizardInstalling=Instalando o VirtuxDesk
+FinishedHeadingLabel=Instalacao concluida
+FinishedLabel=O Virtux Desk esta pronto neste computador. Quando o suporte pedir, abra o programa e informe o ID que aparece na tela inicial.
+
+; As duas opcoes (atalho e servico) vivem na pagina
+; customizada da etapa 2 (ver [Code]): por isso a secao
+; [Tasks] saiu. A memoria de escolha entre instalacoes, que
+; o checkedonce das tarefas fazia, ficou no registro do
+; usuario (HKCU\Software\VirtuxDesk\Setup, ver
+; LerOpcaoLembrada no [Code]).
 
 [Files]
 Source: "{#SourcePath}..\pacote-final\VirtuxDesk\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -118,7 +174,7 @@ Type: dirifempty; Name: "{app}"
 [Icons]
 Name: "{group}\{#AppNome}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"
 Name: "{group}\Desinstalar o {#AppNome}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppNome}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppNome}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"; Check: QuerAtalhoDesktop
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Abrir o {#AppNome} agora"; Flags: nowait postinstall skipifsilent
@@ -127,6 +183,31 @@ Filename: "{app}\{#AppExe}"; Description: "Abrir o {#AppNome} agora"; Flags: now
 var
   ResultadoFirewall: Integer;
   ResultadoServico: Integer;
+
+{ Pagina customizada da etapa 2 (local e opcoes) e o estado
+  das duas opcoes. As variaveis Opcao* sao a fonte da verdade
+  durante a execucao: nascem da escolha lembrada da ultima
+  instalacao (registro, ver LerOpcaoLembrada) e sao
+  confirmadas no Avancar da pagina. O atalho da area de
+  trabalho le OpcaoAtalho pelo Check do [Icons]; o servico
+  le OpcaoServico no CurStepChanged. }
+var
+  PaginaOpcoes: TWizardPage;
+  EditPasta: TNewEdit;
+  LblEspaco: TLabel;
+  CheckAtalho: TNewCheckBox;
+  CheckServico: TNewCheckBox;
+  LblRevPasta: TLabel;
+  LblRevAtalho: TLabel;
+  LblRevServico: TLabel;
+  OpcaoAtalho: Boolean;
+  OpcaoServico: Boolean;
+  CaptionBotaoAvancar: String;
+
+const
+  CorVerdeMarca = $002EDFAB;
+  CorCinzaTexto = $00BCB8A7;
+  ChaveOpcoesSetup = 'Software\VirtuxDesk\Setup';
 
 { Regra de firewall pro executavel do app: e ele quem escuta a
   descoberta (UDP 21119) e a sessao (TCP 21118) quando esta
@@ -341,7 +422,7 @@ begin
     end
     else
       Log('Virtux Desk: regra de firewall "Virtux Desk" criada (UDP 21119 + TCP 21118 liberadas pro executavel do app).');
-    if IsTaskSelected('servicowindows') then
+    if OpcaoServico then
     begin
       { Roda a tentativa e CONFERE o resultado no SCM: o
         codigo de saida do --install-service nao distingue
@@ -374,5 +455,328 @@ begin
       Inno remove os arquivos. }
     PararAppInstalado();
     LimpezaElevadaDesinstalacao();
+  end;
+end;
+
+{ ===== Etapa 2 customizada: local e opcoes (spec) =====
+  A pagina substitui tres paginas do Inno (pasta, tarefas e
+  "Pronto para instalar") por uma so, como na spec: pasta
+  com Procurar, espaco calculado na hora, as duas opcoes
+  explicadas e a revisao das escolhas ao vivo. A pasta
+  escolhida e gravada no DirEdit da pagina de pasta (que
+  fica fora da tela): e dele que sai o {app} da instalacao,
+  o mesmo mecanismo de sempre. }
+
+function QuerAtalhoDesktop: Boolean;
+begin
+  Result := OpcaoAtalho;
+end;
+
+function TamanhoNecessarioMB: Integer;
+begin
+  Result := StrToInt('{#TamanhoPacoteMB}');
+end;
+
+function FormatarTamanho(Bytes: Int64): String;
+var
+  MB: Int64;
+begin
+  MB := Bytes div 1048576;
+  if MB >= 10240 then
+    Result := IntToStr(MB div 1024) + ' GB'
+  else
+    Result := IntToStr(MB) + ' MB';
+end;
+
+procedure AtualizarEspaco;
+var
+  Livre, Total: Int64;
+  Raiz: String;
+begin
+  Raiz := AddBackslash(ExtractFileDrive(EditPasta.Text));
+  if (Raiz <> '') and GetSpaceOnDisk64(Raiz, Livre, Total) then
+    LblEspaco.Caption := 'Espaco necessario: cerca de ' +
+      IntToStr(TamanhoNecessarioMB) + ' MB - Espaco livre neste disco: ' +
+      FormatarTamanho(Livre)
+  else
+    LblEspaco.Caption := 'Espaco necessario: cerca de ' +
+      IntToStr(TamanhoNecessarioMB) + ' MB';
+end;
+
+procedure AtualizarRevisao;
+begin
+  LblRevPasta.Caption := 'Pasta: ' + EditPasta.Text;
+  if CheckAtalho.Checked then
+    LblRevAtalho.Caption := 'Atalho na area de trabalho: sim'
+  else
+    LblRevAtalho.Caption := 'Atalho na area de trabalho: nao';
+  if CheckServico.Checked then
+    LblRevServico.Caption := 'Servico do Windows: sim - o aparelho fica disponivel assim que o computador liga'
+  else
+    LblRevServico.Caption := 'Servico do Windows: nao - conexoes so com o aplicativo aberto';
+end;
+
+procedure EditPastaChange(Sender: TObject);
+begin
+  AtualizarEspaco;
+  AtualizarRevisao;
+end;
+
+procedure OpcaoClick(Sender: TObject);
+begin
+  AtualizarRevisao;
+end;
+
+procedure BtnProcurarClick(Sender: TObject);
+var
+  Pasta: String;
+begin
+  Pasta := EditPasta.Text;
+  if BrowseForFolder('Selecione a pasta de instalacao do Virtux Desk', Pasta, True) then
+  begin
+    EditPasta.Text := Pasta;
+    AtualizarEspaco;
+    AtualizarRevisao;
+  end;
+end;
+
+function LerOpcaoLembrada(const Nome: String; Padrao: Boolean): Boolean;
+var
+  Valor: String;
+begin
+  { Memoria das opcoes entre instalacoes (o papel que o
+    checkedonce das tarefas fazia): fica no registro do
+    proprio usuario, na chave do Setup, e o desinstalador
+    nao apaga - reinstalar lembra a ultima escolha. }
+  Result := Padrao;
+  if RegQueryStringValue(HKCU, ChaveOpcoesSetup, Nome, Valor) then
+    Result := Valor = '1';
+end;
+
+procedure GravarOpcoesLembradas;
+begin
+  if OpcaoAtalho then
+    RegWriteStringValue(HKCU, ChaveOpcoesSetup, 'AtalhoDesktop', '1')
+  else
+    RegWriteStringValue(HKCU, ChaveOpcoesSetup, 'AtalhoDesktop', '0');
+  if OpcaoServico then
+    RegWriteStringValue(HKCU, ChaveOpcoesSetup, 'ServicoWindows', '1')
+  else
+    RegWriteStringValue(HKCU, ChaveOpcoesSetup, 'ServicoWindows', '0');
+end;
+
+procedure InitializeWizard;
+var
+  Largura: Integer;
+  LblPasta: TLabel;
+  BtnProcurar: TNewButton;
+  LblAtalhoDesc: TLabel;
+  LblServicoDesc: TLabel;
+  LblRevTitulo: TLabel;
+begin
+  CaptionBotaoAvancar := WizardForm.NextButton.Caption;
+  OpcaoAtalho := LerOpcaoLembrada('AtalhoDesktop', True);
+  OpcaoServico := LerOpcaoLembrada('ServicoWindows', True);
+
+  { Janela no tamanho da spec: 760x560 (na escala atual da
+    tela). O WizardSizePercent cuida do desinstalador, que
+    nao passa por este codigo. }
+  WizardForm.Width := ScaleX(760);
+  WizardForm.Height := ScaleY(560);
+
+  PaginaOpcoes := CreateCustomPage(wpWelcome, 'Local e opcoes',
+    'Etapa 2 de 4 - Pasta, atalho e inicio');
+  Largura := PaginaOpcoes.Surface.Width;
+  if Largura < ScaleX(400) then
+    Largura := ScaleX(660);
+
+  LblPasta := TLabel.Create(PaginaOpcoes);
+  LblPasta.Parent := PaginaOpcoes.Surface;
+  LblPasta.Caption := 'Pasta de instalacao';
+  LblPasta.Font.Style := [fsBold];
+
+  EditPasta := TNewEdit.Create(PaginaOpcoes);
+  EditPasta.Parent := PaginaOpcoes.Surface;
+  EditPasta.Left := 0;
+  EditPasta.Top := ScaleY(20);
+  EditPasta.Width := Largura - ScaleX(108);
+  EditPasta.Text := WizardForm.DirEdit.Text;
+  EditPasta.OnChange := @EditPastaChange;
+
+  BtnProcurar := TNewButton.Create(PaginaOpcoes);
+  BtnProcurar.Parent := PaginaOpcoes.Surface;
+  BtnProcurar.Left := EditPasta.Width + ScaleX(8);
+  BtnProcurar.Top := ScaleY(20);
+  BtnProcurar.Width := ScaleX(100);
+  BtnProcurar.Height := ScaleY(23);
+  BtnProcurar.Caption := 'Procurar...';
+  BtnProcurar.OnClick := @BtnProcurarClick;
+
+  LblEspaco := TLabel.Create(PaginaOpcoes);
+  LblEspaco.Parent := PaginaOpcoes.Surface;
+  LblEspaco.Top := ScaleY(52);
+  LblEspaco.Width := Largura;
+  LblEspaco.Font.Color := CorCinzaTexto;
+
+  CheckAtalho := TNewCheckBox.Create(PaginaOpcoes);
+  CheckAtalho.Parent := PaginaOpcoes.Surface;
+  CheckAtalho.Top := ScaleY(86);
+  CheckAtalho.Width := Largura;
+  CheckAtalho.Caption := 'Atalho na area de trabalho';
+  CheckAtalho.Font.Style := [fsBold];
+  CheckAtalho.Checked := OpcaoAtalho;
+  CheckAtalho.OnClick := @OpcaoClick;
+
+  LblAtalhoDesc := TLabel.Create(PaginaOpcoes);
+  LblAtalhoDesc.Parent := PaginaOpcoes.Surface;
+  LblAtalhoDesc.Left := ScaleX(21);
+  LblAtalhoDesc.Top := ScaleY(106);
+  LblAtalhoDesc.Width := Largura - ScaleX(21);
+  LblAtalhoDesc.Height := ScaleY(28);
+  LblAtalhoDesc.AutoSize := False;
+  LblAtalhoDesc.WordWrap := True;
+  LblAtalhoDesc.Font.Color := CorCinzaTexto;
+  LblAtalhoDesc.Caption := 'Um icone do Virtux Desk na sua tela inicial, para abrir com dois cliques.';
+
+  CheckServico := TNewCheckBox.Create(PaginaOpcoes);
+  CheckServico.Parent := PaginaOpcoes.Surface;
+  CheckServico.Top := ScaleY(144);
+  CheckServico.Width := Largura;
+  CheckServico.Caption := 'Instalar o servico do Windows';
+  CheckServico.Font.Style := [fsBold];
+  CheckServico.Checked := OpcaoServico;
+  CheckServico.OnClick := @OpcaoClick;
+
+  LblServicoDesc := TLabel.Create(PaginaOpcoes);
+  LblServicoDesc.Parent := PaginaOpcoes.Surface;
+  LblServicoDesc.Left := ScaleX(21);
+  LblServicoDesc.Top := ScaleY(164);
+  LblServicoDesc.Width := Largura - ScaleX(21);
+  LblServicoDesc.Height := ScaleY(28);
+  LblServicoDesc.AutoSize := False;
+  LblServicoDesc.WordWrap := True;
+  LblServicoDesc.Font.Color := CorCinzaTexto;
+  LblServicoDesc.Caption := 'O aparelho fica disponivel pra conexao assim que o computador liga, antes mesmo do login; sem o servico, ele so recebe conexoes com o aplicativo aberto.';
+
+  LblRevTitulo := TLabel.Create(PaginaOpcoes);
+  LblRevTitulo.Parent := PaginaOpcoes.Surface;
+  LblRevTitulo.Top := ScaleY(208);
+  LblRevTitulo.Caption := 'CONFIRA ANTES DE INSTALAR';
+  LblRevTitulo.Font.Style := [fsBold];
+  LblRevTitulo.Font.Color := CorVerdeMarca;
+
+  LblRevPasta := TLabel.Create(PaginaOpcoes);
+  LblRevPasta.Parent := PaginaOpcoes.Surface;
+  LblRevPasta.Top := ScaleY(228);
+  LblRevPasta.Width := Largura;
+
+  LblRevAtalho := TLabel.Create(PaginaOpcoes);
+  LblRevAtalho.Parent := PaginaOpcoes.Surface;
+  LblRevAtalho.Top := ScaleY(246);
+  LblRevAtalho.Width := Largura;
+
+  LblRevServico := TLabel.Create(PaginaOpcoes);
+  LblRevServico.Parent := PaginaOpcoes.Surface;
+  LblRevServico.Top := ScaleY(264);
+  LblRevServico.Width := Largura;
+
+  AtualizarEspaco;
+  AtualizarRevisao;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  { Fora do fluxo: a pagina de pasta (a etapa 2 customizada
+    cuida da pasta e grava no DirEdit) e a de "Pronto para
+    instalar" (a revisao da spec e ao vivo, na etapa 2). A
+    pagina de tarefas nem existe: a secao [Tasks] saiu. }
+  Result := (PageID = wpSelectDir) or (PageID = wpReady);
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Livre, Total: Int64;
+  Raiz: String;
+begin
+  Result := True;
+  if CurPageID <> PaginaOpcoes.ID then
+    Exit;
+  if EditPasta.Text = '' then
+  begin
+    MsgBox('Escolha a pasta de instalacao do Virtux Desk.', mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
+  if not DirExists(EditPasta.Text) then
+  begin
+    if MsgBox('A pasta "' + EditPasta.Text + '" ainda nao existe.' + #13#10#13#10 +
+      'Criar a pasta e instalar o Virtux Desk nela?',
+      mbConfirmation, MB_YESNO) = IDNO then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+  Raiz := AddBackslash(ExtractFileDrive(EditPasta.Text));
+  if (Raiz <> '') and GetSpaceOnDisk64(Raiz, Livre, Total) then
+  begin
+    if (Livre div 1048576) < TamanhoNecessarioMB then
+    begin
+      MsgBox('Nao ha espaco livre suficiente neste disco pro Virtux Desk.' + #13#10#13#10 +
+        'Espaco necessario: cerca de ' + IntToStr(TamanhoNecessarioMB) + ' MB. ' +
+        'Espaco livre: ' + FormatarTamanho(Livre) + '.' + #13#10#13#10 +
+        'Libere espaco ou escolha outra pasta.', mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
+  end;
+  WizardForm.DirEdit.Text := EditPasta.Text;
+  OpcaoAtalho := CheckAtalho.Checked;
+  OpcaoServico := CheckServico.Checked;
+  GravarOpcoesLembradas;
+  WizardForm.NextButton.Caption := CaptionBotaoAvancar;
+end;
+
+function BackButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID = PaginaOpcoes.ID then
+    WizardForm.NextButton.Caption := CaptionBotaoAvancar;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Resumo: String;
+begin
+  if CurPageID = PaginaOpcoes.ID then
+  begin
+    { Na etapa 2 o Avancar vira Instalar, como na spec: a
+      revisao esta na propria pagina. }
+    WizardForm.NextButton.Caption := 'Instalar';
+    AtualizarEspaco;
+    AtualizarRevisao;
+  end;
+  if CurPageID = wpFinished then
+  begin
+    { Conclusao da spec com os dados reais desta instalacao:
+      pasta, atalho e o estado de verdade do servico
+      (conferido no SCM, nao presumido). }
+    Resumo := 'Instalado em ' + ExpandConstant('{app}') + '.';
+    if OpcaoAtalho then
+      Resumo := Resumo + #13#10 + 'Atalho criado na area de trabalho.'
+    else
+      Resumo := Resumo + #13#10 + 'Sem atalho na area de trabalho (da pra abrir pelo menu Iniciar).';
+    if OpcaoServico then
+    begin
+      if ServicoForkExiste() then
+        Resumo := Resumo + #13#10 + 'Servico do Windows instalado: o aparelho fica disponivel assim que o computador liga.'
+      else
+        Resumo := Resumo + #13#10 + 'Servico do Windows nao instalado: o aparelho so recebe conexoes com o aplicativo aberto.';
+    end
+    else
+      Resumo := Resumo + #13#10 + 'Servico do Windows nao instalado (opcao desmarcada): o aparelho so recebe conexoes com o aplicativo aberto.';
+    WizardForm.FinishedLabel.Caption :=
+      'O Virtux Desk esta pronto neste computador. Quando o suporte pedir, abra o programa e informe o ID que aparece na tela inicial.' +
+      #13#10#13#10 + Resumo;
   end;
 end;
