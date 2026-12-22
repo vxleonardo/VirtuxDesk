@@ -38,19 +38,26 @@ Fonte única de verdade no app: `MyTheme` em
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| Petróleo `vdPetrol` | `#012933` | base da marca, sidebar, cartão Nova conexão, fundo da splash |
-| Petróleo profundo `vdPetrolDeep` | `#01222A` | gradientes, fundo escuro, base do gradiente da splash |
-| Petróleo claro `vdPetrolLight` | `#0A3D4D` | item selecionado, bordas no escuro, contorno base da marca |
-| Verde `vdLime` | `#ABDF2E` | ação primária, foco, traço da splash, check de sucesso |
-| Fundo claro `vdContentBg` | `#F5F4F0` | fundo das telas claras |
+| Petróleo `vdPetrol` | `#012933` | base da marca, sidebar (sólida), fundo da splash |
+| Petróleo profundo `vdPetrolDeep` | `#01222A` | base do gradiente da splash, texto sobre o lima |
+| Petróleo claro `vdPetrolLight` | `#0A3D4D` | contorno base da marca, temas de abas legados |
+| Verde `vdLime` | `#ABDF2E` | ação primária, foco no escuro, traço da splash, check de sucesso |
+| Fundo claro `vdContentBg` | `#F6F8FA` | fundo das telas claras (paleta do dono, redesign da Home) |
 | Superfície `vdSurface` | `#FFFFFF` | cards no claro |
-| Texto principal `vdTextDark` | `#10242B` | texto no claro |
-| Texto secundário `vdTextSecondary` | `#5A6C83` | texto de apoio (contraste ≥ 4,5:1) |
-| Borda `vdBorder` | `#D6DBDD` | bordas no claro |
-| Superfície escura `vdDarkSurface` | `#082F38` | cards no escuro |
-| Texto sobre escuro `vdTextOnDark` | `#F8FAFC` | texto no escuro e na splash |
-| Erro `vdError` | `#DC4545` | erro/destrutivo (ícones e pontos) |
-| Aviso `vdWarn` | `#D99B24` | avisos |
+| Texto principal `vdTextDark` | `#15252B` | texto no claro |
+| Texto secundário `vdTextSecondary` | `#52636D` | texto de apoio no claro (5,9–6,2:1) |
+| Borda `vdBorder` | `#E2E8EC` | bordas no claro |
+| Fundo escuro `vdDarkBg` | `#0D1417` | fundo das páginas no escuro |
+| Superfície escura `vdDarkSurface` | `#141E22` | superfícies escuras (campos, menus, diálogos) |
+| Superfície elevada `vdSurfaceElevated` | `#1B282D` | cards no escuro |
+| Borda escura `vdBorderDark` | `#29373C` | bordas e divisores no escuro |
+| Texto sobre escuro `vdTextOnDark` | `#F5F7FA` | texto no escuro e na splash |
+| Texto secundário escuro `vdTextSecondaryOnDark` | `#A4B4BC` | texto de apoio e hints no escuro (7,1–7,9:1) |
+| Erro `vdError` | `#C23333` | erro/destrutivo no claro (ícones, pontos e texto) |
+| Erro no escuro `vdErrorOnDark` | `#F28B82` | texto de erro no escuro |
+| Aviso `vdWarn` | `#B57E14` | avisos (ícone + texto) |
+| Estados `vdHoverOnDark`/`vdDownOnDark`/`vdSelectionOnDark` | branco 8% / branco 12% / lima 16% | hover, pressionado e seleção sobre o escuro |
+| Estados `vdHoverOnLight`/`vdDownOnLight`/`vdSelectionOnLight` | `#15252B` 6% / 10% / `#012933` 10% | hover, pressionado e seleção sobre o claro |
 | Destaque/link `MyTheme.accent` | `#016A7E` | links e foco fora das telas vd |
 
 ### Tipografia
@@ -663,3 +670,188 @@ próximo Setup instalado no PC do dono:
   escuro e dos novos vdError/vdWarn nos dois temas.
 - Janela: primeira abertura sem posição salva (instalaçao
   limpa) e restauração com o segundo monitor desconectado.
+
+## Redesign da Home (22/12/2026, rodada própria)
+
+Escopo: só a Home (sidebar, cabeçalho, card Seu Dispositivo,
+campo de conexão e recentes), na spec fechada pelo dono:
+acabamento B (Premium) com organização A (Minimalista),
+paleta da tabela do dono, decisões fechadas dele mandando
+sobre a proposta e o pacote do ChatGPT. Splash,
+Dispositivos, Configurações, Sessão, Login, núcleo Rust e
+instalador intocados. Nenhuma função removida.
+
+### O que mudou, por commit
+
+| Commit | Tema |
+| --- | --- |
+| `b0ab96e8` | Paleta do dono nos tokens `vd*` e nos temas; tokens de estado (hover/pressionado/seleção); hint escuro sólido; anel de foco claro em petróleo |
+| `2f5a026f` | Sidebar 208px sólida, seleção com um sinal só, conta/login no rodapé |
+| `40cbdf10` | Cabeçalho enxuto (sem breadcrumb, título 22) e status só na sidebar |
+| `141baa77` | Card Seu Dispositivo: superfície elevada, rótulos 12px, ações da senha rotuladas |
+| `9db86f97` | Recentes sem a segunda busca; cabeçalho de colunas e alternância grade/lista nos tokens |
+| `ed38bb65` | Linha de recentes (PeerTableRow) elegante nos tokens novos |
+| `23599e9a` | Chave de tradução do placeholder do campo unificado (en + pt_BR) |
+| `06f2738e` | Campo unificado de conexão na superfície do tema |
+| `8d05ad7f` | Painel somente entrada com o acento lima e a paleta nova via tokens |
+
+Detalhes por peça:
+
+- **Paleta**: os valores-base são os da tabela do dono
+  (escuro #0D1417/#141E22/#1B282D/#29373C/#F5F7FA/#A4B4BC,
+  sidebar #012933, ação #ABDF2E; claro
+  #F6F8FA/#FFFFFF/#E2E8EC/#15252B/#52636D). Os estados que
+  faltavam (hover, pressionado, seleção, desabilitado, foco)
+  vieram do documento de direção visual adaptados a esses
+  valores. O tema escuro trocou as bordas de `vdPetrolLight`
+  pra `vdBorderDark` e as superfícies elevadas (chips,
+  snackbar, indicadores) pra `vdSurfaceElevated`; o fundo
+  das páginas escuras virou `vdDarkBg`. O hint escuro, que
+  era texto com 62% de opacidade, virou o token sólido
+  `vdTextSecondaryOnDark`. O anel de foco do tema claro
+  trocou o lima (não lê como indicador sobre superfície
+  clara) pelo petróleo; no escuro segue lima.
+- **Sidebar**: 232 → 208px expandida (64px recolhida,
+  como era), fundo em petróleo sólido sem gradiente,
+  seleção com um sinal só (fundo branco 10%; a bolinha lima
+  saiu dos dois modos), hover no token de estado e curva
+  easeOutExpo `Cubic(0.16, 1, 0.3, 1)`. Novo item de
+  conta/login no rodapé, acima do status: deslogado mostra
+  "Entrar" e abre o `loginDialog()` que já existia; logado
+  mostra o nome do usuário e um menu com "Sair"
+  (`logOutConfirmDialog()`), espelhando a seção de conta
+  das Configurações.
+- **Status do serviço**: agora aparece num lugar só, o
+  rodapé da sidebar. Saíram a linha de status do cabeçalho
+  e a bolinha do card Seu Dispositivo (e os helpers
+  `_vdStatusText`/`_vdStatusDotColor`, que só serviam a
+  elas). A flag `stop-service` continua registrada pra
+  sidebar. Avisos contextuais (instalação recomendada,
+  erros do sistema) seguem nos cards inferiores da Home,
+  como estavam: são o aviso quando algo impede a conexão.
+- **Cabeçalho**: sem breadcrumb (a sidebar já diz a
+  seção); título de página 22px w600.
+- **Card Seu Dispositivo**: superfície elevada no escuro
+  (#1B282D) e branca no claro, borda no token, padding
+  uniforme de 20px. Rótulos de campo em 12px w600 na cor
+  secundária sólida; ID em 28px tabular; copiar o ID ganhou
+  o tooltip que faltava. A senha temporária mantém olho,
+  copiar e o atalho de segurança (lápis), e o "gerar outra
+  senha" virou botão rotulado (ícone + "Atualizar senha")
+  chamando a mesma `mainUpdateTemporaryPassword`.
+- **Campo unificado de conexão**: o card saiu do gradiente
+  petróleo e virou superfície do tema com borda no token,
+  igual ao card Seu Dispositivo. O rótulo separado
+  "ID Remoto" saiu: o campo único tem ícone de busca e o
+  placeholder "Conectar por ID, nome ou dispositivo
+  conhecido", com borda de foco no anel do tema. O
+  autocomplete sobre `AllPeersLoader` (casa ID, usuário,
+  hostname e alias) já existia e ficou; texto, ícones de
+  limpar/colar e placeholder agora seguem o tema (antes
+  eram escuros fixos, feitos pro fundo branco antigo). O
+  menu da seta (transferir arquivo, câmera, terminal,
+  túnel TCP e pedir aprovação) e o `onConnect` ficaram
+  intactos; o botão Conectar segue lima com texto petróleo,
+  agora com 48px e raio 12.
+- **Recentes na Home**: lista elegante sobre os mesmos
+  dados e componentes de sempre (`RecentPeersView` +
+  `PeerTableRow`, sem estado nem controlador novo). A
+  linha ganhou hover nos tokens de estado, raio 12 e
+  respiro de 16px alinhado ao cabeçalho de colunas (11px,
+  cor secundária); nome do computador é o elemento
+  primário, ID tabular e status na cor secundária, seta de
+  conectar com tooltip e menu de contexto como estavam.
+- **Movimento**: curva easeOutExpo do documento de direção
+  na seleção da sidebar; hover da linha de recentes em
+  120ms; tudo respeitando o movimento reduzido do sistema
+  pelos mecanismos que os componentes já tinham
+  (`MediaQuery.disableAnimations`).
+
+### Deduplicações aplicadas (antes × depois)
+
+| # | Duplicação | Antes | Depois |
+| --- | --- | --- | --- |
+| D1 | Status do serviço na Home | 3 ocorrências (rodapé da sidebar, linha do cabeçalho, bolinha do card) | 1 (rodapé da sidebar) |
+| D2 | Busca de dispositivos | 2 campos (Home + Dispositivos), mesmo estado global | 1 campo (Dispositivos); na Home, o campo unificado de conexão cobre a busca por ID/nome/conhecidos |
+| D5 | Sinais de seleção na sidebar | 2 (fundo + bolinha lima) | 1 (fundo) |
+| D13 (parcial) | Acento antigo `#016A7E` no caminho da Home | botão Conectar, caixa de seleção da linha, barras do painel estreito | tokens vd (lima/petróleo); o acento resta fora da Home (diálogo de senha permanente e outras telas) |
+
+### Contraste final dos pares usados na Home (WCAG)
+
+Calculado sobre os valores finais dos tokens; AA pede
+4,5:1 pra texto normal e 3:1 pra texto grande/componente.
+
+| Par | Razão | Uso |
+| --- | --- | --- |
+| #F5F7FA sobre #0D1417 | 17,3:1 | texto principal, fundo escuro |
+| #F5F7FA sobre #141E22 | 15,8:1 | texto principal, superfície escura |
+| #F5F7FA sobre #1B282D | 14,1:1 | texto principal, cards escuros |
+| #A4B4BC sobre #141E22 | 7,9:1 | secundário/hints, superfície escura |
+| #A4B4BC sobre #1B282D | 7,1:1 | secundário, cards escuros |
+| #ABDF2E sobre #141E22 | 10,8:1 | ação/destaque no escuro |
+| #01222A sobre #ABDF2E | 10,6:1 | texto do botão Conectar |
+| branco sobre #012933 | 15,4:1 | texto da sidebar |
+| #15252B sobre #FFFFFF | 15,8:1 | texto principal, claro |
+| #15252B sobre #F6F8FA | 14,8:1 | texto principal, fundo claro |
+| #52636D sobre #FFFFFF | 6,2:1 | secundário, claro |
+| #52636D sobre #F6F8FA | 5,9:1 | secundário, fundo claro |
+| #012933 sobre #F6F8FA | 14,4:1 | anel de foco e destaque no claro |
+| #4FB3C4 sobre #141E22 | 6,9:1 | `vdAccentOnDark` (links no escuro) |
+| #F28B82 sobre #141E22 | 7,1:1 | texto de erro no escuro |
+| #C23333 sobre #FFFFFF | 5,5:1 | texto de erro no claro |
+| desabilitado escuro (58% de #F5F7FA sobre #141E22) | 6,1:1 | controles desabilitados |
+| desabilitado claro (65% de #15252B sobre #F6F8FA) | 4,9:1 | controles desabilitados |
+
+Bordas (#29373C e #E2E8EC) são decorativas e ficam abaixo
+de 3:1, como em qualquer sistema de design escuro; nenhum
+significado depende só delas (foco tem anel próprio, status
+tem ponto + texto, erro tem ícone + texto).
+
+### Desvios que restaram (com motivo)
+
+1. **Coluna "última conexão" dos recentes não existe**:
+   o modelo `Peer` dos recentes não guarda data/hora da
+   última conexão (conferido em `peer_model.dart`); exibir
+   exigiria mudar o núcleo/config, fora do escopo. A linha
+   mostra computador, ID, status e ações contextuais.
+2. **Ícones Lucide não entraram**: o `pubspec.yaml` não
+   tem pacote Lucide e esta rodada não adiciona dependência
+   nova (mexe em build). Os ícones seguem Material outlined
+   (linha, consistentes). Trocar é plugar o pacote e mapear
+   os nomes, sem mudar layout.
+3. **Altura da linha de recentes (45px) mantida**: quem
+   fixa é o `_PeersView`, compartilhado com a lista de
+   Dispositivos; mudar aqui mudaria Dispositivos junto, e
+   a vez daquela tela vem depois, com avaliação do dono.
+4. **Modo somente entrada**: a estrutura compacta própria
+   (janela estreita de 280px, sem sidebar) ficou; ele
+   herda a paleta nova pelos tokens e as barras de acento
+   viraram lima. A reorganização visual dele fica pra
+   rodada própria, junto das outras telas.
+5. **Alternância grade/lista mantida na Home**: é função
+   existente e usa o mesmo estado global de Dispositivos
+   (sem duplicar controle); removê-la da Home tiraria uma
+   função que o dono usa, o que a spec proíbe.
+6. **Chave nova de tradução só em en/pt_BR**: padrão das
+   chaves próprias do produto; os demais idiomas caem pro
+   inglês até alguém traduzir.
+7. **Botão "gerar outra senha" sem a rotação do ícone**:
+   o widget de rotação envolvia só o ícone; com o rótulo
+   visível, a rotação do conjunto ficaria estranha. A ação
+   é exatamente a mesma.
+8. **`VdSidebar` é compartilhado**: as mudanças de sidebar
+   (largura, seleção, conta no rodapé) valem onde o
+   componente aparece, não só na Home.
+
+### Conferência visual pendente (máquina real)
+
+Nada aqui foi conferido em render real; conferir no app
+instalado, nos dois temas: sidebar a 208px com seleção e
+rodapé de conta/status; card Seu Dispositivo e campo
+unificado lado a lado (e empilhados abaixo de 700px);
+placeholder e foco do campo unificado; recentes em lista e
+em grade; janela estreita (sidebar recolhida a 64px);
+modo somente entrada. O dropdown do autocomplete do campo
+unificado merece um clique real: ele foi reenvolvido num
+`Obx` pra borda de foco reagir ao foco, e o comportamento
+da lista de sugestões precisa ser confirmado ao vivo.
