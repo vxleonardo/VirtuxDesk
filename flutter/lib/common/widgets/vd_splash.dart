@@ -101,9 +101,9 @@ class _VdSplashGateState extends State<VdSplashGate>
   // (Linear): cubic-bezier(0.16, 1, 0.3, 1), an easeOutExpo.
   static const Curve _expo = Cubic(0.16, 1, 0.3, 1);
 
-  // REA error text color on dark surfaces (vd tokens have no
-  // equivalent in MyTheme yet; mirrors vdErrorOnDark).
-  static const Color _erroSobreEscuro = Color(0xFFF28B82);
+  // Error text color on dark surfaces: the vdErrorOnDark
+  // token of MyTheme (contrast audit, 22/12/2026).
+  static const Color _erroSobreEscuro = MyTheme.vdErrorOnDark;
 
   late final AnimationController _entrada;
   late final AnimationController _traco;
