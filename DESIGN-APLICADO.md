@@ -1,0 +1,287 @@
+# Design e setup da REA aplicados no fork — mapa
+
+Branch: `design/virtux-rea` (a partir da `master`).
+Decisão do dono (22/12/2026): o produto é o **fork** (motor
+RustDesk) com **todo o design e o setup da recriação (REA)**
+aplicados nele. Este documento liga cada elemento do design/
+setup → arquivo no fork → como conferir, e registra os
+desvios com o motivo.
+
+O motor (núcleo Rust, protocolo, rede/sessão) **não muda**
+nesta aplicação: só superfícies de marca, tema, assets,
+strings visíveis, a splash e o instalador.
+
+## Estado encontrado (auditoria antes desta branch)
+
+Muito do design já tinha sido aplicado em rodadas anteriores
+(Etapas 01–20, registradas em `branding/BRANDING.md`) e foi
+**mantido**: tokens vd em `MyTheme`, temas claro/escuro
+majoritariamente nos tokens, fonte Manrope empacotada
+(`flutter/assets/fonts/Manrope.ttf` + família no
+`flutter/pubspec.yaml`), `flutter/assets/icon.png` e
+`logo.png` oficiais, `flutter/windows/runner/resources/app_icon.ico`,
+`res/icon.ico` e `res/tray-icon.ico` oficiais (mesmo arquivo
+de `branding/virtux-desk.ico`), home redesenhada com
+`VdSidebar` de 232 px e seções vd, gradiente do cartão de
+conexão (`server_page.dart`), tela Sobre com links da Virtux,
+strings de `src/lang/en.rs`/`pt_BR.rs` com o nome do produto
+e a trava da atualização oficial. Esta branch preencheu as
+lacunas restantes, listadas abaixo.
+
+## Tokens compartilhados (splash, instalador e app)
+
+Fonte única de verdade no app: `MyTheme` em
+`flutter/lib/common.dart` (tokens `vd*`), espelhando
+`vd_tokens.dart` da REA.
+
+### Cores
+
+| Token | Valor | Uso |
+| --- | --- | --- |
+| Petróleo `vdPetrol` | `#012933` | base da marca, sidebar, cartão Nova conexão, fundo da splash |
+| Petróleo profundo `vdPetrolDeep` | `#01222A` | gradientes, fundo escuro, base do gradiente da splash |
+| Petróleo claro `vdPetrolLight` | `#0A3D4D` | item selecionado, bordas no escuro, contorno base da marca |
+| Verde `vdLime` | `#ABDF2E` | ação primária, foco, traço da splash, check de sucesso |
+| Fundo claro `vdContentBg` | `#F5F4F0` | fundo das telas claras |
+| Superfície `vdSurface` | `#FFFFFF` | cards no claro |
+| Texto principal `vdTextDark` | `#10242B` | texto no claro |
+| Texto secundário `vdTextSecondary` | `#5A6C83` | texto de apoio (contraste ≥ 4,5:1) |
+| Borda `vdBorder` | `#D6DBDD` | bordas no claro |
+| Superfície escura `vdDarkSurface` | `#082F38` | cards no escuro |
+| Texto sobre escuro `vdTextOnDark` | `#F8FAFC` | texto no escuro e na splash |
+| Erro `vdError` | `#DC4545` | erro/destrutivo (ícones e pontos) |
+| Aviso `vdWarn` | `#D99B24` | avisos |
+| Destaque/link `MyTheme.accent` | `#016A7E` | links e foco fora das telas vd |
+
+### Tipografia
+
+Manrope em tudo (empacotada no app). Títulos 22/18 px peso
+800, subtítulos 16/14 px peso 700, corpo 15/14 px peso 500,
+rótulos 14/12/11 px pesos 700/600. Algarismos tabulares nos
+IDs (fonte com `tabularFigures` nas telas vd).
+
+### Raios e espaçamentos
+
+Cards 16 px, campos e botões 10 px, diálogos 18 px.
+Escala de respiro 4/8/12/16/24/32 px. Altura única de
+controles na mesma linha: 48 px.
+
+### Tempos de animação (spec do dono, 22/12/2026)
+
+| Momento | Tempo | Curva/nota |
+| --- | --- | --- |
+| Entrada da splash (conteúdo) | 180 ms | opacidade + escala 97→100%, ease-out |
+| Entrada do ícone da splash | 240 ms | cubic-bezier(0.16, 1, 0.3, 1), sobe 8 px |
+| Traço lima no contorno do monitor | 700 ms | linear, sentido horário, revela o "V" |
+| Pontos luminosos entre os nós | 420 ms | 32 px, no máximo 1 repetição |
+| Crossfade do status da splash | 120 ms | textos reais, sem porcentagem |
+| Check do "Pronto" | 180 ms | sem pausa artificial depois |
+| Saída da splash | 140 ms | opacidade + escala 99%, ease-in |
+| Hover (contorno eleva o brilho) | 120 ms | sem deslocar o layout |
+| Pressionado | 70 ms / volta 100 ms | escala 98% |
+
+Erro é sempre ícone + texto; sucesso é check + texto; nada
+de retorno só por som. Movimento reduzido do sistema: só
+opacidade rápida, mesmos estados e textos.
+
+## O que esta branch aplicou
+
+### 1. Tema — commit `7e67725`
+
+Arquivo: `flutter/lib/common.dart`.
+
+- `vdTextSecondary` `#64748B` → `#5A6C83` (valor atual do
+  token na REA, piso de contraste). **Conferir:** textos de
+  apoio nas telas claras.
+- Tema claro: `scaffoldBackgroundColor` branco →
+  `vdContentBg`; `cardColor` `grayBg` → `vdSurface`;
+  `textTheme` claro com texto principal `vdTextDark` no
+  lugar do `black87`. **Conferir:** fundo das telas claras
+  no tom gelo do design, cards brancos.
+- `ColorThemeExtension.light`: borda `#CCCCCC` →
+  `MyTheme.vdBorder`. **Conferir:** bordas dos componentes
+  compartilhados no tema claro.
+- Link em conteúdo de diálogo: `Colors.blue` →
+  `MyTheme.accent`. **Conferir:** qualquer diálogo com link.
+
+### 2. Marca e runner — commit `0118188`
+
+- `flutter/windows/runner/main.cpp`: nome reserva da janela
+  `"RustDesk"` → `"Virtux Desk"` (o nome em execução vem do
+  núcleo, ver desvio 3) e comentários ajustados.
+  **Conferir:** título da janela principal e das janelas
+  Instalar/Gerenciador de Conexão.
+- `flutter/assets/icon.svg`: glifo azul do RustDesk
+  (gradiente `#0071ff/#00bfe1`) substituído por cena vetorial
+  simples do glifo V (verde sobre petróleo). O asset
+  principal segue o `icon.png` oficial; o SVG é o fallback
+  do `loadIcon()`. **Conferir:** ícone interno do app onde o
+  PNG não é usado.
+- Já estavam aplicados e foram mantidos: `ProductName` e
+  `FileDescription` = "Virtux Desk" no `Runner.rc`, ícone
+  do executável, ícone da bandeja (`res/tray-icon.ico`) e
+  nome de exibição `kAppDisplayName` no Dart.
+
+### 3. Home — commit `89a1ab30`
+
+Arquivo: `flutter/lib/desktop/pages/desktop_home_page.dart`.
+
+- `const borderColor` `#2F65BA` (azul RustDesk, último
+  literal de marca fora do sistema vd na home) →
+  `MyTheme.vdBorder`.
+- A home já seguia o design da REA e **não mudou de
+  estrutura**: sidebar vd de 232 px (petróleo no escuro,
+  gelo no claro, item ativo com ponto lima), cartão do
+  próprio aparelho (ID em destaque, senha com mostrar/
+  ocultar, estado real do serviço), cartão de nova conexão
+  (campo de ID + conectar na mesma altura de 48 px),
+  recentes/dispositivos/favoritos nas seções da sidebar,
+  menu e configurações completos do motor — nenhuma função
+  removida, é reestilo. **Conferir:** abrir o app e navegar
+  pelas seções da lateral.
+
+### 4. Setup — commit `c1bc5d06`
+
+Arquivos: `instalador/virtux-desk.iss`,
+`instalador/boas-vindas.txt`, `instalador/LEIA-ME.md`.
+
+Instalador Inno no modelo da REA, em 4 etapas:
+
+1. Boas-vindas + resumo do produto (`boas-vindas.txt` via
+   `InfoBeforeFile`: o que é, o que será instalado, avisos
+   de UAC);
+2. Local de instalação + opções **explicadas antes de
+   ativar** (atalho na área de trabalho; serviço do Windows
+   com o efeito descrito no texto da tarefa);
+3. Revisão na página "Pronto para instalar" do Inno e
+   instalação com a descrição da atividade atual; no
+   `ssPostInstall`, regra de firewall **"Virtux Desk"** pro
+   executável (elevação pontual, aviso com causa e ação se
+   falhar) e serviço pelo mecanismo do próprio motor
+   (`rustdesk.exe --install-service`, que pede a elevação
+   dele mesmo), só se a tarefa estiver marcada;
+4. Conclusão com a ação "Abrir o Virtux Desk agora"
+   (`[Run]` postinstall) ou fechar.
+
+Nome, versão (1.5.5) e publicador (Virtux Tech) vêm das
+constantes do script e aparecem no cabeçalho e na
+conclusão. Desinstalação: `--uninstall-service` no
+`usUninstall` (com o executável ainda presente) e remoção
+da regra de firewall no `usPostUninstall`. Ícone do Setup:
+`res/icon.ico` oficial; imagem pequena do assistente:
+`branding/01-icone-app.png`. Montagem do pacote e
+compilação: `instalador/LEIA-ME.md`. **Conferir:** compilar
+o Setup, instalar numa máquina limpa, conectar pelo ID,
+desinstalar e conferir serviço/regra/atalhos removidos.
+
+### 5. Splash — commit `07b9e08b`
+
+Arquivos: `flutter/lib/common/widgets/vd_splash.dart`
+(novo) e `flutter/lib/main.dart` (home da janela principal
+passa pelo `VdSplashGate`).
+
+Splash compacta e centralizada sobre a home real, que monta
+por baixo desde o primeiro frame — conforme a spec:
+fundo petróleo com gradiente tonal sutil
+(`vdPetrol` → `vdPetrolDeep`); marca em cena vetorial
+(monitor com cursor e "V" — conceito da marca preservado)
+com a linha lima de 2 px percorrendo o contorno do monitor
+em 700 ms sentido horário e revelando o "V"; dois pontos
+luminosos percorrendo 32 px entre dois nós (420 ms, 1
+repetição) como indicador indeterminado — **sem
+porcentagem**; status real abaixo do nome ("Iniciando",
+"Verificando componentes", "Pronto") com crossfade de
+120 ms; check discreto por 180 ms no "Pronto" e saída em
+140 ms sem pausa artificial; erro para o movimento e
+mostra mensagem legível com ação (tentar de novo /
+continuar mesmo assim); movimento reduzido respeitado.
+
+O "Pronto" verifica de verdade: primeiro frame da home
+renderizado + a fonte de status do serviço
+(`stateGlobal.svcStatus`, a mesma da barra lateral da home)
+respondendo, com teto de 3,2 s pra nunca prender o usuário
+(o app funciona sem o serviço; o estado real dele é o da
+home). **Conferir:** abrir o app e observar a abertura;
+repetir com a preferência de movimento reduzido do Windows
+ligada.
+
+## Desvios (com o motivo)
+
+1. **Nome do executável continua `rustdesk.exe`** e o
+   `BINARY_NAME` não muda: o serviço, os scripts de
+   empacotamento e a `librustdesk.dll` dependem desse nome
+   (decisão registrada em `branding/BRANDING.md`). O nome
+   de exibição é "Virtux Desk" em todas as superfícies.
+2. **`Runner.rc`: `CompanyName` e `LegalCopyright`
+   seguem "Purslane Tech Pte. Ltd."** — detentora do código
+   original (AGPL), decisão registrada em
+   `branding/BRANDING.md`. `InternalName`/`OriginalFilename`
+   descrevem o binário real (`rustdesk.exe`).
+   `ProductName`/`FileDescription` já são "Virtux Desk".
+3. **Título da janela em execução vem do núcleo**
+   (`get_rustdesk_app_name` → `APP_NAME`, hoje o
+   identificador `VirtuxDesk`, sem espaço, substituído no
+   passo de CI — ver `branding/BRANDING.md`). O runner só
+   define o reserva, agora "Virtux Desk". Trocar o
+   identificador mexeria em nome de serviço, pasta padrão e
+   chaves de registro: fora do escopo de superfície.
+4. **Splash é um gate no primeiro frame do app**, não uma
+   janela nativa separada anterior ao processo como na REA
+   (que tinha processo de overlay + porta de sinal). O
+   runner do fork não tem esse processo; criá-lo mexeria no
+   caminho de boot nativo. A animação de entrada/saída
+   (opacidade + escala) é aplicada ao **conteúdo** da
+   splash; a revelação da janela do SO é a do
+   `window_manager`, sem fade próprio.
+5. **A marca da splash é uma cena vetorial**, não o
+   `icon.png` oficial: um raster não permite animar o
+   traço do contorno. O conceito é o da marca (monitor,
+   cursor, "V"); o PNG oficial segue como ícone do app,
+   da bandeja e das telas internas.
+6. **Instalador (Inno Setup)**: o assistente não aceita
+   tema de cores (o chrome claro é do Inno) — a marca
+   entra por ícone, imagem pequena e textos; sem
+   `WizardImageFile` (a arte oficial é horizontal/quadrada
+   e distorceria no espaço vertical); foco de teclado é o
+   retângulo pontilhado nativo do Inno (não dá pra trocar
+   por contorno de 2 px sem abandonar o assistente
+   padrão); ordem de tabulação é a nativa; os tempos de
+   hover/pressionado do sistema vd não se aplicam ao
+   assistente (valem pra splash e pro app).
+7. **Remoção do serviço na desinstalação depende do
+   executável** (`--uninstall-service` no `usUninstall`),
+   sem segunda tentativa após os arquivos saírem — na REA
+   a remoção era por `sc.exe`. Limpeza manual documentada
+   em `instalador/LEIA-ME.md`.
+8. **"Iniciar com o Windows" no fork é o serviço**
+   (tarefa opcional explicada no Setup). Não há a tarefa
+   de modo aplicativo por usuário (chave Run) da REA: no
+   fork, quem recebe conexões é o serviço; sem ele, só com
+   o app aberto — é isso que o texto da tarefa explica.
+9. **Nenhuma afirmação de assinatura/certificação**: o
+   Setup e os binários não são assinados enquanto a Virtux
+   não fornecer o certificado; nenhuma tela diz o
+   contrário (o SmartScreen pode avisar na 1ª execução).
+10. **Microinterações vd fora da splash**: hover de
+    120 ms, pressionado 98% (70/100 ms), erro/sucesso com
+    ícone + texto valem nos componentes vd (rodadas
+    anteriores) e na splash; widgets herdados do upstream
+    que não foram reescritos mantêm o retorno nativo.
+    Reescrever todos é o programa das Etapas, não desta
+    aplicação.
+11. **Mobile e Linux fora desta aplicação**: tokens e
+    fonte são compartilhados e já valem lá das rodadas
+    anteriores; runner Android/iOS, empacotamento Linux
+    (`res/*.desktop`, `res/logo.svg` etc.) e a splash
+    mobile não foram tocados — o foco é o desktop Windows
+    (runner, setup e janela principal).
+
+## Pendente pra build (fora desta branch)
+
+- Disparar o build pelo workflow do próprio fork e conferir
+  numa máquina real: abertura com a splash, título da
+  janela, home, conexão pelo ID, e o Setup compilado
+  (instalar → conectar → desinstalar limpo).
+- O `flutter test` dos testes da interface (incl. qualquer
+  teste que importe `main.dart`) roda no CI do fork; esta
+  aplicação não executou build local.
