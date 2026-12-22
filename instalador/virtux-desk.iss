@@ -25,9 +25,11 @@
 ;
 ; Limites do Inno Setup (registrados no DESIGN-APLICADO.md):
 ; o assistente nao aceita tema de cores proprio (o chrome claro
-; e do Inno); a marca entra pelo icone do Setup, pela imagem
-; pequena das paginas internas e pelos textos. O foco de
-; teclado e a ordem de tabulacao sao os nativos do Inno.
+; e do Inno); a marca entra pelo icone do Setup, pelas imagens
+; do assistente preparadas da arte oficial sem distorcer
+; (wizard-grande.bmp e wizard-pequena.bmp, nesta pasta) e pelos
+; textos. O foco de teclado e a ordem de tabulacao sao os
+; nativos do Inno.
 ; Este instalador NAO e assinado digitalmente: nenhuma tela
 ; afirma assinatura ou certificacao.
 
@@ -74,7 +76,15 @@ RestartApplications=no
 ; de res/icon.ico e do app_icon.ico gravado no executavel do
 ; app pelo build - instalador, app e atalhos com o mesmo icone.
 SetupIconFile={#SourcePath}..\branding\virtux-desk.ico
-WizardSmallImageFile={#SourcePath}..\branding\01-icone-app.png
+; Imagens do assistente geradas da arte oficial do repo
+; (branding/01-icone-app.png, a arte do icone do app) nos
+; tamanhos que o Inno espera, com a arte centralizada SEM
+; esticar e o fundo completado no petroleo da marca (#012933):
+; a grande (164x314) nas paginas de boas-vindas e de conclusao
+; e a pequena (55x55) no canto das paginas internas. A geracao
+; esta registrada no LEIA-ME.md desta pasta.
+WizardImageFile={#SourcePath}wizard-grande.bmp
+WizardSmallImageFile={#SourcePath}wizard-pequena.bmp
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppNome}
 InfoBeforeFile={#SourcePath}boas-vindas.txt
