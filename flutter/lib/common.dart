@@ -287,16 +287,21 @@ class MyTheme {
   static const Color vdPetrolDeep = Color(0xFF01222A);
   static const Color vdPetrolLight = Color(0xFF0A3D4D);
   static const Color vdLime = Color(0xFFABDF2E);
-  static const Color vdContentBg = Color(0xFFF5F4F0);
+  // Virtux Desk (redesign da Home, 22/12/2026): fundo claro
+  // da paleta do dono (#F6F8FA).
+  static const Color vdContentBg = Color(0xFFF6F8FA);
   static const Color vdSurface = Color(0xFFFFFFFF);
-  static const Color vdTextDark = Color(0xFF10242B);
-  // Virtux Desk (design REA): secondary text darkened from #64748B
-  // to #5A6C83, the vd token value, for the 4.5:1 contrast floor on
-  // light surfaces.
-  static const Color vdTextSecondary = Color(0xFF5A6C83);
-  static const Color vdBorder = Color(0xFFD6DBDD);
-  static const Color vdDarkSurface = Color(0xFF082F38);
-  static const Color vdTextOnDark = Color(0xFFF8FAFC);
+  static const Color vdTextDark = Color(0xFF15252B);
+  // Virtux Desk (redesign da Home, 22/12/2026): texto
+  // secundario claro da paleta do dono (#52636D): 6,2:1
+  // sobre o branco e 5,9:1 sobre o fundo claro.
+  static const Color vdTextSecondary = Color(0xFF52636D);
+  static const Color vdBorder = Color(0xFFE2E8EC);
+  // Virtux Desk (redesign da Home, 22/12/2026): superficie
+  // escura e texto sobre o escuro da paleta do dono
+  // (#141E22 e #F5F7FA, 15,8:1 entre si).
+  static const Color vdDarkSurface = Color(0xFF141E22);
+  static const Color vdTextOnDark = Color(0xFFF5F7FA);
   // Virtux Desk (auditoria de contraste, 22/12/2026): vdError
   // escurecido de #DC4545 pra #C23333 - como texto sobre as
   // superficies claras ficava em 3,8-4,2:1 e o branco sobre
@@ -307,7 +312,8 @@ class MyTheme {
   static const Color vdErrorOnDark = Color(0xFFF28B82);
   // Virtux Desk (auditoria de contraste, 22/12/2026): o
   // acento #016A7E nao le no escuro (2,3:1); vdAccentOnDark
-  // e o mesmo matiz clareado (5,8:1 sobre vdDarkSurface).
+  // e o mesmo matiz clareado (6,9:1 sobre a vdDarkSurface
+  // #141E22 do redesign da Home).
   static const Color vdAccentOnDark = Color(0xFF4FB3C4);
   // Virtux Desk (auditoria de contraste, 22/12/2026):
   // vdWarn escurecido de #D99B24 pra #B57E14 - como icone
@@ -315,6 +321,27 @@ class MyTheme {
   // 3,5:1 no claro e de 4:1 no escuro, mesmo matiz.
   static const Color vdWarn = Color(0xFFB57E14);
   static const Color vdBannerBg = Color(0xFFF3EDE2);
+
+  // Virtux Desk (redesign da Home, 22/12/2026): restante da
+  // paleta do dono e os tokens de estado interativo (hover,
+  // pressionado, selecao), adaptados do documento de
+  // direcao visual pros valores-base do dono. Fundo escuro
+  // das paginas, superficie elevada escura, borda escura e
+  // texto secundario solido sobre o escuro (7,9:1 sobre
+  // vdDarkSurface, sem depender de opacidade).
+  static const Color vdDarkBg = Color(0xFF0D1417);
+  static const Color vdSurfaceElevated = Color(0xFF1B282D);
+  static const Color vdBorderDark = Color(0xFF29373C);
+  static const Color vdTextSecondaryOnDark = Color(0xFFA4B4BC);
+  // Estados: sobreposicao translucida da cor de texto do
+  // tema (branco no escuro, vdTextDark no claro); selecao
+  // em lima translucido no escuro e petroleo no claro.
+  static const Color vdHoverOnDark = Color(0x14FFFFFF);
+  static const Color vdDownOnDark = Color(0x1FFFFFFF);
+  static const Color vdSelectionOnDark = Color(0x29ABDF2E);
+  static const Color vdHoverOnLight = Color(0x0F15252B);
+  static const Color vdDownOnLight = Color(0x1A15252B);
+  static const Color vdSelectionOnLight = Color(0x1A012933);
 
   // Bundled brand font (flutter/assets/fonts/Manrope.ttf, declared in
   // pubspec.yaml). Falls back to the platform font when unavailable.
@@ -562,21 +589,23 @@ class MyTheme {
     // vd dos campos e caia no padrao generico.
     inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
-            fillColor: grayBg,
+            fillColor: vdSurface,
             filled: true,
             isDense: true,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
             ),
-            // Virtux Desk premium: consistent vd border and a lime
-            // focus ring on text fields.
+            // Virtux Desk premium: consistent vd border and a
+            // focus ring on text fields (petrol no claro, que
+            // mantem 14,4:1 sobre o fundo; o lima nao le como
+            // indicador sobre superficie clara).
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
               borderSide: const BorderSide(color: vdBorder),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: vdLime, width: 1.5),
+              borderSide: const BorderSide(color: vdPetrol, width: 1.5),
             ),
           )
         : null,
@@ -676,7 +705,7 @@ class MyTheme {
     // Virtux Desk (ETAPA 19): dark surfaces in the vd tokens — deep
     // petrol page background, vd dark surface for cards/menus/canvas.
     // The light theme above keeps its previous values.
-    hoverColor: vdPetrolLight,
+    hoverColor: vdHoverOnDark,
     // Virtux Desk (ciclo): harmonized focus indication, vd lime tint.
     focusColor: vdLime.withOpacity(0.20),
     // Virtux Desk (ciclo): disabled controls follow the vd text tokens,
@@ -699,7 +728,7 @@ class MyTheme {
     ),
     // Virtux Desk (ciclo): dividers follow the vd petrol-light
     // token on dark surfaces, matching dialogs and fields.
-    dividerColor: vdPetrolLight,
+    dividerColor: vdBorderDark,
     // Virtux Desk (ciclo): shadows deepen with the vd deep petrol
     // tone on dark surfaces, instead of the default black.
     shadowColor: vdPetrolDeep.withOpacity(0.55),
@@ -707,13 +736,13 @@ class MyTheme {
     // lime spinner on the vd petrol-light track, readable on dark.
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: vdLime,
-      linearTrackColor: vdPetrolLight,
-      circularTrackColor: vdPetrolLight,
+      linearTrackColor: vdBorderDark,
+      circularTrackColor: vdBorderDark,
     ),
     // Virtux Desk (ciclo): snackbars stay readable on dark vd
     // surfaces, petrol-light surface with light text and lime action.
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: vdPetrolLight,
+      backgroundColor: vdSurfaceElevated,
       contentTextStyle: TextStyle(color: vdTextOnDark, fontSize: 14),
       actionTextColor: vdLime,
       shape: RoundedRectangleBorder(
@@ -723,12 +752,12 @@ class MyTheme {
     // Virtux Desk (ciclo): chips stay readable on dark vd surfaces,
     // petrol-light surface and border, lime when selected.
     chipTheme: ChipThemeData(
-      backgroundColor: vdPetrolLight,
+      backgroundColor: vdSurfaceElevated,
       selectedColor: vdLime,
       checkmarkColor: vdPetrolDeep,
       labelStyle: TextStyle(color: vdTextOnDark, fontSize: 13),
       secondaryLabelStyle: TextStyle(color: vdPetrolDeep, fontSize: 13),
-      side: BorderSide(color: vdPetrolLight),
+      side: BorderSide(color: vdSurfaceElevated),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
       ),
@@ -747,10 +776,10 @@ class MyTheme {
     // instead of the default accent, matching switches and radios.
     sliderTheme: SliderThemeData(
       activeTrackColor: vdLime,
-      inactiveTrackColor: vdPetrolLight,
+      inactiveTrackColor: vdBorderDark,
       thumbColor: vdLime,
       overlayColor: vdLime.withOpacity(0.20),
-      valueIndicatorColor: vdPetrolLight,
+      valueIndicatorColor: vdSurfaceElevated,
       valueIndicatorTextStyle: TextStyle(color: vdTextOnDark, fontSize: 12),
     ),
     // Virtux Desk (ciclo): cards stay on the dark vd surface with
@@ -760,7 +789,7 @@ class MyTheme {
       color: vdDarkSurface,
       shadowColor: vdPetrolDeep.withOpacity(0.55),
     ),
-    scaffoldBackgroundColor: vdPetrolDeep,
+    scaffoldBackgroundColor: vdDarkBg,
     canvasColor: vdDarkSurface,
     dialogBackgroundColor: vdDarkSurface,
     appBarTheme: AppBarTheme(
@@ -772,14 +801,14 @@ class MyTheme {
         borderRadius: BorderRadius.circular(18.0),
         side: BorderSide(
           width: 1,
-          color: vdPetrolLight,
+          color: vdBorderDark,
         ),
       ),
     ),
     scrollbarTheme: scrollbarThemeDark,
     inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
-            fillColor: vdPetrolLight,
+            fillColor: vdDarkSurface,
             filled: true,
             isDense: true,
             border: OutlineInputBorder(
@@ -789,7 +818,7 @@ class MyTheme {
             // focus ring on text fields.
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: vdPetrolLight),
+              borderSide: const BorderSide(color: vdBorderDark),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
@@ -805,7 +834,7 @@ class MyTheme {
     // textos lavados que o dono reportou ("as letras estao
     // sumindo"). Agora a cor e explicita: vdTextOnDark.
     // labelLarge era accent80 = 1,7:1 sobre vdDarkSurface;
-    // vdAccentOnDark (mesmo matiz clareado) da 5,8:1.
+    // vdAccentOnDark (mesmo matiz clareado) da 6,9:1.
     textTheme: const TextTheme(
       titleLarge: TextStyle(fontSize: 19, color: vdTextOnDark),
       titleSmall: TextStyle(fontSize: 14, color: vdTextOnDark),
@@ -821,12 +850,12 @@ class MyTheme {
     ),
     cardColor: vdDarkSurface,
     // Virtux Desk (ciclo): hint text stays readable on the dark vd
-    // surfaces with the on-dark token, instead of the default grey.
-    // Virtux Desk (auditoria de contraste, 22/12/2026): 45%
-    // dava 3,9:1 no placeholder (some dentro do campo);
-    // 62% da 6,1:1 sobre vdDarkSurface e 5,3:1 sobre o
-    // preenchimento vdPetrolLight dos campos.
-    hintColor: vdTextOnDark.withOpacity(0.62),
+    // surfaces with the on-dark token, instead of grey.
+    // Virtux Desk (redesign da Home, 22/12/2026): o hint usa
+    // o token solido vdTextSecondaryOnDark (#A4B4BC): 7,9:1
+    // sobre vdDarkSurface e 7,1:1 sobre a superficie
+    // elevada, sem depender de opacidade.
+    hintColor: vdTextSecondaryOnDark,
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
@@ -861,7 +890,7 @@ class MyTheme {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         backgroundColor: vdDarkSurface,
-        side: BorderSide(color: vdPetrolLight, width: 0.5),
+        side: BorderSide(color: vdBorderDark, width: 0.5),
         disabledForegroundColor: Colors.white70,
         foregroundColor: Colors.white70,
         shape: RoundedRectangleBorder(
@@ -885,7 +914,7 @@ class MyTheme {
     popupMenuTheme: PopupMenuThemeData(
         color: vdDarkSurface,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: vdPetrolLight),
+          side: BorderSide(color: vdBorderDark),
           borderRadius: BorderRadius.all(Radius.circular(12.0)),
         )),
     // Virtux Desk: the Material 3 dropdown menu opens on the same
