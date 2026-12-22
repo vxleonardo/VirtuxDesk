@@ -227,7 +227,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         children: [
           Container(
             width: 2,
-            decoration: const BoxDecoration(color: MyTheme.accent),
+            // Virtux Desk (redesign da Home, 22/12/2026): a
+            // barra de acento dos quadros do painel estreito
+            // (modo somente entrada) sai do acento antigo
+            // pro lima da marca, legivel nos dois temas.
+            decoration: const BoxDecoration(color: MyTheme.vdLime),
           ).marginOnly(top: 5),
           Expanded(
             child: Padding(
@@ -350,7 +354,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           Container(
             width: 2,
             height: 52,
-            decoration: BoxDecoration(color: MyTheme.accent),
+            decoration: const BoxDecoration(color: MyTheme.vdLime),
           ),
           Expanded(
             child: Padding(
