@@ -1177,20 +1177,28 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final titleColor = isDark
         ? Theme.of(context).textTheme.titleLarge?.color
         : MyTheme.vdTextDark;
+    // Virtux Desk (redesign da Home, 22/12/2026): rotulos de
+    // campo 12px w600 e icones na cor secundaria solida do
+    // tema (vdTextSecondaryOnDark no escuro, 7,9:1 sobre a
+    // superficie; vdTextSecondary no claro, 6,2:1).
     final labelStyle = TextStyle(
-      fontSize: 13,
-      color: isDark ? titleColor?.withOpacity(0.55) : MyTheme.vdTextSecondary,
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: isDark ? MyTheme.vdTextSecondaryOnDark : MyTheme.vdTextSecondary,
     );
-    final iconColor = titleColor?.withOpacity(0.6);
+    final iconColor =
+        isDark ? MyTheme.vdTextSecondaryOnDark : MyTheme.vdTextSecondary;
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
+          // Superficie elevada no escuro (#1B282D) e branca
+          // no claro, borda no token do tema.
+          color: isDark ? MyTheme.vdSurfaceElevated : MyTheme.vdSurface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? Colors.white12 : MyTheme.vdBorder,
+            color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
           ),
         ),
         child: Consumer<ServerModel>(
@@ -1230,7 +1238,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                             contentPadding: EdgeInsets.symmetric(vertical: 6),
                           ),
                           style: TextStyle(
-                            fontSize: 27,
+                            fontSize: 28,
                             fontWeight: FontWeight.w600,
                             fontFeatures: const [FontFeature('tnum')],
                             color: titleColor,
@@ -1241,6 +1249,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     IconButton(
                       icon: Icon(Icons.copy_outlined,
                           size: 19, color: iconColor),
+                      tooltip: translate('Copy to clipboard'),
                       onPressed: () {
                         Clipboard.setData(
                             ClipboardData(text: model.serverId.text));
@@ -1249,7 +1258,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     ),
                   ],
                 ),
-                const Divider(height: 18),
+                Divider(
+                  height: 20,
+                  color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
+                ),
                 Text(translate('Temporary Password'), style: labelStyle),
                 Row(
                   children: [
@@ -1273,6 +1285,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                               ),
                               style: TextStyle(
                                 fontSize: 16,
+                                fontFeatures: const [FontFeature('tnum')],
                                 color: titleColor,
                               ),
                             ).workaroundFreezeLinuxMint()),
@@ -1301,18 +1314,31 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                         },
                       ),
                     if (showOneTime)
-                      AnimatedRotationWidget(
-                        onPressed: () => bind.mainUpdateTemporaryPassword(),
-                        child: Tooltip(
-                          waitDuration: const Duration(milliseconds: 350),
-                          message: translate('Refresh Password'),
-                          child: RotatedBox(
-                            quarterTurns: 2,
-                            child: Icon(
-                              Icons.refresh,
-                              color: iconColor,
-                              size: 22,
-                            ),
+                      // Virtux Desk (redesign da Home, 22/12/2026):
+                      // o 'gerar outra senha' vira botao rotulado
+                      // (icone + texto), mesma acao de sempre:
+                      // bind.mainUpdateTemporaryPassword().
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => bind.mainUpdateTemporaryPassword(),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.refresh,
+                                  size: 19, color: iconColor),
+                              const SizedBox(width: 6),
+                              Text(
+                                translate('Refresh Password'),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: iconColor,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ).marginOnly(right: 4),
