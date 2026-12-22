@@ -2332,7 +2332,21 @@ Future<Offset?> _adjustRestoreMainWindowOffset(
       bool isVisible = false;
       for (final screen in screens) {
         final intersection = windowRect.intersect(screen.visibleFrame);
-        if (intersection.width >= 10.0 && intersection.height >= 10.0) {
+        // Virtux Desk (abertura centralizada, 22/12/2026): the
+        // old 10x10 sliver test let a saved position that was
+        // almost entirely off-screen - or left in a corner of
+        // a monitor that is no longer connected - win forever,
+        // so the app kept opening in a corner. A restore now
+        // only counts when a usable piece of the window AND
+        // its top-left corner (the title bar, where dragging
+        // starts) are on a connected screen; otherwise the
+        // caller centers the window.
+        final topLeftVisible = isPointInRect(
+            Offset(windowRect.left + 1, windowRect.top + 1),
+            screen.visibleFrame);
+        if (intersection.width >= 100.0 &&
+            intersection.height >= 100.0 &&
+            topLeftVisible) {
           isVisible = true;
           break;
         }

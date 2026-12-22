@@ -180,6 +180,26 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       (is_cm_page || is_install_page) ? Win32Window::Size(800u, 600u)
                                       : Win32Window::Size(1280u, 800u);
 
+  if (!is_cm_page && !is_install_page) {
+    // Virtux Desk (centralizacao na abertura, 22/12/2026):
+    // the main window is CREATED centered on the primary
+    // monitor's work area, so the very first frame (the
+    // splash) already appears in the middle of the screen -
+    // the old (10, 10) origin made the app open glued to the
+    // top-left corner. This is only the default placement: a
+    // saved position is restored afterwards by the Dart side
+    // (restoreWindowPosition), and only when it still lies
+    // on a connected screen.
+    const unsigned int dx = workarea_size.width > size.width
+                                ? (workarea_size.width - size.width) / 2
+                                : 0;
+    const unsigned int dy = workarea_size.height > size.height
+                                ? (workarea_size.height - size.height) / 2
+                                : 0;
+    origin.x = workarea_origin.x + dx;
+    origin.y = workarea_origin.y + dy;
+  }
+
   // Fit the window to the monitor's work area.
   Win32Desktop::FitToWorkArea(origin, size);
 
