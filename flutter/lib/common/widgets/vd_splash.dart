@@ -13,7 +13,12 @@ import 'package:flutter_hbb/models/state_model.dart';
 /// (monitor with cursor and the "V") traced by a 2 px lime
 /// line in 700 ms clockwise revealing the V, two luminous
 /// dots travelling 32 px between two nodes (420 ms, at most
-/// one repetition) as the indeterminate indicator, and the
+/// one repetition) as the indeterminate indicator. As the
+/// trace completes, the drawn scene crossfades into the
+/// official raster mark (assets/icon.png, the same file as
+/// branding/01-icone-app.png): the resting brand frame of
+/// the splash is the official file, never the drawing. And
+/// the
 /// REAL boot status below the name ("Iniciando",
 /// "Verificando componentes", "Pronto") with a 120 ms
 /// crossfade. There is no percentage anywhere: nothing here
@@ -298,6 +303,15 @@ class _VdSplashGateState extends State<VdSplashGate>
                           final revelado =
                               ((_traco.value - 0.55) / 0.45)
                                   .clamp(0.0, 1.0);
+                          // In the last stretch of the trace the
+                          // drawn scene crossfades into the
+                          // official raster mark: at rest, the
+                          // brand frame of the splash is
+                          // assets/icon.png (the official file),
+                          // not the drawing.
+                          final logoFade =
+                              ((_traco.value - 0.8) / 0.2)
+                                  .clamp(0.0, 1.0);
                           return Opacity(
                             opacity: _icone.value,
                             child: Transform.translate(
@@ -306,10 +320,33 @@ class _VdSplashGateState extends State<VdSplashGate>
                                   _reduced
                                       ? 0
                                       : 8 * (1.0 - _icone.value)),
-                              child: CustomPaint(
-                                size: const Size(132, 104),
-                                painter: _VdMarcaPainter(
-                                    _traco.value, revelado),
+                              child: SizedBox(
+                                width: 132,
+                                height: 104,
+                                child: Stack(
+                                  children: [
+                                    Opacity(
+                                      opacity: 1.0 - logoFade,
+                                      child: CustomPaint(
+                                        size:
+                                            const Size(132, 104),
+                                        painter: _VdMarcaPainter(
+                                            _traco.value, revelado),
+                                      ),
+                                    ),
+                                    if (logoFade > 0)
+                                      Center(
+                                        child: Opacity(
+                                          opacity: logoFade,
+                                          child: Image.asset(
+                                            'assets/icon.png',
+                                            width: 104,
+                                            height: 104,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
                           );
@@ -372,10 +409,11 @@ class _VdSplashGateState extends State<VdSplashGate>
 /// The brand mark as a vector scene: a monitor whose contour
 /// is traced by the lime line (clockwise, [progresso]), with
 /// the "V" revealed as the trace completes and a small cursor
-/// at the lower right of the screen. The official raster mark
-/// (assets/icon.png) stays the app icon everywhere else; this
-/// scene exists so the splash can animate the contour, which
-/// a raster cannot do.
+/// at the lower right of the screen. This scene exists only
+/// so the splash can animate the contour, which a raster
+/// cannot do: as the trace completes, the scene crossfades
+/// into the official raster mark (assets/icon.png), which
+/// is the resting brand frame of the splash.
 class _VdMarcaPainter extends CustomPainter {
   final double progresso;
   final double revelado;
