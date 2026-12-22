@@ -5,46 +5,24 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 
 /// Virtux Desk startup splash for the main desktop window
-/// (owner spec 22/12/2026, shared by the REA design system;
-/// visual reformulation 22/12/2026, see DESIGN-APLICADO.md).
+/// (owner spec 22/12/2026, shared by the REA design system).
 ///
-/// The splash is a curtain over the real home page, which is
-/// built underneath from the first frame: it never reads as a
-/// separate "loading screen", it reads as the interface
-/// arriving. The reformulation follows the launch behaviour
-/// of the reference apps studied for it (AnyDesk/TeamViewer:
-/// straight into the functional window, the brand lives in
-/// the window itself; Linear: restraint, every motion on the
-/// signature easeOutExpo cubic-bezier(0.16, 1, 0.3, 1),
-/// motion only where it communicates; premium desktop
-/// utilities: ease-out entrances, ease-in exits, 100-300 ms
-/// micro-transitions, depth from layered backgrounds rather
-/// than decoration):
-///
-/// - Background: the petrol gradient gains a soft radial
-///   glow behind the mark (layered depth, no new colors),
-///   fading in first, in 140 ms.
-/// - Mark: rises 10 px and fades in on the expo curve
-///   (380 ms), then the lime trace draws the monitor contour
-///   in 900 ms on an easeInOut curve (drawn, not a progress
-///   bar: it accelerates gently and settles into the
-///   reveal). The "V" fades in with a slight settle scale as
-///   the trace passes. In the last stretch the drawn scene
-///   crossfades (with a counter-scale settle) into the
-///   official raster mark (assets/icon.png, the same file as
-///   branding/01-icone-app.png): the resting brand frame of
-///   the splash is the official file, never the drawing.
-/// - Indicator: one thin track with a lime segment sweeping
-///   through it (easeInOut, indeterminate). No percentage
-///   anywhere: nothing here has a measurable progress.
-/// - Status: the REAL boot status below the name
-///   ("Iniciando", "Verificando componentes", "Pronto") with
-///   a 160 ms fade and a 3 px drift. The status slot has a
-///   fixed height, so the error state (message + actions)
-///   never shifts the layout.
-/// - Exit: the whole layer fades on an ease-in curve while
-///   drifting up 14 px (300 ms), revealing the home that is
-///   already rendered beneath.
+/// A compact, centered brand splash over the real home page,
+/// which is built underneath from the first frame: petrol
+/// background with a subtle tonal gradient, the brand mark
+/// (monitor with cursor and the "V") traced by a 2 px lime
+/// line in 700 ms clockwise revealing the V, two luminous
+/// dots travelling 32 px between two nodes (420 ms, at most
+/// one repetition) as the indeterminate indicator. As the
+/// trace completes, the drawn scene crossfades into the
+/// official raster mark (assets/icon.png, the same file as
+/// branding/01-icone-app.png): the resting brand frame of
+/// the splash is the official file, never the drawing. And
+/// the
+/// REAL boot status below the name ("Iniciando",
+/// "Verificando componentes", "Pronto") with a 120 ms
+/// crossfade. There is no percentage anywhere: nothing here
+/// has a measurable progress, so the dots are the indicator.
 ///
 /// "Pronto" means the interface is ready: the gate checked
 /// that the home rendered its first frame and that the
@@ -53,7 +31,7 @@ import 'package:flutter_hbb/models/state_model.dart';
 /// enforces a minimum visible time (owner ask, 22/12/2026:
 /// the boot is so fast that the brand animation was never
 /// seen, so the loading is simulated for ~1.8 s - the trace
-/// and the sweep play in full; no percentage is invented,
+/// and the dots play in full; no percentage is invented,
 /// because there is still nothing measurable to show). If
 /// the service stays off, the gate still finishes after a
 /// ceiling, and the ceiling is absolute: at 3.2 s the gate
@@ -65,7 +43,7 @@ import 'package:flutter_hbb/models/state_model.dart';
 /// readable message with actions (retry / continue anyway).
 ///
 /// Reduced motion (system setting): only quick opacity
-/// changes, no trace travel, no sweep, no rise or drift;
+/// changes, no travelling dots, no contour trace, no scale;
 /// the states and texts are the same.
 class VdSplashGate extends StatefulWidget {
   final Widget child;
@@ -80,16 +58,14 @@ enum _VdSplashStatus { iniciando, verificando, pronto, erro }
 
 class _VdSplashGateState extends State<VdSplashGate>
     with TickerProviderStateMixin {
-  // Reformulated timings (22/12/2026): entrances on the expo
-  // curve, the trace eased in-out, exit ease-in. The owner's
-  // floor and ceiling did not change.
-  static const Duration _entradaDur = Duration(milliseconds: 520);
-  static const Duration _tracoDur = Duration(milliseconds: 900);
-  static const Duration _tracoAtraso = Duration(milliseconds: 150);
-  static const Duration _indicadorDur = Duration(milliseconds: 1150);
-  static const Duration _crossfadeDur = Duration(milliseconds: 160);
+  // Spec timings.
+  static const Duration _entradaDur = Duration(milliseconds: 180);
+  static const Duration _iconeDur = Duration(milliseconds: 240);
+  static const Duration _tracoDur = Duration(milliseconds: 700);
+  static const Duration _pontosDur = Duration(milliseconds: 420);
+  static const Duration _crossfadeDur = Duration(milliseconds: 120);
   static const Duration _prontoCheckDur = Duration(milliseconds: 180);
-  static const Duration _saidaDur = Duration(milliseconds: 300);
+  static const Duration _saidaDur = Duration(milliseconds: 140);
   static const Duration _tetoDur = Duration(milliseconds: 3200);
   // Minimum visible time (owner ask, 22/12/2026): below this
   // the gate does not leave even when everything is already
@@ -97,67 +73,56 @@ class _VdSplashGateState extends State<VdSplashGate>
   static const Duration _minVisivelDur =
       Duration(milliseconds: 1800);
 
-  // The signature curve of the reference design systems
-  // (Linear): cubic-bezier(0.16, 1, 0.3, 1), an easeOutExpo.
-  static const Curve _expo = Cubic(0.16, 1, 0.3, 1);
-
   // REA error text color on dark surfaces (vd tokens have no
-  // equivalent in MyTheme yet; mirrors vdErrorOnDark).
+  // equivalent in MyTheme yet).
   static const Color _erroSobreEscuro = Color(0xFFF28B82);
 
   late final AnimationController _entrada;
+  late final AnimationController _icone;
   late final AnimationController _traco;
-  late final AnimationController _indicador;
+  late final AnimationController _pontos;
   late final AnimationController _saida;
-  late final Animation<double> _tracoCurved;
-  late final Animation<double> _indicadorCurved;
-  late final Animation<double> _saidaCurved;
 
   _VdSplashStatus _status = _VdSplashStatus.iniciando;
   bool _reduced = false;
   bool _primeiraFrame = false;
+  bool _pontosLancados = false;
   bool _concluido = false;
   DateTime _inicio = DateTime.now();
   Timer? _timer;
-  Timer? _tracoTimer;
-
-  // Value of [v] mapped through the [begin]-[end] interval of
-  // the entrance timeline, shaped by [curve]: the stagger of
-  // the entrance beats (background, mark, title, status).
-  double _beat(double v, double begin, double end, Curve curve) {
-    final t = ((v - begin) / (end - begin)).clamp(0.0, 1.0);
-    return curve.transform(t);
-  }
 
   @override
   void initState() {
     super.initState();
     _entrada = AnimationController(vsync: this, duration: _entradaDur);
+    _icone = AnimationController(vsync: this, duration: _iconeDur);
     _traco = AnimationController(vsync: this, duration: _tracoDur);
-    _tracoCurved = CurvedAnimation(parent: _traco, curve: Curves.easeInOutCubic);
-    _indicador =
-        AnimationController(vsync: this, duration: _indicadorDur);
-    _indicadorCurved =
-        CurvedAnimation(parent: _indicador, curve: Curves.easeInOut);
+    _pontos = AnimationController(vsync: this, duration: _pontosDur);
     _saida = AnimationController(vsync: this, duration: _saidaDur);
-    _saidaCurved = CurvedAnimation(parent: _saida, curve: Curves.easeIn);
+    _traco.addStatusListener((st) {
+      if (st == AnimationStatus.completed &&
+          !_reduced &&
+          !_pontosLancados &&
+          _status != _VdSplashStatus.erro) {
+        _pontosLancados = true;
+        _pontos.forward();
+      }
+    });
+    _pontos.addStatusListener((st) {
+      // One pass plus at most one repetition (the way back),
+      // then the dots rest on the nodes.
+      if (st == AnimationStatus.completed) {
+        _pontos.reverse();
+      }
+    });
     _saida.addStatusListener((st) {
       if (st == AnimationStatus.completed && mounted) {
         setState(() => _concluido = true);
       }
     });
     _entrada.forward();
-    _indicador.repeat(reverse: true);
-    _tracoTimer = Timer(_tracoAtraso, () {
-      if (!mounted) {
-        return;
-      }
-      if (_reduced) {
-        _traco.value = 1.0;
-      } else {
-        _traco.forward();
-      }
-    });
+    _icone.forward();
+    _traco.forward();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _primeiraFrame = true;
     });
@@ -173,10 +138,9 @@ class _VdSplashGateState extends State<VdSplashGate>
       _reduced = reduced;
       if (reduced) {
         // No travel and no trace: the mark appears complete,
-        // the sweep rests centered, only opacity remains.
+        // only the opacity animations remain.
         _traco.value = 1.0;
-        _indicador.stop();
-        _indicador.value = 0.5;
+        _pontos.stop();
       }
     }
   }
@@ -218,7 +182,8 @@ class _VdSplashGateState extends State<VdSplashGate>
   void _falhar() {
     _timer?.cancel();
     _traco.stop();
-    _indicador.stop();
+    _pontos.stop();
+    _icone.stop();
     if (mounted) {
       setState(() => _status = _VdSplashStatus.erro);
     }
@@ -226,13 +191,9 @@ class _VdSplashGateState extends State<VdSplashGate>
 
   void _tentarDeNovo() {
     _inicio = DateTime.now();
+    _pontosLancados = false;
     setState(() => _status = _VdSplashStatus.iniciando);
-    if (_reduced) {
-      _traco.value = 1.0;
-    } else {
-      _traco.forward(from: 0);
-      _indicador.repeat(reverse: true);
-    }
+    _traco.forward(from: 0);
     _timer = Timer.periodic(
         const Duration(milliseconds: 100), (_) => _avaliar());
   }
@@ -242,7 +203,6 @@ class _VdSplashGateState extends State<VdSplashGate>
       return;
     }
     _timer?.cancel();
-    _indicador.stop();
     if (_saida.status == AnimationStatus.dismissed) {
       _saida.forward();
     }
@@ -251,10 +211,10 @@ class _VdSplashGateState extends State<VdSplashGate>
   @override
   void dispose() {
     _timer?.cancel();
-    _tracoTimer?.cancel();
     _entrada.dispose();
+    _icone.dispose();
     _traco.dispose();
-    _indicador.dispose();
+    _pontos.dispose();
     _saida.dispose();
     super.dispose();
   }
@@ -332,202 +292,148 @@ class _VdSplashGateState extends State<VdSplashGate>
   @override
   Widget build(BuildContext context) {
     if (_concluido) {
-      return widget.child;
+      // Virtux Desk (reinvestigacao 22/12/2026): keep the
+      // SAME tree shape as during the splash - the child
+      // stays at slot 0 of this Stack for the gate's whole
+      // life. Returning widget.child directly here swapped
+      // the tree root (Stack -> child) at splash exit: the
+      // first DesktopTabPage was unmounted and a new one was
+      // inflated in the same frame, and the OLD state's
+      // dispose() ran Get.delete<DesktopTabController>()
+      // AFTER the new state's constructor had registered
+      // its controller, deleting the live registration.
+      // From then on, every Settings entry (sidebar item,
+      // tab-bar gear, popup menu) died silently in
+      // Get.find<DesktopTabController>() inside
+      // DesktopTabPage.onAddSetting - Settings never opened
+      // and no error was ever shown. With the Stack kept,
+      // the child element is never unmounted at gate exit,
+      // so the registration (and the home state the user
+      // saw under the splash) survives.
+      return Stack(children: [widget.child]);
     }
     return Stack(
       children: [
         widget.child,
         Positioned.fill(
           child: AnimatedBuilder(
-            animation:
-                Listenable.merge([_entrada, _tracoCurved, _saida]),
+            animation: Listenable.merge([_entrada, _saida]),
             builder: (context, _) {
-              final e = _entrada.value;
-              // Entrance beats (stagger): background first,
-              // then the mark rising, the title, and finally
-              // the indicator and the status.
-              final fundo = _beat(e, 0.0, 0.27, Curves.easeOut);
-              final marca = _beat(e, 0.04, 0.77, _expo);
-              final titulo = _beat(e, 0.35, 0.92, _expo);
-              final rodape = _beat(e, 0.55, 1.0, Curves.easeOut);
-              final tracoV = _tracoCurved.value;
-              final revelado =
-                  ((tracoV - 0.55) / 0.45).clamp(0.0, 1.0);
-              // In the last stretch of the trace the drawn
-              // scene crossfades into the official raster
-              // mark, with a counter-scale settle on both
-              // sides: at rest, the brand frame of the splash
-              // is assets/icon.png (the official file), not
-              // the drawing.
-              final logoFade =
-                  ((tracoV - 0.72) / 0.28).clamp(0.0, 1.0);
-              final s = _saidaCurved.value;
-              final camada = Opacity(
-                opacity: fundo.clamp(0.0, 1.0),
-                child: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [MyTheme.vdPetrol, MyTheme.vdPetrolDeep],
-                    ),
+              final opacidade =
+                  _entrada.value * (1.0 - _saida.value);
+              final escalaEntrada = 0.97 + 0.03 * _entrada.value;
+              final escalaSaida = 1.0 - 0.01 * _saida.value;
+              final conteudo = Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [MyTheme.vdPetrol, MyTheme.vdPetrolDeep],
                   ),
-                  child: Stack(
+                ),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Layered depth: a soft petrol glow
-                      // behind the mark, instead of decoration
-                      // on the mark itself.
-                      Center(
-                        child: Opacity(
-                          opacity: marca,
-                          child: Container(
-                            width: 380,
-                            height: 380,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  MyTheme.vdPetrolLight
-                                      .withOpacity(0.30),
-                                  MyTheme.vdPetrolLight
-                                      .withOpacity(0.0),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Opacity(
-                              opacity: marca,
-                              child: Transform.translate(
-                                offset: Offset(
-                                    0,
-                                    _reduced
-                                        ? 0
-                                        : 10 * (1.0 - marca)),
-                                child: SizedBox(
-                                  width: 132,
-                                  height: 104,
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      Opacity(
-                                        opacity: 1.0 - logoFade,
-                                        child: Transform.scale(
-                                          scale: 1.0 - 0.03 * logoFade,
-                                          child: CustomPaint(
-                                            size:
-                                                const Size(132, 104),
-                                            painter: _VdMarcaPainter(
-                                                tracoV, revelado),
-                                          ),
-                                        ),
-                                      ),
-                                      if (logoFade > 0)
-                                        Opacity(
-                                          opacity: logoFade,
-                                          child: Transform.scale(
-                                            scale:
-                                                1.04 - 0.04 * logoFade,
-                                            child: Image.asset(
-                                              'assets/icon.png',
-                                              width: 100,
-                                              height: 100,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            Opacity(
-                              opacity: titulo,
-                              child: Transform.translate(
-                                offset: Offset(
-                                    0,
-                                    _reduced
-                                        ? 0
-                                        : 4 * (1.0 - titulo)),
-                                child: const Text(
-                                  'Virtux Desk',
-                                  style: TextStyle(
-                                    fontFamily: MyTheme.vdFontFamily,
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    color: MyTheme.vdTextOnDark,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Opacity(
-                              opacity: rodape,
-                              child: AnimatedBuilder(
-                                animation: _indicadorCurved,
-                                builder: (context, _) => CustomPaint(
-                                  size: const Size(56, 12),
-                                  painter: _VdIndicadorPainter(
-                                      _indicadorCurved.value,
-                                      _status != _VdSplashStatus.erro),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Opacity(
-                              opacity: rodape,
-                              // Fixed-height slot: the error
-                              // state never shifts the layout.
+                      AnimatedBuilder(
+                        animation: Listenable.merge([_icone, _traco]),
+                        builder: (context, _) {
+                          final revelado =
+                              ((_traco.value - 0.55) / 0.45)
+                                  .clamp(0.0, 1.0);
+                          // In the last stretch of the trace the
+                          // drawn scene crossfades into the
+                          // official raster mark: at rest, the
+                          // brand frame of the splash is
+                          // assets/icon.png (the official file),
+                          // not the drawing.
+                          final logoFade =
+                              ((_traco.value - 0.8) / 0.2)
+                                  .clamp(0.0, 1.0);
+                          return Opacity(
+                            opacity: _icone.value,
+                            child: Transform.translate(
+                              offset: Offset(
+                                  0,
+                                  _reduced
+                                      ? 0
+                                      : 8 * (1.0 - _icone.value)),
                               child: SizedBox(
-                                height: 96,
-                                child: Align(
-                                  alignment: Alignment.topCenter,
-                                  child: AnimatedSwitcher(
-                                    duration: _crossfadeDur,
-                                    transitionBuilder:
-                                        (child, anim) =>
-                                            FadeTransition(
-                                      opacity: anim,
-                                      child: Transform.translate(
-                                        offset: Offset(
-                                            0,
-                                            _reduced
-                                                ? 0
-                                                : 3 *
-                                                    (1.0 -
-                                                        anim.value)),
-                                        child: child,
+                                width: 132,
+                                height: 104,
+                                child: Stack(
+                                  children: [
+                                    Opacity(
+                                      opacity: 1.0 - logoFade,
+                                      child: CustomPaint(
+                                        size:
+                                            const Size(132, 104),
+                                        painter: _VdMarcaPainter(
+                                            _traco.value, revelado),
                                       ),
                                     ),
-                                    child: _statusWidget(),
-                                  ),
+                                    if (logoFade > 0)
+                                      Center(
+                                        child: Opacity(
+                                          opacity: logoFade,
+                                          child: Image.asset(
+                                            'assets/icon.png',
+                                            width: 104,
+                                            height: 104,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
-                          ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Virtux Desk',
+                        style: TextStyle(
+                          fontFamily: MyTheme.vdFontFamily,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: MyTheme.vdTextOnDark,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      AnimatedBuilder(
+                        animation: _pontos,
+                        builder: (context, _) => CustomPaint(
+                          size: const Size(44, 12),
+                          painter: _VdPontosPainter(
+                              _pontos.value, _traco.value >= 1.0),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height:
+                            _status == _VdSplashStatus.erro ? 84 : 24,
+                        child: Center(
+                          child: AnimatedSwitcher(
+                            duration: _crossfadeDur,
+                            transitionBuilder: (child, anim) =>
+                                FadeTransition(
+                                    opacity: anim, child: child),
+                            child: _statusWidget(),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
               );
-              // Exit: the curtain lifts - the whole layer
-              // fades on the ease-in curve and drifts up,
-              // revealing the home already rendered beneath.
               return Opacity(
-                opacity: (1.0 - s).clamp(0.0, 1.0),
-                child: Transform.translate(
-                  offset: Offset(0, _reduced ? 0 : -14 * s),
-                  child: Transform.scale(
-                    scale: _reduced ? 1.0 : 1.0 - 0.006 * s,
-                    child: camada,
-                  ),
+                opacity: opacidade.clamp(0.0, 1.0),
+                child: Transform.scale(
+                  scale:
+                      _reduced ? 1.0 : escalaEntrada * escalaSaida,
+                  child: conteudo,
                 ),
               );
             },
@@ -539,14 +445,13 @@ class _VdSplashGateState extends State<VdSplashGate>
 }
 
 /// The brand mark as a vector scene: a monitor whose contour
-/// is traced by the lime line (clockwise, [progresso] on the
-/// eased trace), with the "V" revealed as the trace completes
-/// and a small cursor at the lower right of the screen. This
-/// scene exists only so the splash can animate the contour,
-/// which a raster cannot do: as the trace completes, the
-/// scene crossfades into the official raster mark
-/// (assets/icon.png), which is the resting brand frame of
-/// the splash.
+/// is traced by the lime line (clockwise, [progresso]), with
+/// the "V" revealed as the trace completes and a small cursor
+/// at the lower right of the screen. This scene exists only
+/// so the splash can animate the contour, which a raster
+/// cannot do: as the trace completes, the scene crossfades
+/// into the official raster mark (assets/icon.png), which
+/// is the resting brand frame of the splash.
 class _VdMarcaPainter extends CustomPainter {
   final double progresso;
   final double revelado;
@@ -559,34 +464,27 @@ class _VdMarcaPainter extends CustomPainter {
       const Rect.fromLTWH(14, 8, 104, 72),
       const Radius.circular(10),
     );
-    // Screen fill and the base contour, kept faint so the
-    // travelling lime line reads as light on the contour.
+    // Screen fill and the base contour.
     canvas.drawRRect(
       monitor,
-      Paint()..color = MyTheme.vdPetrolDeep.withOpacity(0.45),
+      Paint()..color = MyTheme.vdPetrolDeep.withOpacity(0.6),
     );
     canvas.drawRRect(
       monitor,
       Paint()
-        ..color = MyTheme.vdPetrolLight.withOpacity(0.32)
+        ..color = MyTheme.vdPetrolLight.withOpacity(0.45)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
     // Stand: neck and base.
     final apoio = Paint()
-      ..color = MyTheme.vdPetrolLight.withOpacity(0.32)
+      ..color = MyTheme.vdPetrolLight.withOpacity(0.45)
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(const Offset(66, 84), const Offset(66, 92), apoio);
     canvas.drawLine(const Offset(48, 95), const Offset(84, 95), apoio);
-    // The "V", revealed by the trace with a slight settle
-    // scale around the center of the screen.
+    // The "V", revealed by the trace.
     if (revelado > 0) {
-      canvas.save();
-      canvas.translate(66, 44);
-      final esc = 0.96 + 0.04 * revelado;
-      canvas.scale(esc, esc);
-      canvas.translate(-66, -44);
       final v = Path()
         ..moveTo(46, 28)
         ..lineTo(66, 58)
@@ -614,7 +512,6 @@ class _VdMarcaPainter extends CustomPainter {
         Paint()
           ..color = MyTheme.vdTextOnDark.withOpacity(revelado),
       );
-      canvas.restore();
     }
     // The lime trace over the monitor contour, clockwise.
     if (progresso > 0) {
@@ -622,7 +519,7 @@ class _VdMarcaPainter extends CustomPainter {
       final traco = Paint()
         ..color = MyTheme.vdLime
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5
+        ..strokeWidth = 2
         ..strokeCap = StrokeCap.round;
       for (final metric in contorno.computeMetrics()) {
         canvas.drawPath(
@@ -639,49 +536,37 @@ class _VdMarcaPainter extends CustomPainter {
       oldDelegate.revelado != revelado;
 }
 
-/// One thin track with a lime segment sweeping through it:
-/// the indeterminate indicator of the splash (no measurable
-/// progress, no percentage). The segment eases in and out
-/// across the track and back, in the restrained language of
-/// the reference utilities - no bouncing dots, no glow.
-class _VdIndicadorPainter extends CustomPainter {
+/// Two fixed nodes 32 px apart and two luminous dots
+/// travelling between them: the indeterminate indicator of
+/// the splash (no measurable progress, no percentage).
+class _VdPontosPainter extends CustomPainter {
   final double t;
   final bool ativo;
 
-  _VdIndicadorPainter(this.t, this.ativo);
+  _VdPontosPainter(this.t, this.ativo);
 
   @override
   void paint(Canvas canvas, Size size) {
     const y = 6.0;
-    const x0 = 2.0;
-    const largura = 52.0;
-    const seg = 20.0;
-    final trilho = RRect.fromRectAndRadius(
-      Rect.fromLTWH(x0, y - 1.5, largura, 3),
-      const Radius.circular(1.5),
-    );
-    canvas.drawRRect(
-      trilho,
-      Paint()..color = MyTheme.vdPetrolLight.withOpacity(0.85),
-    );
+    const x0 = 6.0;
+    const x1 = 38.0; // 32 px of travel between the nodes.
+    final no = Paint()..color = MyTheme.vdPetrolLight;
+    canvas.drawCircle(const Offset(x0, y), 3, no);
+    canvas.drawCircle(const Offset(x1, y), 3, no);
     if (!ativo) {
       return;
     }
-    final x = x0 - seg + (largura + seg) * t;
-    final segmento = RRect.fromRectAndRadius(
-      Rect.fromLTWH(x, y - 1.5, seg, 3),
-      const Radius.circular(1.5),
-    );
-    canvas.save();
-    canvas.clipRRect(trilho);
-    canvas.drawRRect(
-      segmento,
-      Paint()..color = MyTheme.vdLime,
-    );
-    canvas.restore();
+    final brilho = Paint()..color = MyTheme.vdLime.withOpacity(0.25);
+    final ponto = Paint()..color = MyTheme.vdLime;
+    final xa = x0 + (x1 - x0) * t;
+    final xb = x1 - (x1 - x0) * t;
+    canvas.drawCircle(Offset(xa, y), 5, brilho);
+    canvas.drawCircle(Offset(xb, y), 5, brilho);
+    canvas.drawCircle(Offset(xa, y), 2.5, ponto);
+    canvas.drawCircle(Offset(xb, y), 2.5, ponto);
   }
 
   @override
-  bool shouldRepaint(_VdIndicadorPainter oldDelegate) =>
+  bool shouldRepaint(_VdPontosPainter oldDelegate) =>
       oldDelegate.t != t || oldDelegate.ativo != ativo;
 }
