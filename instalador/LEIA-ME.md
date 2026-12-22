@@ -47,6 +47,29 @@ motor e regra de firewall pro executável.
 4. **Conclusão** — página final com a ação clara de abrir o
    Virtux Desk agora (`[Run]` postinstall) ou só fechar.
 
+## Fluxo automatizado (GitHub Actions)
+
+O workflow `.github/workflows/build-instalador.yml` (dispatch
+manual) faz o mesmo caminho sem montar nada na mão:
+
+1. Recebe o input `release_tag`: a tag da release que tem os
+   binários da build do app (o asset `rustdesk-*-x86_64.msi`,
+   padrão conferido na release publicada da master,
+   `rustdesk-1.5.5-x86_64.msi`).
+2. Extrai o `.msi` por instalação administrativa
+   (`msiexec /a`): o MSI do fork é gerado a partir da pasta
+   solta do app, então a extração devolve essa mesma árvore.
+   A pasta do `rustdesk.exe` extraído vira
+   `pacote-final\VirtuxDesk\` (com conferência de
+   `rustdesk.exe`, `librustdesk.dll` e `data\`).
+3. Instala o Inno Setup 6 (Chocolatey) e compila este script
+   com o ISCC.
+4. Publica o `VirtuxDesk-Setup.exe` como artefato da run e
+   como asset da release do input `setup_tag` (padrão:
+   `setup-design-rea`).
+
+O fluxo manual acima continua valendo pra compilar localmente.
+
 ## Desinstalação
 
 - `usUninstall` (antes dos arquivos saírem): roda
@@ -76,8 +99,13 @@ Registrados também no `DESIGN-APLICADO.md` (raiz do repo):
 
 - O assistente não aceita tema de cores próprio: o chrome
   claro é do Inno. A marca entra pelo ícone do Setup
-  (`res\icon.ico`), pela imagem pequena das páginas internas
-  (`branding\01-icone-app.png`) e pelos textos.
+  (`branding\virtux-desk.ico`, o `.ico` oficial da marca — o
+  mesmo arquivo, byte a byte, de `res\icon.ico` e do
+  `app_icon.ico` gravado no executável do app), pela imagem
+  pequena das páginas internas (`branding\01-icone-app.png`)
+  e pelos textos. O arquivo sai como `VirtuxDesk-Setup.exe`,
+  com o VersionInfo completo da Virtux Desk (produto, empresa
+  e descrição) nas propriedades do arquivo.
 - Não há imagem lateral do assistente (`WizardImageFile`): a
   arte oficial disponível é horizontal/quadrada e ficaria
   distorcida no espaço vertical do Inno. Só a imagem pequena
