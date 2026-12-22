@@ -496,14 +496,21 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
 
   @override
   Widget build(BuildContext context) {
+    // Virtux Desk (redesign da Home, 22/12/2026): o card de
+    // conexao sai do gradiente petroleo e vira superficie do
+    // tema (elevada no escuro, branca no claro) com borda no
+    // token, igual ao card Seu Dispositivo.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? MyTheme.vdTextOnDark : MyTheme.vdTextDark;
+    final secondaryColor =
+        isDark ? MyTheme.vdTextSecondaryOnDark : MyTheme.vdTextSecondary;
     return Container(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [MyTheme.vdPetrol, MyTheme.vdPetrolDeep],
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? MyTheme.vdSurfaceElevated : MyTheme.vdSurface,
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        border: Border.all(
+          color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
         ),
       ),
       child: Column(
@@ -514,9 +521,9 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
               Expanded(
                 child: Text(
                   translate('New Connection'),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
+                  style: TextStyle(
+                    color: titleColor,
+                    fontSize: 17,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -527,22 +534,26 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                 child: Icon(
                   Icons.help_outline_outlined,
                   size: 16,
-                  color: Colors.white.withOpacity(0.6),
+                  color: secondaryColor,
                 ),
               ),
             ],
           ).marginOnly(bottom: 14),
-          Text(
-            translate('Remote ID'),
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.75),
-              fontSize: 13,
-            ),
-          ).marginOnly(bottom: 6),
-          Container(
+          // Campo unico de conexao: busca por ID, nome e
+          // dispositivos conhecidos (o autocomplete sobre
+          // AllPeersLoader que ja existia) e conecta. Sem o
+          // rotulo separado de antes: o icone de busca e o
+          // placeholder dizem o que o campo faz.
+          Obx(() => Container(
             decoration: BoxDecoration(
-              color: MyTheme.vdSurface,
-              borderRadius: BorderRadius.circular(10),
+              color: isDark ? MyTheme.vdDarkSurface : MyTheme.vdContentBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _idInputFocused.value
+                    ? (isDark ? MyTheme.vdLime : MyTheme.vdPetrol)
+                    : (isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder),
+                width: _idInputFocused.value ? 1.5 : 1,
+              ),
             ),
             child: RawAutocomplete<Peer>(
               optionsBuilder: (TextEditingValue textEditingValue) {
@@ -607,18 +618,23 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                       enableSuggestions: false,
                       keyboardType: TextInputType.visiblePassword,
                       focusNode: fieldFocusNode,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: MyTheme.vdFontFamily,
-                        fontFeatures: [FontFeature('tnum')],
-                        fontSize: 22,
+                        fontFeatures: const [FontFeature('tnum')],
+                        fontSize: 18,
                         height: 1.4,
-                        color: MyTheme.vdTextDark,
+                        color: titleColor,
                       ),
                       maxLines: 1,
-                      cursorColor: MyTheme.vdTextDark,
+                      cursorColor: titleColor,
                       decoration: InputDecoration(
                           filled: false,
                           counterText: '',
+                          prefixIcon: Icon(
+                            Icons.search_outlined,
+                            size: 20,
+                            color: secondaryColor,
+                          ),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
@@ -631,17 +647,13 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                                 if (value.text.isNotEmpty)
                                   IconButton(
                                     icon: Icon(Icons.close,
-                                        size: 20,
-                                        color: MyTheme.vdTextDark
-                                            .withOpacity(0.55)),
+                                        size: 20, color: secondaryColor),
                                     tooltip: translate('Clear'),
                                     onPressed: _clearRemoteId,
                                   ),
                                 IconButton(
                                   icon: Icon(Icons.content_paste,
-                                      size: 20,
-                                      color: MyTheme.vdTextDark
-                                          .withOpacity(0.55)),
+                                      size: 20, color: secondaryColor),
                                   tooltip: translate('Paste'),
                                   onPressed: _pasteRemoteId,
                                 ),
@@ -650,13 +662,14 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                           ),
                           hintText: _idInputFocused.value
                               ? null
-                              : translate('Enter the device ID'),
+                              : translate(
+                                  'Connect by ID, name or known device'),
                           hintStyle: TextStyle(
-                            color: MyTheme.vdTextDark.withOpacity(0.4),
-                            fontSize: 17,
+                            color: secondaryColor,
+                            fontSize: 15,
                           ),
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 15, vertical: 13)),
+                              horizontal: 16, vertical: 12)),
                       controller: fieldTextEditingController,
                       inputFormatters: [IDTextInputFormatter()],
                       onChanged: (v) {
@@ -700,7 +713,7 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                         ],
                       ),
                       child: ClipRRect(
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.circular(12),
                           child: Material(
                             elevation: 4,
                             child: ConstrainedBox(
@@ -735,13 +748,13 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                 );
               },
             ),
-          ),
+          )),
           const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
                 child: SizedBox(
-                  height: 46,
+                  height: 48,
                   child: ElevatedButton(
                     // Virtux Desk premium: subtle hover/press feedback
                     // on the lime; the button animates the color change
@@ -763,8 +776,8 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                       shape: const MaterialStatePropertyAll(
                         RoundedRectangleBorder(
                           borderRadius: BorderRadius.only(
-                            topLeft: Radius.circular(10),
-                            bottomLeft: Radius.circular(10),
+                            topLeft: Radius.circular(12),
+                            bottomLeft: Radius.circular(12),
                           ),
                         ),
                       ),
@@ -790,7 +803,7 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                 ),
               ),
               Container(
-                height: 46,
+                height: 48,
                 width: 44,
                 decoration: BoxDecoration(
                   color: MyTheme.vdLime,
@@ -801,11 +814,15 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                     ),
                   ),
                   borderRadius: const BorderRadius.only(
-                    topRight: Radius.circular(10),
-                    bottomRight: Radius.circular(10),
+                    topRight: Radius.circular(12),
+                    bottomRight: Radius.circular(12),
                   ),
                 ),
                 child: InkWell(
+                  borderRadius: const BorderRadius.only(
+                    topRight: Radius.circular(12),
+                    bottomRight: Radius.circular(12),
+                  ),
                   onTapDown: (e) {
                     _menuOffset = e.globalPosition;
                   },
