@@ -724,7 +724,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     isDark ? Theme.of(context).cardColor : MyTheme.vdSurface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isDark ? Colors.white12 : MyTheme.vdBorder,
+                  color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
                 ),
               ),
               padding: EdgeInsets.all(20),
