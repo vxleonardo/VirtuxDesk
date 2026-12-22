@@ -4204,14 +4204,17 @@ class _LogoState extends State<_Logo> {
 Widget loadLogo() => const _Logo();
 
 Widget loadIcon(double size) {
+  // Virtux Desk: the only brand mark exhibited here is the
+  // official raster icon (assets/icon.png, the same file as
+  // branding/01-icone-app.png). The vector approximation that
+  // used to be the fallback (assets/icon.svg) was retired
+  // from the brand path by the owner (22/12/2026): if the
+  // official PNG cannot load, no substitute mark is shown.
   return Image.asset('assets/icon.png',
       width: size,
       height: size,
-      errorBuilder: (ctx, error, stackTrace) => SvgPicture.asset(
-            'assets/icon.svg',
-            width: size,
-            height: size,
-          ));
+      errorBuilder: (ctx, error, stackTrace) =>
+          SizedBox(width: size, height: size));
 }
 
 var imcomingOnlyHomeSize = Size(280, 300);
