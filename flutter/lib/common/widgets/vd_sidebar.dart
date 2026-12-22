@@ -4,6 +4,8 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
 
+import 'login.dart';
+
 /// Section indexes understood by [VdSidebar]. Home, devices and favorites
 /// are sections of the desktop home page; settings is its own page.
 class VdSection {
@@ -19,11 +21,13 @@ class VdSection {
 /// page (ETAPA 02 consolidation; in round 3 the sidebar only existed as a
 /// private builder inside the home page).
 ///
-/// The item of the current page/section is highlighted with
-/// [MyTheme.vdPetrolLight] and a lime dot. The footer shows the real
-/// service status from [stateGlobal.svcStatus], combined with the
-/// 'stop-service' flag registered by the home page. In collapsed mode the
-/// sidebar shrinks to an icon rail with tooltips.
+/// The item of the current page/section is highlighted with a
+/// single signal: a translucent white background (no second
+/// marker). The footer shows the account/login item and, below
+/// it, the real service status from [stateGlobal.svcStatus],
+/// combined with the 'stop-service' flag registered by the
+/// home page. In collapsed mode the sidebar shrinks to an
+/// icon rail with tooltips.
 class VdSidebar extends StatelessWidget {
   /// One of the [VdSection] values: the section/page currently shown.
   final int selectedIndex;
@@ -52,7 +56,7 @@ class VdSidebar extends StatelessWidget {
   }) : super(key: key);
 
   /// Width of the expanded sidebar.
-  static const double expandedWidth = 232;
+  static const double expandedWidth = 208;
 
   /// Width of the collapsed icon rail.
   static const double collapsedWidth = 64;
@@ -93,12 +97,10 @@ class VdSidebar extends StatelessWidget {
         : const Duration(milliseconds: 150);
     return Container(
       width: collapsed ? collapsedWidth : expandedWidth,
+      // Virtux Desk (redesign da Home, 22/12/2026): sidebar em
+      // petroleo solido #012933, sem gradiente.
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [MyTheme.vdPetrol, MyTheme.vdPetrolDeep],
-        ),
+        color: MyTheme.vdPetrol,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,6 +142,7 @@ class VdSidebar extends StatelessWidget {
             onTap: onSettingsTap,
           ),
           const Spacer(),
+          _buildAccountFooter(context),
           if (showStatusFooter) _buildStatusFooter(),
         ],
       ),
@@ -180,6 +183,11 @@ class VdSidebar extends StatelessWidget {
     Duration animDuration = const Duration(milliseconds: 150),
   }) {
     final selected = selectedIndex == index;
+    // Virtux Desk (redesign da Home, 22/12/2026): selecao com
+    // um sinal so (fundo branco translucido), hover no token
+    // vdHoverOnDark e curva easeOutExpo do documento de
+    // direcao visual.
+    const selectionCurve = Cubic(0.16, 1, 0.3, 1);
     if (collapsed) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -188,31 +196,18 @@ class VdSidebar extends StatelessWidget {
           waitDuration: const Duration(milliseconds: 350),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
-            hoverColor: Colors.white.withOpacity(0.05),
+            hoverColor: MyTheme.vdHoverOnDark,
             onTap: onTap,
             child: AnimatedContainer(
               duration: animDuration,
-              curve: Curves.easeOut,
+              curve: selectionCurve,
               height: 44,
               decoration: BoxDecoration(
-                color: selected ? MyTheme.vdPetrolLight : null,
+                color: selected ? Colors.white.withOpacity(0.10) : null,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 21, color: Colors.white),
-                  if (selected)
-                    Container(
-                      width: 5,
-                      height: 5,
-                      margin: const EdgeInsets.only(top: 3),
-                      decoration: const BoxDecoration(
-                        color: MyTheme.vdLime,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                ],
+              child: Center(
+                child: Icon(icon, size: 21, color: Colors.white),
               ),
             ),
           ),
@@ -223,28 +218,19 @@ class VdSidebar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        hoverColor: Colors.white.withOpacity(0.05),
+        hoverColor: MyTheme.vdHoverOnDark,
         onTap: onTap,
         child: AnimatedContainer(
           duration: animDuration,
-          curve: Curves.easeOut,
+          curve: selectionCurve,
           height: 44,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: selected ? MyTheme.vdPetrolLight : null,
+            color: selected ? Colors.white.withOpacity(0.10) : null,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             children: [
-              if (selected)
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: const BoxDecoration(
-                    color: MyTheme.vdLime,
-                    shape: BoxShape.circle,
-                  ),
-                ).marginOnly(right: 10),
               Icon(icon, size: 21, color: Colors.white),
               const SizedBox(width: 12),
               Text(
@@ -260,6 +246,102 @@ class VdSidebar extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Account/login item in the footer, mirroring the account
+  /// section of the settings page: logged out it offers
+  /// 'Sign in' (opens the existing [loginDialog]); logged in
+  /// it shows the user name and a small menu with 'Logout'
+  /// (the existing [logOutConfirmDialog]).
+  Widget _buildAccountFooter(BuildContext context) {
+    final userModel = gFFI.userModel;
+    return Obx(() {
+      final loggedIn = userModel.isLogin;
+      final label = loggedIn
+          ? userModel.displayNameOrUserName
+          : translate('Sign in');
+      final icon = loggedIn ? Icons.person_outline : Icons.login_outlined;
+      if (collapsed) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          child: Tooltip(
+            message: label,
+            waitDuration: const Duration(milliseconds: 350),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              hoverColor: MyTheme.vdHoverOnDark,
+              onTap: () => _onAccountTap(context),
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
+                child: Icon(icon, size: 21, color: Colors.white),
+              ),
+            ),
+          ),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        child: Builder(
+          builder: (itemContext) => InkWell(
+            borderRadius: BorderRadius.circular(10),
+            hoverColor: MyTheme.vdHoverOnDark,
+            onTap: () => _onAccountTap(itemContext),
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Icon(icon, size: 21, color: Colors.white),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  if (loggedIn)
+                    const Icon(Icons.more_horiz,
+                        size: 18, color: Colors.white54),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  void _onAccountTap(BuildContext context) {
+    if (!gFFI.userModel.isLogin) {
+      loginDialog();
+      return;
+    }
+    final box = context.findRenderObject() as RenderBox;
+    final offset = box.localToGlobal(Offset.zero);
+    final position = RelativeRect.fromLTRB(
+        offset.dx, offset.dy, offset.dx + box.size.width, offset.dy);
+    showMenu<String>(
+      context: context,
+      position: position,
+      items: [
+        PopupMenuItem<String>(
+          enabled: false,
+          child: Text(gFFI.userModel.accountLabelWithHandle),
+        ),
+        PopupMenuItem<String>(
+          value: 'logout',
+          child: Text(translate('Logout')),
+        ),
+      ],
+    ).then((value) {
+      if (value == 'logout') logOutConfirmDialog();
+    });
   }
 
   Widget _buildStatusFooter() {
@@ -316,7 +398,7 @@ class VdSidebar extends StatelessWidget {
                       _statusText(),
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 13.5,
+                        fontSize: 13,
                       ),
                     ),
                   ),
