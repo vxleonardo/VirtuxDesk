@@ -557,3 +557,109 @@ em paralelo na mesma branch (`16b0050c` splash premium,
 splash reformulada preservando o trabalho dela (incl. o token
 `vdErrorOnDark`): o arquivo final `vd_splash.dart` é
 reformulação + contraste + gate estável (commit `989b38db`).
+
+## Reformulação visual pós-teste (22/12/2026)
+
+Reprovação do dono no teste real: abertura "parecendo Windows
+XP", letras sumindo no tema escuro e janela abrindo no canto.
+Três temas, um commit por tema, sem remover nenhuma função.
+
+### Referências estudadas (tema 1)
+
+- **Linear**: contenção; motion de 200–300 ms; curva-assinatura
+  `cubic-bezier(0.16, 1, 0.3, 1)` (easeOutExpo); movimento só
+  quando comunica algo.
+- **Raycast e utilitários desktop premium**: ease-out nas
+  entradas, ease-in nas saídas ("instant-but-smooth");
+  profundidade por camadas de fundo, não por decoração.
+- **AnyDesk / TeamViewer**: abrem direto na janela funcional,
+  sem cerimônia — a splash é uma cortina sobre a home já
+  montada, não uma tela de loading separada.
+- **Guias de splash**: casar com a primeira tela real, um único
+  beat de marca, nenhum indicador de progresso falso. O piso de
+  1,8 s e o teto de 3,2 s definidos pelo dono permanecem.
+
+### Tema 1 — Splash premium (commit `16b0050c`)
+
+`flutter/lib/common/widgets/vd_splash.dart` reescrito:
+
+- Entrada escalonada na curva expo: fundo em 140 ms, marca sobe
+  10 px em 380 ms, título, status.
+- Traço do contorno em 900 ms `easeInOutCubic`, linha de 2,5 px
+  sobre contorno base mais fraco; brilho radial petróleo atrás
+  da marca (profundidade por camada, sem cor nova).
+- Crossfade pra logo oficial com contra-escala (desenho
+  1→0,97; PNG 1,04→1, 100 px): o frame de repouso é o arquivo
+  oficial, nunca o desenho.
+- Indicador novo: linha fina com segmento lima varrendo
+  (sweep), no lugar dos dois pontos saltitantes. Sem
+  porcentagem: nada aqui tem progresso mensurável.
+- Slot de status com altura fixa de 96 px: o estado de erro
+  (mensagem + ações) não desloca o layout.
+- Saída: cortina que sobe, 300 ms ease-in, deriva de 14 px +
+  fade, revelando a home já renderizada embaixo.
+- Integração com a 2ª rodada de correções: o gate NÃO troca a
+  raiz da árvore ao concluir (Stack mantida, filho no slot 0) —
+  o fix estrutural da reinvestigação (`2372c8c8`, `989b38db`,
+  `1c4ee0ed`) está preservado nesta reformulação. Era ele a
+  causa real de "Configurações não abre": a remontagem do
+  `DesktopTabPage` apagava o registro vivo do controller.
+
+### Tema 2 — Contraste WCAG (commit `3265753c`)
+
+Auditoria calculada (WCAG 2.x) de todos os textos dos temas
+escuro e claro nas telas principais (home, configurações,
+dispositivos, sessão). Alvo AA: 4,5:1 texto normal, 3:1 texto
+grande/ícone. Identidade das cores preservada; mudaram valores
+e opacidades pontuais.
+
+| Elemento | Antes | Depois |
+|---|---|---|
+| Hint/placeholder no escuro (vdTextOnDark 45%) | 3,92–4,19:1 | 62% → 5,74–6,34:1 |
+| Texto desabilitado no escuro (38%) | 3,21–3,38:1 | 58% → 5,21–5,73:1 |
+| vdTextSecondary #5A6C83 sobre fundos escuros | 2,65–3,09:1 | textTheme escuro declara cor explícita (vdTextOnDark); secundário no escuro não usa mais esse token |
+| Accent #016A7E sobre escuro | 2,28–2,66:1 | novo `vdAccentOnDark` #4FB3C4 → 5,82:1 |
+| labelLarge escuro (accent 80%) | 1,72–1,89:1 | vdAccentOnDark sólido; no claro, accent sólido |
+| textTheme escuro sem cores declaradas | cor indefinida nas cadeias `?.color` | cores explícitas em todo o textTheme escuro |
+| vdError #DC4545 | 3,38–3,94:1 (escuro), 3,83–4,22:1 (claro) | #C23333 → 5,08:1 no claro; novo `vdErrorOnDark` #F28B82 → 5,96–6,96:1 no escuro; helper `MyTheme.vdErrorTextOf(context)` |
+| vdWarn #D99B24 no claro | 2,20–2,42:1 | #B57E14 → 3,25:1 (claro), 4,36:1 (escuro) — uso como ícone/gráfico |
+| Desabilitado no claro (vdTextSecondary 38%) | 1,67:1 | vdTextDark 65% → 4,98:1 |
+| Não selecionado no claro (55%) | 2,16:1 | 85% → 3,67:1 (texto grande de aba) |
+
+Telas corrigidas no uso: settings (muted do cartão Network
+white38→white60; erros via `vdErrorTextOf`), home (opacidades
+0.5→0.65 em engrenagem, rótulos "ID" e "One-time Password",
+more_vert), peer_card (greyStyle 0.6→0.7, nota white38→white70),
+server_page e remote_toolbar (erro theme-aware).
+
+Trade-off registrado: o vdError como ponto gráfico de estado
+no escuro fica ~2,6:1, sempre acompanhado de rótulo de texto
+legível ao lado — nunca é a única sinalização.
+
+### Tema 3 — Janela centralizada (commit `747ef790`)
+
+- Causa: `flutter/windows/runner/main.cpp` criava a janela na
+  work area + (10, 10) e exibia na hora; a restauração em Dart
+  aceitava interseção de só 10×10 px como "visível", então uma
+  posição salva no canto (ou num monitor desconectado) vencia
+  pra sempre.
+- `main.cpp`: a janela principal é CRIADA centralizada na work
+  area do monitor principal (CM e install seguem como estavam).
+  O primeiro frame, a splash, já nasce no centro.
+- `common.dart` (`_adjustRestoreMainWindowOffset`): a posição
+  salva só vale com interseção ≥100×100 E o canto superior
+  esquerdo (barra de título) dentro de uma tela conectada;
+  senão retorna null e o Dart centraliza. Sem posição salva, o
+  Dart já centralizava — agora o nativo concorda.
+
+### Conferência visual pendente (máquina real)
+
+Nada disto foi compilado nesta VM (sem toolchain). Depende do
+próximo Setup instalado no PC do dono:
+
+- Splash: fluidez das curvas, sweep e cortina de saída em
+  monitor comum; tempo percebido dentro do piso/teto.
+- Contraste: legibilidade real dos textos secundários no tema
+  escuro e dos novos vdError/vdWarn nos dois temas.
+- Janela: primeira abertura sem posição salva (instalaçao
+  limpa) e restauração com o segundo monitor desconectado.
