@@ -1086,11 +1086,15 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           collapsed: collapsed,
           showStatusFooter: !bind.isOutgoingOnly(),
           onSectionTap: _vdSelectSection,
-          onSettingsTap: () {
-            if (DesktopSettingPage.tabKeys.isNotEmpty) {
-              DesktopSettingPage.switch2page(DesktopSettingPage.tabKeys[0]);
-            }
-          },
+          // Virtux Desk (correcao 22/12/2026): open Settings through
+          // the same direct entry as the tab-bar gear and the popup
+          // menu. The previous indirection through
+          // DesktopSettingPage.switch2page(tabKeys[0]) depended on
+          // the settings page's internal GetX registrations and
+          // swallowed every failure silently (try/catch +
+          // debugPrint only), which could leave this item dead:
+          // the tap did nothing and no error was ever shown.
+          onSettingsTap: DesktopTabPage.onAddSetting,
         ),
         Expanded(child: _buildVdContent(context)),
       ],

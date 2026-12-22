@@ -452,8 +452,18 @@ class _General extends StatefulWidget {
 }
 
 class _GeneralState extends State<_General> {
-  final RxBool serviceStop =
-      isWeb ? RxBool(false) : Get.find<RxBool>(tag: 'stop-service');
+  // Virtux Desk (correcao 22/12/2026): the home page registers the
+  // 'stop-service' RxBool in its initState, but a bare Get.find
+  // here throws when that registration is missing (e.g. the home
+  // state was recreated), killing the whole Settings page on
+  // open. Fall back to a local RxBool with the same initial
+  // value the home uses (false) - the same defensive pattern as
+  // VdSidebar._svcStopped.
+  final RxBool serviceStop = isWeb
+      ? RxBool(false)
+      : (Get.isRegistered<RxBool>(tag: 'stop-service')
+          ? Get.find<RxBool>(tag: 'stop-service')
+          : RxBool(false));
   RxBool serviceBtnEnabled = true.obs;
   final GlobalKey _minToolbarOptionKey = GlobalKey();
 
