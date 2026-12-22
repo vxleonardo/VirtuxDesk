@@ -84,7 +84,23 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
   @override
   void dispose() {
     // HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
-    Get.delete<DesktopTabController>();
+    // Virtux Desk (reinvestigacao 22/12/2026): only remove
+    // the registration if it still points to THIS state's
+    // controller. If the page was remounted (a parent
+    // rebuilt the tree with a new DesktopTabPage), the
+    // newer state's constructor already registered its own
+    // controller before this dispose runs; deleting by type
+    // would remove the LIVE registration, and every
+    // Get.find<DesktopTabController>() caller - all the
+    // Settings entries go through DesktopTabPage.onAddSetting
+    // - would fail silently for the rest of the session.
+    if (Get.isRegistered<DesktopTabController>()) {
+      try {
+        if (identical(Get.find<DesktopTabController>(), tabController)) {
+          Get.delete<DesktopTabController>();
+        }
+      } catch (_) {}
+    }
 
     super.dispose();
   }
