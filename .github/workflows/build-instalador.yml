@@ -73,6 +73,9 @@ jobs:
       - name: Instalar o Inno Setup 6
         shell: pwsh
         run: |
+          # O .iss usa diretivas do Inno 6.6+ (WizardStyle
+          # dark) e 6.7.1+ (WizardBackColor): o Chocolatey
+          # instala a versao atual do pacote, que atende.
           choco install innosetup --no-progress -y
           if ($LASTEXITCODE -ne 0) { throw "A instalacao do Inno Setup pelo Chocolatey falhou." }
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
@@ -82,7 +85,13 @@ jobs:
       - name: Compilar o instalador
         shell: pwsh
         run: |
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "instalador\virtux-desk.iss"
+          # O tamanho real do pacote entra no .iss como
+          # TamanhoPacoteMB (espaco necessario da etapa de
+          # opcoes e a conferencia de espaco livre).
+          $bytes = (Get-ChildItem "pacote-final\VirtuxDesk" -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          $mb = [math]::Max(1, [math]::Ceiling($bytes / 1MB))
+          Write-Host "Tamanho do pacote: $mb MB"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DTamanhoPacoteMB=$mb" "instalador\virtux-desk.iss"
           if ($LASTEXITCODE -ne 0) { throw "O ISCC falhou com o codigo $LASTEXITCODE." }
           $setup = Get-Item "saida-instalador\VirtuxDesk-Setup.exe"
           Write-Host "Gerado: $($setup.FullName) ($($setup.Length) bytes)"
