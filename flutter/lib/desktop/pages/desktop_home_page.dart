@@ -52,7 +52,9 @@ class DesktopHomePage extends StatefulWidget {
   State<DesktopHomePage> createState() => _DesktopHomePageState();
 }
 
-const borderColor = Color(0xFF2F65BA);
+// Virtux Desk (design REA): the shared border color is the vd
+// border token; the old value was the RustDesk blue #2F65BA.
+const borderColor = MyTheme.vdBorder;
 
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
