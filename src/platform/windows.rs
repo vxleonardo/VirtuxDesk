@@ -1422,6 +1422,24 @@ fn get_reg_of_hkcr(subkey: &str, name: &str) -> Option<String> {
     None
 }
 
+/// File name of the application binary inside the install folder.
+///
+/// The Virtux Desk packaging keeps the binary file named
+/// `rustdesk.exe` (branding/BRANDING.md), while the install
+/// identifier ([`crate::get_app_name`]) is `VirtuxDesk`. The
+/// identifier names the service, the registry keys and the
+/// config folders; it is not the file name. Every on-disk
+/// reference - install detection, the service binPath, the
+/// taskkill image names, the self-install rename - must use
+/// this file name: probing for `{identifier}.exe` instead made
+/// [`is_installed`] permanently false (the app kept asking to
+/// install after a successful Setup install) and aimed the
+/// service install/uninstall commands at a file that does not
+/// exist. Windows file and image matching is case-insensitive,
+/// so this also covers copies installed as `RustDesk.exe` by
+/// the MSI route.
+const APP_EXE_FILE_NAME: &str = "rustdesk.exe";
+
 pub fn get_install_info() -> (String, String, String, String) {
     get_install_info_with_subkey(get_valid_subkey())
 }
@@ -1502,7 +1520,7 @@ fn get_install_info_with_subkey(subkey: String) -> (String, String, String, Stri
         "%ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs\\{}",
         crate::get_app_name()
     );
-    let exe = format!("{}\\{}.exe", path, crate::get_app_name());
+    let exe = format!("{}\\{}", path, APP_EXE_FILE_NAME);
     (subkey, path, start_menu, exe)
 }
 
@@ -1538,14 +1556,14 @@ pub fn rename_exe_cmd(src_exe: &str, path: &str) -> ResultType<String> {
         .ok_or(anyhow!("Can't get file name of {src_exe}"))?
         .to_string_lossy()
         .to_string();
-    let app_name = crate::get_app_name();
-    if src_exe_filename == format!("{app_name}.exe") {
+    if src_exe_filename.eq_ignore_ascii_case(APP_EXE_FILE_NAME) {
         Ok("".to_owned())
     } else {
         Ok(format!(
             "
-        move /Y \"{path}\\{src_exe_filename}\" \"{path}\\{app_name}.exe\"
+        move /Y \"{path}\\{src_exe_filename}\" \"{path}\\{exe_file}\"
         ",
+            exe_file = APP_EXE_FILE_NAME,
         ))
     }
 }
@@ -1887,11 +1905,12 @@ fn get_before_uninstall(kill_self: bool) -> ResultType<String> {
     chcp 65001
     {remove_service}
     taskkill /F /IM {broker_exe}
-    taskkill /F /IM {app_name}.exe{filter}
+    taskkill /F /IM {exe_file}{filter}
     reg delete HKEY_CLASSES_ROOT\\.{ext} /f
     reg delete HKEY_CLASSES_ROOT\\{ext} /f
     netsh advfirewall firewall delete rule name=\"{app_name} Service\"
     ",
+        exe_file = APP_EXE_FILE_NAME,
         broker_exe = WIN_TOPMOST_INJECTED_PROCESS_EXE,
     ))
 }
@@ -3425,9 +3444,10 @@ pub fn uninstall_service(show_new_window: bool, _: bool) -> bool {
     {remove_service}
     if exist \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\" del /f /q \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\"
     taskkill /F /IM {broker_exe}
-    taskkill /F /IM {app_name}.exe{filter}
+    taskkill /F /IM {exe_file}{filter}
     ",
         app_name = crate::get_app_name(),
+        exe_file = APP_EXE_FILE_NAME,
         broker_exe = WIN_TOPMOST_INJECTED_PROCESS_EXE,
     );
     if let Err(err) = run_cmds(cmds, false, "uninstall") {
@@ -3460,7 +3480,7 @@ fn get_install_service_commands(path: &str, exe: &str) -> ResultType<InstallComm
     let script = format!(
         "
 chcp 65001
-taskkill /F /IM {app_name}.exe{filter}
+taskkill /F /IM {exe_file}{filter}
 {tray_shortcut_commands}
 copy /Y \"%RUSTDESK_OUTPUT_DIR%\\{app_name} Tray.lnk\" \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\\"
 {import_config}
@@ -3468,6 +3488,7 @@ copy /Y \"%RUSTDESK_OUTPUT_DIR%\\{app_name} Tray.lnk\" \"%PROGRAMDATA%\\Microsof
     ",
         import_config = get_import_config(exe),
         create_service = service_control_command("create-service-with-rollback", exe, false)?,
+        exe_file = APP_EXE_FILE_NAME,
     );
     Ok(InstallCommands {
         script,
@@ -3691,7 +3712,7 @@ reg add {subkey} /f /v EstimatedSize /t REG_DWORD /d {size}
         "
 chcp 65001
 sc stop {app_name}
-taskkill /F /IM {app_name}.exe{filter}
+taskkill /F /IM {exe_file}{filter}
 {reg_cmd}
 {copy_exe}
 {rename_exe}
@@ -3702,6 +3723,7 @@ taskkill /F /IM {app_name}.exe{filter}
 {sleep}
     ",
         app_name = app_name,
+        exe_file = APP_EXE_FILE_NAME,
         copy_exe = copy_exe_cmd(&src_exe, &exe, &path)?,
         rename_exe = rename_exe_cmd(&src_exe, &path)?,
         remove_meta_toml = remove_meta_toml_cmd(is_msi.unwrap_or(true), &path),
