@@ -1668,14 +1668,14 @@ class _PeerTableRowState extends State<PeerTableRow> {
             : const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         decoration: BoxDecoration(
+          // Virtux Desk (redesign da Home, 22/12/2026): hover
+          // nos tokens de estado e raio 12 da lista elegante.
           color: _hovered
-              ? (isDark
-                  ? Colors.white.withOpacity(0.05)
-                  : MyTheme.vdTextDark.withOpacity(0.04))
+              ? (isDark ? MyTheme.vdHoverOnDark : MyTheme.vdHoverOnLight)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
             if (peerTabModel.multiSelectionMode)
@@ -1684,7 +1684,7 @@ class _PeerTableRowState extends State<PeerTableRow> {
                     ? Icons.check_box
                     : Icons.check_box_outline_blank,
                 color: peerTabModel.isPeerSelected(peer.id)
-                    ? MyTheme.accent
+                    ? (isDark ? MyTheme.vdLime : MyTheme.vdPetrol)
                     : null,
                 size: 20,
               ).marginOnly(right: 8),
@@ -1715,7 +1715,12 @@ class _PeerTableRowState extends State<PeerTableRow> {
                 style: TextStyle(
                   fontSize: 14,
                   fontFeatures: const [FontFeature('tnum')],
-                  color: textColor,
+                  // Virtux Desk (redesign da Home): ID na cor
+                  // secundaria; o nome do computador e o
+                  // elemento primario da linha.
+                  color: isDark
+                      ? MyTheme.vdTextSecondaryOnDark
+                      : MyTheme.vdTextSecondary,
                 ),
               ),
             ),
@@ -1731,7 +1736,12 @@ class _PeerTableRowState extends State<PeerTableRow> {
                     child: Text(
                       translate(peer.online ? 'Online' : 'Offline'),
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 14, color: textColor),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark
+                            ? MyTheme.vdTextSecondaryOnDark
+                            : MyTheme.vdTextSecondary,
+                      ),
                     ),
                   ),
                 ],
@@ -1740,11 +1750,15 @@ class _PeerTableRowState extends State<PeerTableRow> {
             SizedBox(
               width: 40,
               height: 40,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () =>
-                    connectInPeerTab(context, peer, PeerTabIndex.recent),
-                child: Icon(Icons.arrow_forward, size: 20, color: textColor),
+              child: Tooltip(
+                message: translate('Connect'),
+                waitDuration: const Duration(milliseconds: 350),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () =>
+                      connectInPeerTab(context, peer, PeerTabIndex.recent),
+                  child: Icon(Icons.arrow_forward, size: 20, color: textColor),
+                ),
               ),
             ),
             SizedBox(
