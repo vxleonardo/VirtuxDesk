@@ -211,15 +211,37 @@ end;
   assim, mas AVISA na tela o efeito (o app pode pedir pra
   instalar de novo ate o registro existir). }
 
+{ reg.exe NATIVO (64 bits): este instalador roda em modo
+  32 bits (sem ArchitecturesInstallIn64BitMode), entao o
+  {sys} dele e o SysWOW64 e o reg.exe de la e 32 bits - a
+  escrita em HKLM\Software cairia redirecionada pro
+  Wow6432Node, onde o nucleo (64 bits) nao le a chave
+  principal. {sysnative} alcanca o System32 real a partir
+  de um processo 32 bits. Sem o arquivo (Windows 32 bits,
+  fora do alvo deste instalador), cai pro {sys}. }
+
+function RegExeNativo(): String;
+begin
+  Result := ExpandConstant('{sysnative}\reg.exe');
+  if not FileExists(Result) then
+    Result := ExpandConstant('{sys}\reg.exe');
+end;
+
 function RegistrarLocalInstalacao(): Boolean;
 var
   Codigo: Integer;
 begin
-  Result := ShellExec('runas', ExpandConstant('{sys}\reg.exe'),
+  Result := ShellExec('runas', RegExeNativo(),
     'add "HKLM\Software\VirtuxDesk\InstallState\VirtuxDesk" /v InstallLocation /t REG_SZ /d "' +
     ExpandConstant('{app}') + '" /f',
     '', SW_HIDE, ewWaitUntilTerminated, Codigo) and (Codigo = 0);
 end;
+
+{ O codigo de saida do --install-service NAO prova que o
+  servico nasceu: no nucleo, install_service() retorna sem
+  encerrar o processo quando a instalacao falha, e o
+  core_main sai com codigo 0 nos dois casos (sucesso e
+  falha). Quem confirma e o sc query DEPOIS da tentativa. }
 
 function InstalarServicoFork(): Boolean;
 var
@@ -229,6 +251,15 @@ begin
     '--install-service', '', SW_HIDE, ewWaitUntilTerminated,
     Codigo) and (Codigo = 0);
   ResultadoServico := Codigo;
+end;
+
+function ServicoForkExiste(): Boolean;
+var
+  Codigo: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\sc.exe'),
+    'query VirtuxDesk', '', SW_HIDE, ewWaitUntilTerminated,
+    Codigo) and (Codigo = 0);
 end;
 
 { Desinstalacao autossuficiente (correcao de 22/12/2026):
@@ -269,11 +300,17 @@ begin
     elevacao for recusada ou falhar, a desinstalacao
     CONTINUA e termina mesmo assim - o que ficar pra tras
     esta documentado no LEIA-ME.md desta pasta. }
+  { O cmd roda pelo {sysnative} (64 bits) pra alcancar a
+    vista nativa do registro; e os DOIS InstallState saem:
+    o nativo (instalacoes novas) e o do Wow6432Node
+    (instalacoes feitas pela versao anterior deste Setup,
+    cuja escrita era redirecionada - ver RegExeNativo). }
   Cmd := '/c sc stop VirtuxDesk & sc delete VirtuxDesk' +
     ' & netsh advfirewall firewall delete rule name="Virtux Desk"' +
     ' & netsh advfirewall firewall delete rule name="VirtuxDesk Service"' +
-    ' & reg delete "HKLM\Software\VirtuxDesk\InstallState" /f';
-  if not ShellExec('runas', ExpandConstant('{sys}\cmd.exe'), Cmd,
+    ' & reg delete "HKLM\Software\VirtuxDesk\InstallState" /f' +
+    ' & reg delete "HKLM\Software\Wow6432Node\VirtuxDesk\InstallState" /f';
+  if not ShellExec('runas', ExpandConstant('{sysnative}\cmd.exe'), Cmd,
     '', SW_HIDE, ewWaitUntilTerminated, Codigo) then
     Log('Virtux Desk: a limpeza elevada da desinstalacao nao executou (elevacao recusada ou falhou). Servico, regra de firewall e registro de instalacao podem precisar de remocao manual - ver instalador\LEIA-ME.md.');
 end;
@@ -306,9 +343,13 @@ begin
       Log('Virtux Desk: regra de firewall "Virtux Desk" criada (UDP 21119 + TCP 21118 liberadas pro executavel do app).');
     if IsTaskSelected('servicowindows') then
     begin
-      if not InstalarServicoFork() then
+      { Roda a tentativa e CONFERE o resultado no SCM: o
+        codigo de saida do --install-service nao distingue
+        sucesso de falha (ver ServicoForkExiste). }
+      InstalarServicoFork();
+      if not ServicoForkExiste() then
       begin
-        Log('Virtux Desk: NAO foi possivel instalar o servico do Windows pelo --install-service do motor. O aparelho so recebe conexoes com o aplicativo aberto.');
+        Log('Virtux Desk: o servico do Windows NAO existe depois do --install-service do motor (confirmado por sc query). O aparelho so recebe conexoes com o aplicativo aberto.');
         if not WizardSilent then
           MsgBox('O Virtux Desk foi instalado, mas nao foi possivel instalar o servico do Windows.' + #13#10#13#10 +
             'Sem o servico, este aparelho nao fica disponivel antes do login: ele so recebe conexoes quando o aplicativo esta aberto.' + #13#10#13#10 +
@@ -316,7 +357,7 @@ begin
             mbInformation, MB_OK);
       end
       else
-        Log('Virtux Desk: servico do Windows instalado pelo mecanismo do motor (--install-service).');
+        Log('Virtux Desk: servico do Windows instalado pelo mecanismo do motor (--install-service) e confirmado por sc query.');
     end
     else
       Log('Virtux Desk: servico do Windows NAO instalado (opcao desmarcada pelo usuario na etapa de opcoes).');
