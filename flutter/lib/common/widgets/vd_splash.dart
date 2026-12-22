@@ -27,10 +27,18 @@ import 'package:flutter_hbb/models/state_model.dart';
 /// "Pronto" means the interface is ready: the gate checked
 /// that the home rendered its first frame and that the
 /// service status feed ([stateGlobal.svcStatus], the same
-/// source the home sidebar shows) answered. If the service
-/// stays off, the gate still finishes after a ceiling - the
-/// app works without the service and the home shows the real
-/// service state - it never traps the user on the splash.
+/// source the home sidebar shows) answered. The gate also
+/// enforces a minimum visible time (owner ask, 22/12/2026:
+/// the boot is so fast that the brand animation was never
+/// seen, so the loading is simulated for ~1.8 s - the trace
+/// and the dots play in full; no percentage is invented,
+/// because there is still nothing measurable to show). If
+/// the service stays off, the gate still finishes after a
+/// ceiling, and the ceiling is absolute: at 3.2 s the gate
+/// leaves even if the first-frame flag or the service feed
+/// never answered - the app works without the service, the
+/// home shows the real service state, and the splash never
+/// traps the user.
 /// A failure while checking stops all motion and shows a
 /// readable message with actions (retry / continue anyway).
 ///
@@ -59,6 +67,11 @@ class _VdSplashGateState extends State<VdSplashGate>
   static const Duration _prontoCheckDur = Duration(milliseconds: 180);
   static const Duration _saidaDur = Duration(milliseconds: 140);
   static const Duration _tetoDur = Duration(milliseconds: 3200);
+  // Minimum visible time (owner ask, 22/12/2026): below this
+  // the gate does not leave even when everything is already
+  // ready, so the brand animation is actually seen.
+  static const Duration _minVisivelDur =
+      Duration(milliseconds: 1800);
 
   // REA error text color on dark surfaces (vd tokens have no
   // equivalent in MyTheme yet).
@@ -150,9 +163,16 @@ class _VdSplashGateState extends State<VdSplashGate>
     }
     final respondeu =
         svc == SvcStatus.ready || svc == SvcStatus.connecting;
-    final pronto = _primeiraFrame &&
-        elapsed >= _tracoDur &&
-        (respondeu || elapsed >= _tetoDur);
+    // Ready path: first frame rendered, trace done, the
+    // minimum visible time elapsed and the service feed
+    // answered. Ceiling path: absolute - at the ceiling the
+    // gate leaves no matter what is still missing, so the
+    // splash can never block the app.
+    final pronto = elapsed >= _tetoDur ||
+        (_primeiraFrame &&
+            elapsed >= _tracoDur &&
+            elapsed >= _minVisivelDur &&
+            respondeu);
     if (pronto && _status != _VdSplashStatus.pronto) {
       setState(() => _status = _VdSplashStatus.pronto);
       Timer(_prontoCheckDur, _sair);
