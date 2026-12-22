@@ -165,9 +165,11 @@ Instalador Inno no modelo da REA, em 4 etapas:
 
 Nome, versão (1.5.5) e publicador (Virtux Tech) vêm das
 constantes do script e aparecem no cabeçalho e na
-conclusão. Desinstalação: `--uninstall-service` no
-`usUninstall` (com o executável ainda presente) e remoção
-da regra de firewall no `usPostUninstall`. Ícone do Setup:
+conclusão. Desinstalação (refeita em 22/12/2026, ver
+"Correções pós-instalação real"): o desinstalador fecha o
+app, remove serviço/firewall/registro num lote elevado
+único via sc/netsh/reg (sem chamar o executável do app) e
+apaga todo o conteúdo da pasta via `[UninstallDelete]`. Ícone do Setup:
 `branding/virtux-desk.ico` oficial (o mesmo arquivo, byte a
 byte, de `res/icon.ico` e do `app_icon.ico` do app); imagens
 do assistente preparadas da arte oficial sem distorcer:
@@ -205,7 +207,12 @@ renderizado + a fonte de status do serviço
 (`stateGlobal.svcStatus`, a mesma da barra lateral da home)
 respondendo, com teto de 3,2 s pra nunca prender o usuário
 (o app funciona sem o serviço; o estado real dele é o da
-home). **Conferir:** abrir o app e observar a abertura;
+home). Correção de 22/12/2026: o boot real é rápido demais
+e a animação nem aparecia; a pedido do dono a splash tem
+**tempo mínimo visível de 1,8 s** (o carregamento é
+simulado: traço e pontos rodam inteiros, sem porcentagem
+inventada), e o teto de 3,2 s virou absoluto — no teto o
+gate sai mesmo se o frame ou o serviço não responderem. **Conferir:** abrir o app e observar a abertura;
 repetir com a preferência de movimento reduzido do Windows
 ligada.
 
@@ -258,11 +265,13 @@ ligada.
    padrão); ordem de tabulação é a nativa; os tempos de
    hover/pressionado do sistema vd não se aplicam ao
    assistente (valem pra splash e pro app).
-7. **Remoção do serviço na desinstalação depende do
-   executável** (`--uninstall-service` no `usUninstall`),
-   sem segunda tentativa após os arquivos saírem — na REA
-   a remoção era por `sc.exe`. Limpeza manual documentada
-   em `instalador/LEIA-ME.md`.
+7. **Remoção do serviço na desinstalação é do
+   desinstalador** (corrigido em 22/12/2026): o desenho
+   original dependia do executável (`--uninstall-service`
+   no `usUninstall`, com espera sem limite) e travava a
+   desinstalação real; agora é `sc.exe` num lote elevado
+   único, como na REA. Limpeza manual documentada em
+   `instalador/LEIA-ME.md`.
 8. **"Iniciar com o Windows" no fork é o serviço**
    (tarefa opcional explicada no Setup). Não há a tarefa
    de modo aplicativo por usuário (chave Run) da REA: no
@@ -286,12 +295,94 @@ ligada.
     mobile não foram tocados — o foco é o desktop Windows
     (runner, setup e janela principal).
 
+## Correções pós-instalação real (22/12/2026)
+
+O dono instalou o `VirtuxDesk-Setup.exe` gerado desta
+branch e reportou 4 defeitos. Causa e correção de cada um
+(commits nesta branch, sobre o head `b73b997`):
+
+1. **Configurações não abria** (de dentro do app).
+   Causas: (a) o item Configurações da sidebar da home
+   (`_buildVdShell` em `desktop_home_page.dart`) chamava
+   `DesktopSettingPage.switch2page(tabKeys[0])` — indireção
+   que depende dos registros GetX internos da página de
+   configurações e engole qualquer falha em silêncio
+   (try/catch + `debugPrintStack`, invisível em release): a
+   aba podia nunca ser criada e o clique não fazia nada,
+   sem erro na tela; (b) a aba Geral
+   (`_GeneralState` em `desktop_setting_page.dart`, linha
+   456) fazia `Get.find<RxBool>(tag: 'stop-service')` no
+   inicializador de campo — se o registro feito pela home
+   não existisse no momento da abertura, a exceção matava a
+   página inteira ao abrir. Correção (commit `42c6d716`):
+   a sidebar usa a entrada direta `DesktopTabPage.onAddSetting`
+   (a mesma da engrenagem da barra de abas e do menu ⋮) e o
+   `_General` usa a busca defensiva com fallback (mesmo
+   padrão do `VdSidebar._svcStopped`).
+2. **Splash rápida demais** — nem dava pra ver. Correção
+   (commit `07fa6af7`): tempo mínimo visível de 1,8 s no
+   `VdSplashGate` (`flutter/lib/common/widgets/vd_splash.dart`),
+   com a animação completa e sem porcentagem; teto de 3,2 s
+   absoluto como garantia de saída.
+3. **Instalado pelo Setup, o app pedia pra instalar de
+   novo.** Causa raiz no núcleo: `APP_NAME` virou
+   `VirtuxDesk` na CI, mas o binário em disco continua
+   `rustdesk.exe` (decisão do BRANDING.md) — e
+   `get_install_info_with_subkey` (`src/platform/windows.rs`,
+   linha 1505) montava o executável esperado como
+   `{InstallLocation}\{APP_NAME}.exe` = `VirtuxDesk.exe`,
+   que nunca existe: `is_installed()` era falso pra sempre,
+   e os comandos de serviço (binPath, `taskkill`) miravam o
+   mesmo nome errado. Agravante no Setup: ele é por usuário
+   (`{localappdata}` + chave em HKCU) e o núcleo só lê
+   `InstallLocation` em HKLM (prova nº 1:
+   `HKLM\Software\VirtuxDesk\InstallState\VirtuxDesk`, a
+   chave que o MSI do fork grava). Correção (commits
+   `e7a6cfc3` e `6df377ef`): o núcleo usa o nome real do
+   binário (`rustdesk.exe`, constante `APP_EXE_FILE_NAME`)
+   na detecção, no rename da auto-instalação e nos
+   `taskkill`; o Setup grava o `InstallLocation` na chave
+   InstallState via elevação pontual (um UAC pro `reg.exe`)
+   ANTES de instalar o serviço, e o `AppId` do Inno virou o
+   GUID que o núcleo procura (constante `IS1` no núcleo).
+   O nome do serviço continua `VirtuxDesk` (identificador),
+   e o executável continua `rustdesk.exe` (arquivo).
+4. **Desinstalação pelo Configurações do Windows abria
+   uma janela branca e não concluía.** Causas: o
+   desinstalador não fechava o app aberto (a janela perdia
+   os arquivos no meio e ficava branca, e a remoção travava
+   em arquivo em uso); a remoção do serviço era delegada ao
+   executável (`rustdesk.exe --uninstall-service` com
+   `ewWaitUntilTerminated`, espera sem limite sobre um
+   caminho que pode bloquear por dentro e que mirava o
+   caminho/nome errados); não havia `[UninstallDelete]`,
+   então arquivos de execução e restos ficavam na pasta; e
+   a remoção da regra de firewall no `usPostUninstall`
+   podia deixar um UAC pendurado no fim. Correção (commit
+   `7a5ad770`): no `usUninstall` o desinstalador fecha o
+   app (`taskkill`), roda UMA limpeza elevada (sc
+   stop/delete do serviço, netsh pras duas regras, reg
+   delete da InstallState) e só então o Inno apaga os
+   arquivos; `[UninstallDelete]` esvazia e remove a pasta.
+   Se a elevação for recusada, a desinstalação termina
+   mesmo assim e o resíduo fica documentado no
+   `instalador/LEIA-ME.md`.
+
 ## Pendente pra build (fora desta branch)
 
 - Disparar o build pelo workflow do próprio fork e conferir
-  numa máquina real: abertura com a splash, título da
-  janela, home, conexão pelo ID, e o Setup compilado
-  (instalar → conectar → desinstalar limpo).
+  numa máquina real: abertura com a splash (agora com o
+  mínimo de 1,8 s), título da janela, home, conexão pelo
+  ID, e o Setup compilado (instalar → conectar →
+  desinstalar limpo).
+- Reteste das correções de 22/12/2026 em máquina real:
+  abrir Configurações pela sidebar; instalar pelo Setup
+  aceitando os UACs e abrir o app (não pode pedir pra
+  instalar de novo; o serviço `VirtuxDesk` tem que existir
+  apontando pro `rustdesk.exe` da pasta do usuário);
+  desinstalar pelo Configurações do Windows com o app
+  ABERTO (a janela fecha, a desinstalação termina, a pasta
+  some e o serviço some).
 - O `flutter test` dos testes da interface (incl. qualquer
   teste que importe `main.dart`) roda no CI do fork; esta
   aplicação não executou build local.
