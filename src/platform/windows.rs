@@ -1352,6 +1352,20 @@ fn get_valid_subkey() -> String {
     if !get_reg_of(&subkey, "InstallLocation").is_empty() {
         return subkey;
     }
+    // Virtux Desk: the Inno Setup installer runs in 32-bit
+    // install mode (no ArchitecturesInstallIn64BitMode), so
+    // the reg.exe it launches from {sys} is the 32-bit one
+    // and WOW64 registry redirection puts its InstallState
+    // write under Wow6432Node. This 64-bit process reads the
+    // native view, so without this probe the registration
+    // made by the installer was invisible and the app kept
+    // asking to install after a successful Setup install.
+    let subkey = format!(
+        "{HKLM_PREFIX}Software\\Wow6432Node\\{app_name}\\InstallState\\{app_name}"
+    );
+    if !get_reg_of(&subkey, "InstallLocation").is_empty() {
+        return subkey;
+    }
     let subkey = get_subkey(IS1, false);
     if !get_reg_of(&subkey, "InstallLocation").is_empty() {
         return subkey;
@@ -1441,7 +1455,55 @@ fn get_reg_of_hkcr(subkey: &str, name: &str) -> Option<String> {
 const APP_EXE_FILE_NAME: &str = "rustdesk.exe";
 
 pub fn get_install_info() -> (String, String, String, String) {
-    get_install_info_with_subkey(get_valid_subkey())
+    let info = get_install_info_with_subkey(get_valid_subkey());
+    if std::fs::metadata(&info.3).is_ok() {
+        return info;
+    }
+    // Virtux Desk: the Inno Setup install is per-user
+    // (PrivilegesRequired=lowest), so Inno registers its
+    // uninstall entry - InstallLocation included - under
+    // HKEY_CURRENT_USER, while every probe above reads
+    // HKEY_LOCAL_MACHINE. The only HKLM bridge is the
+    // InstallState value the installer writes through an
+    // elevated reg.exe; if that elevation was declined, or
+    // the write landed in the WOW6432Node view, detection
+    // missed a real install and the app kept asking to
+    // install. As a last resort, read the InstallLocation
+    // from the Inno uninstall entry of the current user:
+    // Inno always writes it, no elevation involved. Only
+    // trust it when the binary is actually there. The
+    // returned subkey stays the HKLM one on purpose: its
+    // other readers (MSI state, uninstall script) are
+    // HKLM-based and must keep their semantics.
+    if let Some(path) = get_inno_user_install_location() {
+        let exe = format!("{}\\{}", path, APP_EXE_FILE_NAME);
+        if std::fs::metadata(&exe).is_ok() {
+            let start_menu = format!(
+                "%ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs\\{}",
+                crate::get_app_name()
+            );
+            return (info.0, path, start_menu, exe);
+        }
+    }
+    info
+}
+
+/// InstallLocation recorded by Inno Setup in the current
+/// user's uninstall entry for this app, if any.
+fn get_inno_user_install_location() -> Option<String> {
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let path = format!(
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{}",
+        IS1
+    );
+    let key = hkcu.open_subkey(path).ok()?;
+    let value: String = key.get_value("InstallLocation").ok()?;
+    let value = value.trim_end_matches('\\').to_owned();
+    if value.is_empty() {
+        None
+    } else {
+        Some(value)
+    }
 }
 
 fn get_default_install_info() -> (String, String, String, String) {
