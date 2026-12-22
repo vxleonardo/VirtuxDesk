@@ -7,6 +7,7 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/overlay.dart';
+import 'package:flutter_hbb/common/widgets/vd_splash.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/pages/install_page.dart';
 import 'package:flutter_hbb/desktop/pages/server_page.dart';
@@ -503,8 +504,12 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           theme: MyTheme.lightTheme,
           darkTheme: MyTheme.darkTheme,
           themeMode: MyTheme.currentThemeMode(),
+          // Virtux Desk (design REA): the main desktop window
+          // opens through the vd splash gate; the home itself is
+          // built underneath from the first frame. Other windows
+          // and platforms keep their direct home.
           home: isDesktop
-              ? const DesktopTabPage()
+              ? const VdSplashGate(child: DesktopTabPage())
               : isWeb
                   ? WebHomePage()
                   : HomePage(),
