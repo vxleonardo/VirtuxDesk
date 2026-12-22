@@ -414,3 +414,146 @@ binário no lugar de uso com o arquivo oficial de `branding/`:
   `common.dart` mantém a placa clara sob a logo no tema
   escuro. Nenhuma arte nova foi fabricada pra cobrir essa
   falta.
+
+## Reinvestigação (22/12/2026, 2ª rodada) — o que estava errado DE VERDADE
+
+O dono instalou o Setup da build `f598c9bf` (run 51148690323 +
+instalador 51160461990) e reportou que dois defeitos da 1ª rodada
+PERSISTIAM em máquina real: Configurações não abria e o aviso de
+instalar continuava. A reinvestigação refez o caminho inteiro dos
+dois, sem presumir as correções anteriores.
+
+### A. Configurações não abria — a causa era a SPLASH, não a entrada
+
+Todas as entradas de Configurações da janela principal convergem
+pra `DesktopTabPage.onAddSetting` → `Get.find<DesktopTabController>()`:
+o item da `VdSidebar` (home vd), a engrenagem da barra de abas
+(`desktop_tab_page.dart`), o menu ⋮ (`buildPopupMenu` da home), a
+engrenagem do modo outgoing-only e o lápis de trocar senha (os dois
+últimos via `DesktopSettingPage.switch2page`, que por dentro chama
+o mesmo `onAddSetting`). A troca da chamada da sidebar na 1ª rodada
+(commit `42c6d716`) era correta, mas inócua: o problema estava a
+montante, no registro do qual TODAS dependem.
+
+O `VdSplashGate` (`flutter/lib/common/widgets/vd_splash.dart`),
+ao concluir, trocava a raiz da árvore retornada: durante a splash
+era `Stack(filho, overlay)`; no fim, `return widget.child` direto.
+Com a troca de tipo na raiz, o Flutter desmonta a primeira
+`DesktopTabPage` e infla uma nova NO MESMO frame: o construtor do
+novo `_DesktopTabPageState` roda `Get.put<DesktopTabController>()`
+na fase de build, e o `dispose()` do estado antigo — que roda no
+fim do frame, na finalização da árvore — executava
+`Get.delete<DesktopTabController>()` DEPOIS, apagando o registro
+do controller NOVO. Daí até o fim da sessão,
+`Get.find<DesktopTabController>()` lança "not found";
+`onAddSetting` captura a exceção e só faz `debugPrintStack`
+(invisível em release): o clique não fazia nada, sem erro em tela
+nenhuma. Era 100% reproduzível em código: toda abertura do app
+passa pela saída da splash.
+
+Correção (commits `4f8d89c0`/`2372c8c8`/`989b38db` no gate e
+`36e20b04` na página de abas):
+- o gate mantém a MESMA `Stack` a vida inteira; ao concluir,
+  retorna `Stack(children: [widget.child])` — o filho fica no
+  slot 0 sob o mesmo pai, o elemento nunca é desmontado, o
+  registro e o estado da home sobrevivem à saída da splash;
+- defesa em profundidade: o `dispose()` de
+  `_DesktopTabPageState` só apaga o registro se ele ainda
+  apontar pro controller DESTE estado (`identical(...)`), então
+  nenhuma remontagem futura volta a apagar o registro vivo.
+
+Prova (raciocínio fechado, sem depender de olho): com a Stack
+estável não existe remontagem no caminho de boot; e mesmo se
+algum outro pai remontar a página, o guard de identidade torna
+estruturalmente impossível um dispose velho apagar o registro
+novo — o único `Get.delete<DesktopTabController>()` do app é
+esse dispose. As duas camadas juntas fecham o caminho inteiro
+do clique à tela.
+
+### B. Aviso de instalar — três camadas, e a 1ª rodada só viu uma
+
+Quem mostra o aviso é `buildHelpCards` na home
+(`desktop_home_page.dart`): com `mainIsInstalled()` falso mostra
+o cartão `install_tip`; com instalado verdadeiro mas
+`mainIsInstalledDaemon()` falso, o cartão `install_daemon_tip`.
+`mainIsInstalled()` = `is_installed()` do núcleo = existe
+`{InstallLocation}\rustdesk.exe`, com o `InstallLocation` lido
+das sondagens de `get_valid_subkey()` — TODAS em HKLM.
+
+1. **A escrita do InstallState caía no Wow6432Node.** O Setup é
+   Inno em modo de instalação 32 bits (sem
+   `ArchitecturesInstallIn64BitMode`), então o `{sys}` dele é o
+   SysWOW64 e o `reg.exe` lançado no `ssPostInstall` é 32 bits:
+   a escrita em `HKLM\Software` é redirecionada pelo WOW64 pra
+   `HKLM\Software\Wow6432Node\VirtuxDesk\InstallState\...`. A
+   correção da 1ª rodada (commit `6df377ef`) gravou a chave
+   certa pelo processo errado: `get_valid_subkey()` NÃO tinha
+   sondagem de InstallState no Wow6432Node (só tinha pro
+   `{GUID}_is1` de desinstalação) e o núcleo, 64 bits, lê a
+   vista nativa. Registro invisível → caminho padrão
+   `C:\Program Files\VirtuxDesk` → `is_installed()` falso.
+2. **A chave que o Inno SEMPRE grava é em HKCU e o núcleo nunca
+   lê HKCU.** Instalação por usuário
+   (`PrivilegesRequired=lowest`): a chave de desinstalação do
+   Inno (`...Uninstall\{54E86BC2-...}_is1`, com
+   `InstallLocation`) fica em `HKEY_CURRENT_USER`. As sondagens
+   IS1 do núcleo são todas HKLM — mortas pra este instalador.
+   Sem a escrita elevada do item 1, não havia NENHUMA ponte
+   entre a instalação e a detecção (e se o dono recusasse o
+   UAC do reg.exe, nem a ponte errada existia).
+3. **O "sucesso" da instalação do serviço era falso.** O
+   `--install-service` deriva caminho/executável da mesma
+   detecção quebrada, e o código de saída não prova nada:
+   `install_service()` retorna SEM encerrar o processo quando
+   falha, e o `core_main` sai com código 0 nos dois casos. O
+   Setup logava "serviço instalado" mesmo sem serviço — e sem
+   serviço, mesmo com a detecção certa, o cartão
+   `install_daemon_tip` continuaria aparecendo.
+
+Correção (commits `7809f2d5` no núcleo e `58c2e6fd` no Setup):
+- núcleo: `get_valid_subkey()` ganha a sondagem do InstallState
+  no Wow6432Node (resgata inclusive as instalações já feitas
+  pelo Setup anterior, cuja escrita está lá);
+- núcleo: `get_install_info()` ganha um último recurso —
+  `InstallLocation` da chave de desinstalação do Inno em HKCU
+  (a que o Inno sempre grava, sem elevação), aceito só com o
+  executável presente no caminho; a subkey retornada continua
+  a de HKLM de propósito (os outros leitores dela são HKLM);
+- Setup: `RegistrarLocalInstalacao()` usa o reg.exe NATIVO via
+  `{sysnative}` (a chave canônica nasce na vista certa daqui
+  pra frente); a limpeza da desinstalação roda pelo cmd 64
+  bits e apaga o InstallState das DUAS vistas;
+- Setup: depois do `--install-service`, quem decide sucesso é
+  `sc query VirtuxDesk` (`ServicoForkExiste`); sem serviço, o
+  aviso ao usuário é o de falha, não o log de sucesso.
+
+Prova: o caminho da decisão está fechado no código (cartão →
+FFI → `is_installed`/`is_installed_daemon` → sondagens), e cada
+camada nova é conferível na máquina real com comandos de
+leitura, sem depender de olho na tela:
+`reg query "HKLM\Software\VirtuxDesk\InstallState\VirtuxDesk" /v InstallLocation`,
+`reg query "HKLM\Software\Wow6432Node\VirtuxDesk\InstallState\VirtuxDesk" /v InstallLocation`,
+`reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{54E86BC2-6C85-41F3-A9EB-1A94AC9B1F93}_is1" /v InstallLocation`
+e `sc query VirtuxDesk`. Basta UMA das três primeiras existir
+apontando pra pasta do usuário pro app se reconhecer instalado.
+
+### Ressalva da hipótese do download antigo (não descartada)
+
+O Setup corrigido da 1ª rodada tem 25.300.216 bytes; o primeiro
+Setup tinha 25.109.499. Se o dono instalou um download antigo da
+pasta Downloads, os dois defeitos apareceriam iguais (a splash
+antiga tinha o mesmo defeito de remontagem e a detecção antiga,
+as mesmas sondagens). A conferência é o tamanho do arquivo
+`VirtuxDesk-Setup*.exe` mais recente na pasta Downloads dele —
+não foi possível fazê-la nesta rodada (PC inacessível). As
+correções desta rodada são necessárias nos dois casos: são
+defeitos reais do código novo, provados por leitura.
+
+### Nota de concorrência
+
+Durante esta rodada, a missão de reformulação visual commitou
+em paralelo na mesma branch (`16b0050c` splash premium,
+`3265753c` contraste). A correção do gate foi reaplicada sobre a
+splash reformulada preservando o trabalho dela (incl. o token
+`vdErrorOnDark`): o arquivo final `vd_splash.dart` é
+reformulação + contraste + gate estável (commit `989b38db`).
