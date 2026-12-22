@@ -295,3 +295,31 @@ ligada.
 - O `flutter test` dos testes da interface (incl. qualquer
   teste que importe `main.dart`) roda no CI do fork; esta
   aplicação não executou build local.
+
+## Logos oficiais aplicadas (22/12/2026)
+
+Ordem do dono: toda superfície de marca do software usa os
+assets oficiais registrados em `branding/BRANDING.md`, sem
+aproximações. Auditoria feita comparando o SHA-256 de cada
+binário no lugar de uso com o arquivo oficial de `branding/`:
+
+| Superfície | Antes | Depois (asset oficial) |
+| --- | --- | --- |
+| Ícone interno do app — `loadIcon()` em `flutter/lib/common.dart`, usado na sidebar (`vd_sidebar.dart`), em `server_page.dart` e em `tabbar_widget.dart` | `assets/icon.png` oficial, mas com fallback pra cena vetorial `assets/icon.svg` (aproximação criada nesta branch) | Só o oficial: `flutter/assets/icon.png` = `branding/01-icone-app.png` (hash idêntico). O fallback vetorial saiu do caminho da marca: se o PNG falhar, nenhum símbolo substituto é exibido |
+| Arquivo `flutter/assets/icon.svg` | Cena vetorial do glifo V criada nesta branch (commit `0118188`) | **Removido do repo**: a única referência no código era o fallback do `loadIcon()`. Os `assets/*.svg` de estado de conexão (`secure.svg`, `insecure.svg`, `secure_relay.svg`, `insecure_relay.svg`, usados por `model.dart`) e os de plataforma não são marca e não mudaram |
+| Splash — `flutter/lib/common/widgets/vd_splash.dart` | A cena vetorial desenhada (`_VdMarcaPainter`) era também o quadro de repouso da marca | A animação do traço continua (vetorial por necessidade técnica), mas no trecho final do traço a cena faz crossfade pra logo oficial `flutter/assets/icon.png` (= `branding/01-icone-app.png`), que passa a ser o quadro de repouso da marca. Isto substitui o desvio 5 no ponto do quadro de repouso |
+| Logo horizontal — `loadLogo()` (home em `desktop_home_page.dart`, tela Sobre em `desktop_setting_page.dart`) | `assets/logo.png` | Já era o oficial: `flutter/assets/logo.png` = `branding/02-logo-horizontal.png` (hash idêntico). Sem mudança |
+| Ícone do executável e da janela — `flutter/windows/runner/Runner.rc` → `resources/app_icon.ico` | `app_icon.ico` | Já era o oficial: hash idêntico a `branding/virtux-desk.ico`. Sem mudança |
+| Ícone da bandeja — `src/tray.rs` | Em execução, `data/flutter_assets/assets/icon.png`; embutido, `res/tray-icon.ico` | Já eram os oficiais: o PNG é o `icon.png` oficial acima e `res/tray-icon.ico` tem hash idêntico a `branding/virtux-desk.ico`. Sem mudança |
+| `res/icon.ico` e `res/icon.png` (serviço/instalador) | — | Já eram os oficiais (hash idêntico a `branding/virtux-desk.ico` e a `branding/01-icone-app.png`). Sem mudança |
+
+### Pendência que continua
+
+- `flutter/assets/logo_dark.png` **não existe** no repo: é a
+  logo horizontal oficial com a wordmark clara, pro tema
+  escuro (arquivo exato descrito em `branding/BRANDING.md`,
+  na pendência da Etapa 10). Enquanto ele não entrar por
+  upload web (o conector não envia binários), o `_Logo` de
+  `common.dart` mantém a placa clara sob a logo no tema
+  escuro. Nenhuma arte nova foi fabricada pra cobrir essa
+  falta.
