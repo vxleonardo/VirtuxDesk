@@ -8,6 +8,10 @@
 ; caminhos usam {#SourcePath} pra funcionar de qualquer pasta
 ; de trabalho.
 ; Saida: VirtuxDesk-Setup.exe.
+; O ARQUIVO do instalador sai com a identidade da Virtux Desk:
+; nome VirtuxDesk-Setup.exe, o icone oficial da marca
+; (branding/virtux-desk.ico, ver [Setup]) e o VersionInfo
+; completo (produto, empresa e descricao da Virtux Tech).
 ;
 ; Etapas do assistente (desenho do produto):
 ; 1. Boas-vindas e resumo do produto (pagina inicial + texto de
@@ -41,6 +45,15 @@ AppName={#AppNome}
 AppVersion={#AppVersao}
 AppPublisher={#AppEditor}
 AppPublisherURL=https://virtux.com.br
+; Identidade do arquivo (Explorer, Propriedades, Detalhes):
+; nome do produto, empresa e descricao da Virtux Desk.
+; Nenhum campo afirma assinatura ou certificacao.
+VersionInfoVersion={#AppVersao}.0
+VersionInfoProductVersion={#AppVersao}
+VersionInfoProductName={#AppNome}
+VersionInfoCompany={#AppEditor}
+VersionInfoDescription=Instalador do {#AppNome} - acesso e suporte remoto da {#AppEditor}
+VersionInfoTextVersion={#AppVersao}
 DefaultDirName={localappdata}\Programs\VirtuxDesk
 DefaultGroupName={#AppNome}
 DisableProgramGroupPage=yes
@@ -55,7 +68,12 @@ WizardStyle=modern
 ; encerrar processos de outras instalacoes pelo nome.
 CloseApplications=yes
 RestartApplications=no
-SetupIconFile={#SourcePath}..\res\icon.ico
+; Icone do ARQUIVO do instalador no Explorer: o .ico oficial
+; da marca registrado em branding/BRANDING.md (gerado de
+; branding/01-icone-app.png). E o mesmo arquivo, byte a byte,
+; de res/icon.ico e do app_icon.ico gravado no executavel do
+; app pelo build - instalador, app e atalhos com o mesmo icone.
+SetupIconFile={#SourcePath}..\branding\virtux-desk.ico
 WizardSmallImageFile={#SourcePath}..\branding\01-icone-app.png
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppNome}
@@ -74,9 +92,9 @@ Name: "servicowindows"; Description: "Instalar o servico do Windows - o Virtux D
 Source: "{#SourcePath}..\pacote-final\VirtuxDesk\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{group}\{#AppNome}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\{#AppNome}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"
 Name: "{group}\Desinstalar o {#AppNome}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppNome}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppNome}"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Abrir o {#AppNome} agora"; Flags: nowait postinstall skipifsilent
