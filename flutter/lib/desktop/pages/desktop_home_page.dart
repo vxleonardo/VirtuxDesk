@@ -15,7 +15,6 @@ import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/common/widgets/peer_card.dart';
 import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
-import 'package:flutter_hbb/common/widgets/vd_breadcrumb.dart';
 import 'package:flutter_hbb/common/widgets/vd_sidebar.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 
@@ -1053,26 +1052,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     });
   }
 
-  Color _vdStatusDotColor() {
-    if (svcStopped.value ||
-        stateGlobal.svcStatus.value == SvcStatus.connecting) {
-      return kColorWarn;
-    }
-    return stateGlobal.svcStatus.value == SvcStatus.ready
-        ? MyTheme.vdLime
-        : MyTheme.vdError;
-  }
-
-  String _vdStatusText({required String readyKey}) {
-    if (svcStopped.value) return translate('Service is not running');
-    if (stateGlobal.svcStatus.value == SvcStatus.connecting) {
-      return translate('connecting_status');
-    }
-    if (stateGlobal.svcStatus.value == SvcStatus.notReady) {
-      return translate('not_ready_status');
-    }
-    return translate(readyKey);
-  }
+  // Virtux Desk (redesign da Home, 22/12/2026): o status do
+  // servico vive so no rodape da sidebar (VdSidebar tem a sua
+  // propria leitura de stateGlobal.svcStatus e da flag
+  // 'stop-service'); os helpers de status que a Home usava
+  // no cabecalho e no card sairam junto com as ocorrencias.
 
   Widget _buildVdShell(BuildContext context) {
     // Virtux Desk ETAPA 02: the sidebar is the shared VdSidebar; below
@@ -1142,51 +1126,19 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       translate('Devices'),
       translate('Favorites'),
     ];
-    final crumbs = [
-      translate('Home'),
-      translate('Devices'),
-      translate('Favorites'),
-    ];
+    // Virtux Desk (redesign da Home, 22/12/2026): cabecalho
+    // enxuto - sem breadcrumb (a sidebar ja diz a secao) e
+    // sem a linha de status (o status do servico fica so no
+    // rodape da sidebar). Titulo de pagina 22/28 w600.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 14, 28, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          VdBreadcrumb(crumbs: [
-            VdCrumb(
-              icon: Icons.home_outlined,
-              onTap: () => _vdSelectSection(0),
-            ),
-            VdCrumb(label: crumbs[_vdSection]),
-          ]),
-          const SizedBox(height: 8),
-          Text(
-            titles[_vdSection],
-            style: TextStyle(
-              fontSize: 29,
-              fontWeight: FontWeight.w700,
-              color: titleColor,
-            ),
-          ),
-          if (_vdSection == 0 && !bind.isOutgoingOnly())
-            Obx(() => Row(
-                  children: [
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _vdStatusDotColor(),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _vdStatusText(readyKey: 'Your device is available'),
-                      style: TextStyle(fontSize: 14.5, color: titleColor),
-                    ),
-                  ],
-                )).marginOnly(top: 8),
-        ],
+      padding: const EdgeInsets.fromLTRB(28, 20, 28, 0),
+      child: Text(
+        titles[_vdSection],
+        style: TextStyle(
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+          color: titleColor,
+        ),
       ),
     );
   }
@@ -1248,26 +1200,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Obx(() => Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _vdStatusDotColor(),
-                          ),
-                        )),
-                    const SizedBox(width: 9),
-                    Text(
-                      translate('Your Device'),
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: titleColor,
-                      ),
-                    ),
-                  ],
+                // Virtux Desk (redesign da Home, 22/12/2026):
+                // sem a bolinha de status no titulo do card; o
+                // status do servico aparece so na sidebar.
+                Text(
+                  translate('Your Device'),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: titleColor,
+                  ),
                 ),
                 const SizedBox(height: 18),
                 Text(translate('Access ID'), style: labelStyle),
