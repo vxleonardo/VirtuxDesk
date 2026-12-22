@@ -101,15 +101,27 @@ Registrados também no `DESIGN-APLICADO.md` (raiz do repo):
   claro é do Inno. A marca entra pelo ícone do Setup
   (`branding\virtux-desk.ico`, o `.ico` oficial da marca — o
   mesmo arquivo, byte a byte, de `res\icon.ico` e do
-  `app_icon.ico` gravado no executável do app), pela imagem
-  pequena das páginas internas (`branding\01-icone-app.png`)
-  e pelos textos. O arquivo sai como `VirtuxDesk-Setup.exe`,
+  `app_icon.ico` gravado no executável do app), pelas imagens
+  do assistente preparadas da arte oficial (abaixo) e pelos
+  textos. O arquivo sai como `VirtuxDesk-Setup.exe`,
   com o VersionInfo completo da Virtux Desk (produto, empresa
   e descrição) nas propriedades do arquivo.
-- Não há imagem lateral do assistente (`WizardImageFile`): a
-  arte oficial disponível é horizontal/quadrada e ficaria
-  distorcida no espaço vertical do Inno. Só a imagem pequena
-  é usada.
+- Imagens do assistente (`WizardImageFile` e
+  `WizardSmallImageFile`): preparadas da arte oficial do repo
+  a pedido do dono (22/12/2026), sem distorcer a logo. Origem
+  das duas: `branding\01-icone-app.png` (a arte do ícone do
+  app, glifo verde sobre transparência, registrada no
+  `branding\BRANDING.md`). Geração: a arte foi recortada pelo
+  conteúdo, reduzida proporcionalmente (nunca esticada) e
+  centralizada sobre um fundo sólido no petróleo da marca
+  (`#012933`), nos tamanhos que o Inno espera —
+  `instalador\wizard-grande.bmp` (164×314, páginas de
+  boas-vindas e de conclusão) e `instalador\wizard-pequena.bmp`
+  (55×55, canto das páginas internas), os dois em BMP de
+  24 bits nesta pasta. A logo horizontal
+  (`branding\02-logo-horizontal.png`) não foi usada nas
+  imagens: o texto dela é escuro, feito pra fundo claro, e
+  some sobre o petróleo.
 - Foco de teclado (retângulo pontilhado) e ordem de tabulação
   são os nativos do Inno; não há como trocar o foco por um
   contorno de 2 px sem abandonar o assistente padrão.

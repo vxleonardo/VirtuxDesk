@@ -168,9 +168,13 @@ constantes do script e aparecem no cabeçalho e na
 conclusão. Desinstalação: `--uninstall-service` no
 `usUninstall` (com o executável ainda presente) e remoção
 da regra de firewall no `usPostUninstall`. Ícone do Setup:
-`res/icon.ico` oficial; imagem pequena do assistente:
-`branding/01-icone-app.png`. Montagem do pacote e
-compilação: `instalador/LEIA-ME.md`. **Conferir:** compilar
+`branding/virtux-desk.ico` oficial (o mesmo arquivo, byte a
+byte, de `res/icon.ico` e do `app_icon.ico` do app); imagens
+do assistente preparadas da arte oficial sem distorcer:
+`instalador/wizard-grande.bmp` (164×314) e
+`instalador/wizard-pequena.bmp` (55×55), fundo no petróleo
+da marca. Montagem do pacote e compilação:
+`instalador/LEIA-ME.md`. **Conferir:** compilar
 o Setup, instalar numa máquina limpa, conectar pelo ID,
 desinstalar e conferir serviço/regra/atalhos removidos.
 
@@ -240,9 +244,15 @@ ligada.
    da bandeja e das telas internas.
 6. **Instalador (Inno Setup)**: o assistente não aceita
    tema de cores (o chrome claro é do Inno) — a marca
-   entra por ícone, imagem pequena e textos; sem
-   `WizardImageFile` (a arte oficial é horizontal/quadrada
-   e distorceria no espaço vertical); foco de teclado é o
+   entra por ícone, imagens do assistente e textos. As
+   imagens do assistente foram preparadas da arte oficial
+   a pedido do dono (22/12/2026): `wizard-grande.bmp`
+   (164×314) e `wizard-pequena.bmp` (55×55) em
+   `instalador/`, com a arte centralizada sem esticar e o
+   fundo completado no petróleo da marca — a decisão
+   anterior de não usar `WizardImageFile` (a arte é
+   quadrada e distorceria no espaço vertical) caiu com o
+   preparo das imagens no tamanho certo; foco de teclado é o
    retângulo pontilhado nativo do Inno (não dá pra trocar
    por contorno de 2 px sem abandonar o assistente
    padrão); ordem de tabulação é a nativa; os tempos de
