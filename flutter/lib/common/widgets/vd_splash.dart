@@ -101,9 +101,9 @@ class _VdSplashGateState extends State<VdSplashGate>
   // (Linear): cubic-bezier(0.16, 1, 0.3, 1), an easeOutExpo.
   static const Curve _expo = Cubic(0.16, 1, 0.3, 1);
 
-  // Error text color on dark surfaces: the vdErrorOnDark
-  // token of MyTheme (contrast audit, 22/12/2026).
-  static const Color _erroSobreEscuro = MyTheme.vdErrorOnDark;
+  // REA error text color on dark surfaces (vd tokens have no
+  // equivalent in MyTheme yet; mirrors vdErrorOnDark).
+  static const Color _erroSobreEscuro = Color(0xFFF28B82);
 
   late final AnimationController _entrada;
   late final AnimationController _traco;
@@ -332,7 +332,25 @@ class _VdSplashGateState extends State<VdSplashGate>
   @override
   Widget build(BuildContext context) {
     if (_concluido) {
-      return widget.child;
+      // Virtux Desk (reinvestigacao 22/12/2026): keep the
+      // SAME tree shape as during the splash - the child
+      // stays at slot 0 of this Stack for the gate's whole
+      // life. Returning widget.child directly here swapped
+      // the tree root (Stack -> child) at splash exit: the
+      // first DesktopTabPage was unmounted and a new one was
+      // inflated in the same frame, and the OLD state's
+      // dispose() ran Get.delete<DesktopTabController>()
+      // AFTER the new state's constructor had registered
+      // its controller, deleting the live registration.
+      // From then on, every Settings entry (sidebar item,
+      // tab-bar gear, popup menu) died silently in
+      // Get.find<DesktopTabController>() inside
+      // DesktopTabPage.onAddSetting - Settings never opened
+      // and no error was ever shown. With the Stack kept,
+      // the child element is never unmounted at gate exit,
+      // so the registration (and the home state the user
+      // saw under the splash) survives.
+      return Stack(children: [widget.child]);
     }
     return Stack(
       children: [
