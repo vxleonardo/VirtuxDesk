@@ -1,0 +1,89 @@
+# Instalador do Virtux Desk (fork) — Inno Setup
+
+Script: `virtux-desk.iss`. Adaptado do instalador da recriação
+(REA) pro motor do fork do RustDesk: Setup único, instalação
+por usuário, serviço registrado pelo mecanismo do próprio
+motor e regra de firewall pro executável.
+
+## Como montar o pacote e compilar
+
+1. Gere a build Windows do fork pelo fluxo normal do
+   repositório (workflow de build do Flutter). A saída é a
+   pasta do aplicativo com `rustdesk.exe`, `librustdesk.dll`,
+   `data\` e os demais arquivos do runner.
+2. Copie TODO o conteúdo dessa pasta pra
+   `pacote-final\VirtuxDesk\` na raiz do repositório (é de lá
+   que o `[Files]` do script lê, via `{#SourcePath}..\pacote-final\VirtuxDesk`).
+3. Compile com o Inno Setup 6:
+   `ISCC.exe instalador\virtux-desk.iss`
+   A saída é `saida-instalador\VirtuxDesk-Setup.exe`.
+
+## O que o Setup faz, etapa por etapa
+
+1. **Boas-vindas e resumo** — página inicial do Inno +
+   `boas-vindas.txt` (resumo do produto, o que será instalado,
+   avisos de UAC). Nome, versão e publicador vêm das constantes
+   do script e aparecem no cabeçalho e na conclusão.
+2. **Local e opções** — pasta de instalação (padrão:
+   `%LOCALAPPDATA%\Programs\VirtuxDesk`) e duas tarefas com o
+   efeito explicado no próprio texto: atalho na área de
+   trabalho e serviço do Windows.
+3. **Revisão e instalação** — a página "Pronto para instalar"
+   do Inno resume pasta e opções antes de gravar (voltar,
+   avançar e cancelar são nativos do assistente); durante a
+   cópia, a página de instalação mostra a atividade atual.
+   Depois dos arquivos, no `ssPostInstall`:
+   - cria a regra de firewall **"Virtux Desk"** (por programa,
+     `profile=any`, cobre UDP 21119 e TCP 21118) com elevação
+     pontual só pro `netsh` se o Windows recusar a tentativa
+     direta;
+   - se a tarefa do serviço estiver marcada, roda
+     `rustdesk.exe --install-service` — o registro do serviço
+     é do motor (nome, binPath `--service`, regras internas),
+     e é o próprio executável quem pede a elevação.
+   - Falha em qualquer um dos dois passos **não** desfaz a
+     instalação: o Setup avisa na tela a causa e a ação
+     possível, e registra no log do instalador.
+4. **Conclusão** — página final com a ação clara de abrir o
+   Virtux Desk agora (`[Run]` postinstall) ou só fechar.
+
+## Desinstalação
+
+- `usUninstall` (antes dos arquivos saírem): roda
+  `rustdesk.exe --uninstall-service` — a remoção do serviço
+  depende do executável, por isso acontece nesse ponto e não
+  depois. Se esse passo falhar, o serviço pode ficar órfão
+  apontando pra um caminho removido; a limpeza manual é:
+  `sc.exe stop VirtuxDesk` e `sc.exe delete VirtuxDesk`
+  (o nome do serviço é o `APP_NAME` do núcleo, hoje
+  `VirtuxDesk`), numa janela elevada.
+- `usPostUninstall`: remove a regra de firewall "Virtux Desk"
+  (direto, ou com uma elevação pontual).
+- Atalhos, arquivos e a chave de desinstalação são removidos
+  pelo próprio Inno.
+
+## Assinatura digital
+
+Este instalador **não** é assinado, e nenhuma tela afirma o
+contrário. Enquanto a Virtux não fornecer o certificado de
+assinatura de código, o Windows pode exibir o aviso do
+SmartScreen na primeira execução — é o comportamento esperado
+e está fora do que o script pode resolver.
+
+## Limites do Inno Setup
+
+Registrados também no `DESIGN-APLICADO.md` (raiz do repo):
+
+- O assistente não aceita tema de cores próprio: o chrome
+  claro é do Inno. A marca entra pelo ícone do Setup
+  (`res\icon.ico`), pela imagem pequena das páginas internas
+  (`branding\01-icone-app.png`) e pelos textos.
+- Não há imagem lateral do assistente (`WizardImageFile`): a
+  arte oficial disponível é horizontal/quadrada e ficaria
+  distorcida no espaço vertical do Inno. Só a imagem pequena
+  é usada.
+- Foco de teclado (retângulo pontilhado) e ordem de tabulação
+  são os nativos do Inno; não há como trocar o foco por um
+  contorno de 2 px sem abandonar o assistente padrão.
+- Os tempos de animação do sistema vd (hover, pressionado)
+  não se aplicam ao assistente; valem pra splash e pro app.

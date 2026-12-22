@@ -1,0 +1,228 @@
+; Instalador do Virtux Desk (fork do RustDesk) - Inno Setup
+; Uso interno da Virtux Tech.
+; Adaptado do instalador da recriacao (REA) pro motor do fork:
+; Setup unico, instalacao por usuario, servico registrado pelo
+; mecanismo do proprio motor e regra de firewall pro executavel.
+; O passo de build compila este script depois de montar o pacote
+; em pacote-final\VirtuxDesk (ver LEIA-ME.md nesta pasta). Os
+; caminhos usam {#SourcePath} pra funcionar de qualquer pasta
+; de trabalho.
+; Saida: VirtuxDesk-Setup.exe.
+;
+; Etapas do assistente (desenho do produto):
+; 1. Boas-vindas e resumo do produto (pagina inicial + texto de
+;    boas-vindas.txt, exibido antes da escolha do local);
+; 2. Local de instalacao e opcoes (pasta + tarefas explicadas);
+; 3. Revisao (pagina "Pronto para instalar" do Inno) e
+;    instalacao com a descricao da atividade atual;
+; 4. Conclusao com acoes claras (abrir o Virtux Desk ou fechar).
+; Nome, versao e publicador aparecem sempre no cabecalho do
+; assistente e na pagina de conclusao.
+;
+; Limites do Inno Setup (registrados no DESIGN-APLICADO.md):
+; o assistente nao aceita tema de cores proprio (o chrome claro
+; e do Inno); a marca entra pelo icone do Setup, pela imagem
+; pequena das paginas internas e pelos textos. O foco de
+; teclado e a ordem de tabulacao sao os nativos do Inno.
+; Este instalador NAO e assinado digitalmente: nenhuma tela
+; afirma assinatura ou certificacao.
+
+#define AppNome "Virtux Desk"
+#define AppVersao "1.5.5"
+#define AppEditor "Virtux Tech"
+; O executavel do fork mantem o nome rustdesk.exe de proposito
+; (ver branding/BRANDING.md): servico, scripts e a DLL do nucleo
+; dependem desse nome. Nome de exibicao e outra coisa.
+#define AppExe "rustdesk.exe"
+
+[Setup]
+AppId={{05EA63B7-D1CA-4129-9EF3-BAFA7832555E}
+AppName={#AppNome}
+AppVersion={#AppVersao}
+AppPublisher={#AppEditor}
+AppPublisherURL=https://virtux.com.br
+DefaultDirName={localappdata}\Programs\VirtuxDesk
+DefaultGroupName={#AppNome}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+OutputDir={#SourcePath}..\saida-instalador
+OutputBaseFilename=VirtuxDesk-Setup
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+; O Restart Manager trata apenas os arquivos do pacote, sem
+; encerrar processos de outras instalacoes pelo nome.
+CloseApplications=yes
+RestartApplications=no
+SetupIconFile={#SourcePath}..\res\icon.ico
+WizardSmallImageFile={#SourcePath}..\branding\01-icone-app.png
+UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayName={#AppNome}
+InfoBeforeFile={#SourcePath}boas-vindas.txt
+
+[Languages]
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+
+[Tasks]
+; Cada opcao explica o que faz ANTES de ser ativada, no proprio
+; texto da tarefa.
+Name: "desktopicon"; Description: "Criar atalho na area de trabalho - abre o Virtux Desk com um clique, sem procurar no menu Iniciar"; GroupDescription: "Atalhos:"; Flags: checkedonce
+Name: "servicowindows"; Description: "Instalar o servico do Windows - o Virtux Desk fica disponivel pra conexao assim que o computador liga, antes mesmo do login; sem o servico, ele so recebe conexoes com o aplicativo aberto"; GroupDescription: "Disponibilidade:"; Flags: checkedonce
+
+[Files]
+Source: "{#SourcePath}..\pacote-final\VirtuxDesk\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{group}\{#AppNome}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\Desinstalar o {#AppNome}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppNome}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "Abrir o {#AppNome} agora"; Flags: nowait postinstall skipifsilent
+
+[Code]
+var
+  ResultadoFirewall: Integer;
+  ResultadoServico: Integer;
+
+{ Regra de firewall pro executavel do app: e ele quem escuta a
+  descoberta (UDP 21119) e a sessao (TCP 21118) quando esta
+  servindo. Sem a regra, numa rede marcada como Publica o
+  Windows bloqueia as duas portas e outro computador nao
+  encontra este aparelho - foi uma das causas da falha real
+  de conexao por ID em 22/12/2026.
+
+  A regra e por programa (profile=any), entao cobre as duas
+  portas de uma vez. O motor tambem cria regras proprias
+  ("VirtuxDesk Service") no fluxo de instalacao dele; esta
+  regra do Setup existe pra garantir a liberacao do executavel
+  independentemente daquele fluxo, e as duas convivem sem
+  conflito. Na desinstalacao, esta sai pelo netsh e a do motor
+  sai pelo --uninstall-service.
+
+  Criar a regra pede elevacao, e a instalacao e por usuario
+  (PrivilegesRequired=lowest) de proposito. A saida e a
+  ELEVACAO PONTUAL, igual a da recriacao: tenta criar direto;
+  se o Windows recusar, pede UMA elevacao (um prompt UAC) so
+  pro netsh. Se nem assim der, a instalacao termina mesmo
+  assim, mas AVISA na tela o que nao nasceu e o que isso
+  significa - nada de falhar em silencio. }
+
+function ParametrosRegraFirewall(Acao: String): String;
+begin
+  if Acao = 'add' then
+    Result := 'advfirewall firewall add rule name="Virtux Desk" dir=in action=allow program="' +
+      ExpandConstant('{app}\{#AppExe}') +
+      '" enable=yes profile=any'
+  else
+    Result := 'advfirewall firewall delete rule name="Virtux Desk"';
+end;
+
+function NetshFirewall(Acao: String; Elevado: Boolean): Boolean;
+var
+  Netsh: String;
+begin
+  Netsh := ExpandConstant('{sys}\netsh.exe');
+  if Elevado then
+    Result := ShellExec('runas', Netsh, ParametrosRegraFirewall(Acao),
+      '', SW_HIDE, ewWaitUntilTerminated, ResultadoFirewall)
+      and (ResultadoFirewall = 0)
+  else
+    Result := Exec(Netsh, ParametrosRegraFirewall(Acao),
+      '', SW_HIDE, ewWaitUntilTerminated, ResultadoFirewall)
+      and (ResultadoFirewall = 0);
+end;
+
+function CriarRegraFirewall(): Boolean;
+begin
+  { Direto primeiro (instalador elevado nao precisa de UAC
+    de novo); recusou, uma elevacao pontual so pra regra. }
+  Result := NetshFirewall('add', False);
+  if not Result then
+    Result := NetshFirewall('add', True);
+end;
+
+procedure RemoverRegraFirewall();
+begin
+  if not NetshFirewall('delete', False) then
+    NetshFirewall('delete', True);
+end;
+
+{ Servico do Windows pelo mecanismo do proprio motor: o
+  executavel se registra com --install-service (e ele mesmo
+  pede a elevacao pro Windows nesse caminho) e se remove com
+  --uninstall-service. O Setup nao monta comando sc.exe: quem
+  conhece o nome do servico, o binPath e as regras internas
+  e o motor (ver src/core_main.rs e
+  src/platform/windows.rs do fork). }
+
+function InstalarServicoFork(): Boolean;
+var
+  Codigo: Integer;
+begin
+  Result := Exec(ExpandConstant('{app}\{#AppExe}'),
+    '--install-service', '', SW_HIDE, ewWaitUntilTerminated,
+    Codigo) and (Codigo = 0);
+  ResultadoServico := Codigo;
+end;
+
+procedure RemoverServicoFork();
+var
+  Codigo: Integer;
+begin
+  { Melhor esforco: na desinstalacao o executavel ainda esta
+    no lugar (usUninstall roda antes da remocao dos arquivos).
+    Se este passo falhar, o LEIA-ME.md desta pasta traz o
+    comando manual de limpeza. }
+  Exec(ExpandConstant('{app}\{#AppExe}'),
+    '--uninstall-service', '', SW_HIDE, ewWaitUntilTerminated,
+    Codigo);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    if not CriarRegraFirewall() then
+    begin
+      Log('Virtux Desk: NAO foi possivel criar a regra de firewall "Virtux Desk". A descoberta de aparelhos (UDP 21119) e a sessao (TCP 21118) podem ficar bloqueadas pelo Firewall do Windows ate a regra existir.');
+      if not WizardSilent then
+        MsgBox('O Virtux Desk foi instalado, mas nao foi possivel criar a regra do Firewall do Windows pro programa.' + #13#10#13#10 +
+          'Sem essa regra, outro computador pode nao encontrar este aparelho na rede local (a conexao por ID depende da porta UDP 21119, e a sessao da TCP 21118).' + #13#10#13#10 +
+          'Se o Windows mostrar um aviso de firewall na primeira vez que o aparelho ficar disponivel, aceite o acesso. Pra criar a regra depois, reinstale e aceite o pedido de elevacao (UAC) deste passo.',
+          mbInformation, MB_OK);
+    end
+    else
+      Log('Virtux Desk: regra de firewall "Virtux Desk" criada (UDP 21119 + TCP 21118 liberadas pro executavel do app).');
+    if IsTaskSelected('servicowindows') then
+    begin
+      if not InstalarServicoFork() then
+      begin
+        Log('Virtux Desk: NAO foi possivel instalar o servico do Windows pelo --install-service do motor. O aparelho so recebe conexoes com o aplicativo aberto.');
+        if not WizardSilent then
+          MsgBox('O Virtux Desk foi instalado, mas nao foi possivel instalar o servico do Windows.' + #13#10#13#10 +
+            'Sem o servico, este aparelho nao fica disponivel antes do login: ele so recebe conexoes quando o aplicativo esta aberto.' + #13#10#13#10 +
+            'Pra instalar o servico depois, abra o Virtux Desk e use a opcao de instalar o servico na tela inicial, ou reinstale e aceite o pedido de elevacao (UAC) quando ele aparecer.',
+            mbInformation, MB_OK);
+      end
+      else
+        Log('Virtux Desk: servico do Windows instalado pelo mecanismo do motor (--install-service).');
+    end
+    else
+      Log('Virtux Desk: servico do Windows NAO instalado (opcao desmarcada pelo usuario na etapa de opcoes).');
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    { Remove o servico ANTES dos arquivos sairem: a remocao
+      usa o proprio executavel (--uninstall-service), entao
+      ele precisa ainda estar no lugar. Diferente da
+      recriacao, nao ha segunda tentativa depois: sem o
+      executavel, este caminho nao existe mais. }
+    RemoverServicoFork();
+  if CurUninstallStep = usPostUninstall then
+    RemoverRegraFirewall();
+end;

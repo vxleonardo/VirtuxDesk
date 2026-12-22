@@ -1,0 +1,24 @@
+Virtux Desk - acesso remoto da Virtux Tech
+Versao 1.5.5 - Virtux Tech
+
+O Virtux Desk permite acessar e prestar suporte a computadores
+da equipe de forma remota e segura, com a mesma praticidade de
+estar em frente a maquina: tela ao vivo, teclado e mouse,
+transferencia de arquivos e chat durante a sessao.
+
+O que vai ser instalado neste computador:
+
+- O aplicativo Virtux Desk (janela principal e conexoes);
+- O servico do Windows (se a opcao ficar marcada na proxima
+  etapa): o aparelho fica disponivel pra conexao assim que o
+  computador liga, antes mesmo do login;
+- Uma regra no Firewall do Windows liberando o programa do
+  Virtux Desk, pra outros computadores encontrarem este
+  aparelho na rede local.
+
+A instalacao e feita so pro seu usuario, sem mexer nos demais
+usuarios do computador. Em dois momentos o Windows pode pedir
+sua confirmacao (UAC): pra criar a regra do firewall e pra
+instalar o servico. Sao pedidos separados, um pra cada coisa.
+
+Uso interno da Virtux Tech.
