@@ -1,0 +1,104 @@
+name: Build Instalador (Inno Setup)
+
+# Compila o instalador/virtux-desk.iss e publica o VirtuxDesk-Setup.exe
+# com o nome e a logo da Virtux Desk. NAO mexe no flutter-build.yml:
+# este workflow roda DEPOIS da build do app, baixa os binarios ja
+# publicados numa release do repo e monta a pasta pacote-final que o
+# [Files] do .iss espera (ver instalador/LEIA-ME.md).
+#
+# De onde saem os binarios: a release do fork publica dois arquivos
+# Windows por versao - o .exe portatil (empacotador proprio do
+# RustDesk, sem formato confiavel de extracao) e o .msi (WiX). O .msi
+# e gerado pelo flutter-build.yml a partir da pasta solta do app
+# (./rustdesk, com rustdesk.exe, librustdesk.dll e data\), entao a
+# instalacao administrativa dele (msiexec /a) devolve essa mesma
+# arvore de arquivos: e dela que o pacote-final e montado. Os nomes
+# de asset seguem o padrao da release publicada da master
+# (rustdesk-1.5.5-x86_64.msi); o download usa curinga pra nao
+# depender da versao.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag da release com os binarios do app (asset rustdesk-*-x86_64.msi)"
+        required: true
+        type: string
+      setup_tag:
+        description: "Tag da release onde o VirtuxDesk-Setup.exe sera publicado"
+        required: true
+        default: "setup-design-rea"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-instalador:
+    name: Compilar o VirtuxDesk-Setup.exe
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Baixar o MSI da release do app
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path binarios | Out-Null
+          gh release download "${{ inputs.release_tag }}" --pattern "rustdesk-*-x86_64.msi" --dir binarios
+          if ($LASTEXITCODE -ne 0) { throw "gh release download falhou pra release '${{ inputs.release_tag }}'." }
+          $msi = Get-ChildItem binarios -Filter "rustdesk-*-x86_64.msi" | Select-Object -First 1
+          if (-not $msi) { throw "Nenhum asset rustdesk-*-x86_64.msi na release '${{ inputs.release_tag }}'." }
+          Write-Host "MSI baixado: $($msi.FullName)"
+
+      - name: Montar o pacote-final a partir do MSI
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem binarios -Filter "rustdesk-*-x86_64.msi" | Select-Object -First 1
+          $extraido = Join-Path $PWD "extraido"
+          $proc = Start-Process msiexec.exe -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$extraido`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "msiexec /a falhou com o codigo $($proc.ExitCode)." }
+          $exe = Get-ChildItem $extraido -Recurse -Filter "rustdesk.exe" | Select-Object -First 1
+          if (-not $exe) { throw "rustdesk.exe nao encontrado na arvore extraida do MSI." }
+          $destino = Join-Path $PWD "pacote-final\VirtuxDesk"
+          New-Item -ItemType Directory -Force -Path $destino | Out-Null
+          Copy-Item -Path (Join-Path $exe.Directory.FullName "*") -Destination $destino -Recurse -Force
+          foreach ($esperado in @("rustdesk.exe", "librustdesk.dll", "data")) {
+            if (-not (Test-Path (Join-Path $destino $esperado))) { throw "Pacote incompleto: '$esperado' nao esta em pacote-final\VirtuxDesk." }
+          }
+          Get-ChildItem $destino | Select-Object Name
+
+      - name: Instalar o Inno Setup 6
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw "A instalacao do Inno Setup pelo Chocolatey falhou." }
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe nao encontrado apos a instalacao do Inno Setup." }
+          Write-Host "ISCC: $iscc"
+
+      - name: Compilar o instalador
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "instalador\virtux-desk.iss"
+          if ($LASTEXITCODE -ne 0) { throw "O ISCC falhou com o codigo $LASTEXITCODE." }
+          $setup = Get-Item "saida-instalador\VirtuxDesk-Setup.exe"
+          Write-Host "Gerado: $($setup.FullName) ($($setup.Length) bytes)"
+
+      - name: Publicar o artefato da run
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: VirtuxDesk-Setup
+          path: saida-instalador/VirtuxDesk-Setup.exe
+          if-no-files-found: error
+
+      - name: Publicar a release do instalador
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
+        with:
+          tag_name: ${{ inputs.setup_tag }}
+          name: "Virtux Desk - Setup"
+          body: "Instalador do Virtux Desk (Inno Setup) compilado a partir dos binarios da release `${{ inputs.release_tag }}`."
+          prerelease: true
+          files: saida-instalador/VirtuxDesk-Setup.exe
