@@ -42,7 +42,11 @@
 #define AppExe "rustdesk.exe"
 
 [Setup]
-AppId={{05EA63B7-D1CA-4129-9EF3-BAFA7832555E}
+; O AppId e o GUID que o nucleo do fork procura na chave de
+; desinstalacao do Inno (constante IS1 em
+; src/platform/windows.rs: "{54E86BC2-...}_is1"). Manter os
+; dois iguais faz o par instalador/nucleo se reconhecer.
+AppId={{54E86BC2-6C85-41F3-A9EB-1A94AC9B1F93}
 AppName={#AppNome}
 AppVersion={#AppVersao}
 AppPublisher={#AppEditor}
@@ -185,6 +189,31 @@ end;
   e o motor (ver src/core_main.rs e
   src/platform/windows.rs do fork). }
 
+{ Registro do local de instalacao onde o nucleo procura:
+  HKLM\Software\VirtuxDesk\InstallState\VirtuxDesk,
+  valor InstallLocation - e a PRIMEIRA chave que
+  get_valid_subkey() le em src/platform/windows.rs, a mesma
+  que o instalador MSI do fork grava (res/msi Regs.wxs).
+  Sem ela, o nucleo cai pro caminho padrao
+  "C:\Program Files\VirtuxDesk", nao acha o executavel e o
+  app se considera NAO instalado: abre pedindo pra instalar
+  de novo (relato de 22/12/2026). A instalacao e por usuario
+  (PrivilegesRequired=lowest), entao a gravacao em HKLM usa
+  a mesma elevacao pontual da regra de firewall: um prompt
+  UAC so pro reg.exe. Se falhar, a instalacao termina mesmo
+  assim, mas AVISA na tela o efeito (o app pode pedir pra
+  instalar de novo ate o registro existir). }
+
+function RegistrarLocalInstalacao(): Boolean;
+var
+  Codigo: Integer;
+begin
+  Result := ShellExec('runas', ExpandConstant('{sys}\reg.exe'),
+    'add "HKLM\Software\VirtuxDesk\InstallState\VirtuxDesk" /v InstallLocation /t REG_SZ /d "' +
+    ExpandConstant('{app}') + '" /f',
+    '', SW_HIDE, ewWaitUntilTerminated, Codigo) and (Codigo = 0);
+end;
+
 function InstalarServicoFork(): Boolean;
 var
   Codigo: Integer;
@@ -212,6 +241,17 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
+    if not RegistrarLocalInstalacao() then
+    begin
+      Log('Virtux Desk: NAO foi possivel registrar o local de instalacao em HKLM\Software\VirtuxDesk\InstallState\VirtuxDesk. Sem esse registro o nucleo nao reconhece a instalacao e o app pode pedir pra instalar de novo ao abrir.');
+      if not WizardSilent then
+        MsgBox('O Virtux Desk foi instalado, mas nao foi possivel registrar o local de instalacao no Windows.' + #13#10#13#10 +
+          'Sem esse registro, o aplicativo pode pedir pra instalar de novo quando abrir, mesmo ja estando instalado.' + #13#10#13#10 +
+          'Pra corrigir, reinstale e aceite o pedido de elevacao (UAC) deste passo.',
+          mbInformation, MB_OK);
+    end
+    else
+      Log('Virtux Desk: local de instalacao registrado em HKLM\Software\VirtuxDesk\InstallState\VirtuxDesk (InstallLocation).');
     if not CriarRegraFirewall() then
     begin
       Log('Virtux Desk: NAO foi possivel criar a regra de firewall "Virtux Desk". A descoberta de aparelhos (UDP 21119) e a sessao (TCP 21118) podem ficar bloqueadas pelo Firewall do Windows ate a regra existir.');
