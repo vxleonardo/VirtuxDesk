@@ -5,6 +5,11 @@ Script: `virtux-desk.iss`. Adaptado do instalador da recriação
 por usuário, serviço registrado pelo mecanismo do próprio
 motor e regra de firewall pro executável.
 
+O visual segue a spec aprovada no Space **"Direção visual do
+VirtuxDesk"** (seção do instalador), aplicada em 22/12/2026 —
+ver "Design do instalador (spec aplicada)" abaixo, com cada
+desvio restante e o motivo técnico.
+
 ## Como montar o pacote e compilar
 
 1. Gere a build Windows do fork pelo fluxo normal do
@@ -14,38 +19,188 @@ motor e regra de firewall pro executável.
 2. Copie TODO o conteúdo dessa pasta pra
    `pacote-final\VirtuxDesk\` na raiz do repositório (é de lá
    que o `[Files]` do script lê, via `{#SourcePath}..\pacote-final\VirtuxDesk`).
-3. Compile com o Inno Setup 6:
+3. Compile com o **Inno Setup 6.7.1 ou mais novo** (o script
+   usa `WizardStyle=modern dark`, do 6.6, e `WizardBackColor`,
+   do 6.7.1):
    `ISCC.exe instalador\virtux-desk.iss`
    A saída é `saida-instalador\VirtuxDesk-Setup.exe`.
+   Pra informar o tamanho real do pacote (espaço necessário
+   da etapa 2), compile com `/DTamanhoPacoteMB=<MB>`; sem a
+   diretiva, vale o padrão de 90 MB do script. O workflow
+   mede a pasta e passa o valor sozinho.
 
 ## O que o Setup faz, etapa por etapa
 
-1. **Boas-vindas e resumo** — página inicial do Inno +
-   `boas-vindas.txt` (resumo do produto, o que será instalado,
-   avisos de UAC). Nome, versão e publicador vêm das constantes
-   do script e aparecem no cabeçalho e na conclusão.
-2. **Local e opções** — pasta de instalação (padrão:
-   `%LOCALAPPDATA%\Programs\VirtuxDesk`) e duas tarefas com o
-   efeito explicado no próprio texto: atalho na área de
-   trabalho e serviço do Windows.
-3. **Revisão e instalação** — a página "Pronto para instalar"
-   do Inno resume pasta e opções antes de gravar (voltar,
-   avançar e cancelar são nativos do assistente); durante a
-   cópia, a página de instalação mostra a atividade atual.
-   Depois dos arquivos, no `ssPostInstall`:
+1. **Boas-vindas** — página inicial do Inno com os textos da
+   spec (`[Messages]`): o que é o VirtuxDesk, os 3 pontos do
+   que vai ser instalado, o aviso dos dois momentos de UAC e
+   versão/publicador no rodapé do texto. O antigo
+   `boas-vindas.txt` (página `InfoBeforeFile`) saiu: o resumo
+   mora na própria página inicial, como na spec.
+2. **Local e opções** — página customizada única
+   (`CreateCustomPage` no `[Code]`):
+   - pasta de instalação (padrão:
+     `%LOCALAPPDATA%\Programs\VirtuxDesk`) com botão
+     **Procurar...**;
+   - espaço necessário (tamanho real do pacote, via
+     `TamanhoPacoteMB`) e espaço livre do disco, calculados
+     na hora;
+   - as duas opções com o efeito explicado embaixo de cada
+     uma: **atalho na área de trabalho** e **serviço do
+     Windows**;
+   - **revisão das escolhas ao vivo** no fim da página
+     ("CONFIRA ANTES DE INSTALAR": pasta, atalho sim/não,
+     serviço sim/não), e o botão Avançar vira **Instalar**
+     nesta página;
+   - validações ao avançar: pasta vazia bloqueia; pasta que
+     não existe pede confirmação de criação; espaço livre
+     menor que o necessário bloqueia com a causa e a saída
+     (liberar espaço ou escolher outra pasta).
+   As páginas de pasta, de tarefas e de "Pronto para
+   instalar" do Inno ficam fora do fluxo (`ShouldSkipPage`);
+   a seção `[Tasks]` saiu e as opções viraram estado do
+   `[Code]`: o atalho lê `OpcaoAtalho` pelo `Check` do
+   `[Icons]`, o serviço lê `OpcaoServico` no `CurStepChanged`.
+   A memória de escolha entre instalações (o `checkedonce`
+   das tarefas) ficou em `HKCU\Software\VirtuxDesk\Setup`
+   (valores `AtalhoDesktop`/`ServicoWindows`, `1`/`0`); o
+   desinstalador não apaga essa chave, então reinstalar
+   lembra a última escolha.
+3. **Instalação** — página do Inno com o progresso real da
+   cópia e a descrição da atividade atual (título da página:
+   "Instalando o VirtuxDesk"). Depois dos arquivos, no
+   `ssPostInstall`:
+   - registra o local de instalação
+     (`HKLM\Software\VirtuxDesk\InstallState`, via `reg.exe`
+     nativo com uma elevação) — é o registro que o núcleo
+     procura pra se considerar instalado;
    - cria a regra de firewall **"Virtux Desk"** (por programa,
      `profile=any`, cobre UDP 21119 e TCP 21118) com elevação
      pontual só pro `netsh` se o Windows recusar a tentativa
      direta;
-   - se a tarefa do serviço estiver marcada, roda
+   - se a opção do serviço estiver marcada, roda
      `rustdesk.exe --install-service` — o registro do serviço
      é do motor (nome, binPath `--service`, regras internas),
-     e é o próprio executável quem pede a elevação.
-   - Falha em qualquer um dos dois passos **não** desfaz a
+     e é o próprio executável quem pede a elevação; o
+     resultado é conferido com `sc query`, porque o código de
+     saída do motor não distingue sucesso de falha.
+   - Falha em qualquer um dos passos **não** desfaz a
      instalação: o Setup avisa na tela a causa e a ação
      possível, e registra no log do instalador.
-4. **Conclusão** — página final com a ação clara de abrir o
-   Virtux Desk agora (`[Run]` postinstall) ou só fechar.
+4. **Conclusão** — página final do Inno com o título
+   "Instalação concluída" e o resumo real desta instalação
+   (pasta, atalho criado ou não, serviço instalado ou não —
+   conferido no SCM, não presumido), montado no
+   `CurPageChanged`. A ação de abrir o Virtux Desk agora
+   (`[Run]` postinstall) ou só fechar continua.
+
+## Design do instalador (spec aplicada)
+
+Spec: Space "Direção visual do VirtuxDesk", seção do
+instalador (4 etapas, tema escuro petróleo `#012933` com
+verde `#ABDF2E`, janela 760×560, revisão antes de instalar,
+erro tratado, sem afirmar assinatura digital).
+
+Aplicado:
+
+- **Tema escuro forçado** — `WizardStyle=modern dark`
+  (Inno 6.6+): o estilo VCL escuro embutido vale pro
+  assistente **e pro desinstalador**, em qualquer Windows,
+  sem depender do tema do sistema. Antes o script pedia
+  `WizardStyle=modern` (chrome claro).
+- **Fundo petróleo da marca** — `WizardBackColor=#012933`
+  (Inno 6.7.1+) nas páginas do assistente, e
+  `WizardImageBackColor=#012933` atrás das imagens.
+- **Janela 760×560** — `WizardSizePercent=150,150` aproxima
+  o tamanho (vale também pro desinstalador) e o
+  `InitializeWizard` acerta 760×560 exatos no assistente
+  (mínimo da spec: 680×500).
+- **4 etapas nos moldes da spec** — boas-vindas, local e
+  opções (página customizada), instalação, conclusão, com
+  os textos da spec adaptados à convenção do arquivo (sem
+  acento): "Bem-vindo ao VirtuxDesk", "Local e opções /
+  Etapa 2 de 4 - Pasta, atalho e início", "Instalando o
+  VirtuxDesk", "Instalação concluída".
+- **Etapa 2 completa numa página só** — pasta + Procurar,
+  espaço necessário/livre ao vivo, opções explicadas e
+  revisão ao vivo, como o mock: nada de página de tarefas
+  separada nem de "Pronto para instalar".
+- **Imagens da marca sem distorcer, agora em PNG** —
+  `WizardImageFile`/`WizardSmallImageFile` apontam pra 6
+  PNGs com transparência gerados da arte oficial
+  (`branding\01-icone-app.png`, o glifo verde): a arte foi
+  recortada pelo conteúdo, reduzida proporcionalmente
+  (nunca esticada) e centralizada nas mesmas proporções das
+  imagens anteriores — grande 164×314 (100%), 246×471
+  (150%) e 328×628 (200%); pequena 55×55, 83×83 e 110×110.
+  O Inno 6.5.2+ aceita PNG e escolhe o tamanho pela escala
+  da tela; quem dá o petróleo atrás é o
+  `WizardImageBackColor`/`WizardBackColor`, então não sobra
+  borda de quadrado. Os BMPs antigos (`wizard-grande.bmp`,
+  `wizard-pequena.bmp`) ficaram na pasta como referência da
+  composição. A logo horizontal
+  (`branding\02-logo-horizontal.png`) segue fora das
+  imagens: o texto dela é escuro, feito pra fundo claro.
+- **Progresso real** — a etapa 3 é a página de instalação do
+  Inno: o medidor acompanha a cópia de verdade e o status
+  mostra a atividade atual (arquivo sendo copiado, atalhos,
+  registro).
+- **Erro tratado** — validações da etapa 2 (pasta vazia,
+  pasta inexistente, espaço insuficiente) com mensagem,
+  causa e saída; falhas pós-instalação (registro, firewall,
+  serviço) avisam na tela sem desfazer a instalação, como já
+  era o desenho.
+- **Nenhuma tela afirma assinatura digital** — mantido.
+
+Desvios restantes (limites do Inno Setup, explícitos):
+
+- **Sem trilho de etapas vivo** (os 4 passos com
+  atual/concluída/futura no topo de cada página): o Inno não
+  tem área customizável no cabeçalho das páginas internas —
+  o cabeçalho é título + descrição + imagem pequena. O
+  "Etapa 2 de 4" entra na descrição da página customizada; o
+  trilho clicável da spec exigiria um front-end próprio.
+- **Botão primário não é o verde `#ABDF2E`**: os botões são
+  os do estilo VCL escuro embutido. Um `.vsf` customizado
+  com as cores exatas da marca exigiria autoria numa
+  ferramenta externa de VCL Styles (o Inno não gera o
+  arquivo) e trocaria o motor visual inteiro do assistente;
+  ficou fora desta aplicação.
+- **Opções são checkboxes nativos**, não os cards com borda
+  da spec, e **a revisão são 3 linhas de texto**, não o
+  painel tracejado: são os controles que a página
+  customizada do Inno oferece. Os textos de apoio usam o
+  cinza `#A7B8BC` e o título da revisão o verde `#ABDF2E`
+  (cores de label via `Font.Color`).
+- **Erro não é o painel dentro da página** ("Algo deu
+  errado" com Tentar novamente/Escolher outra pasta): erro
+  de cópia é tratado pelo Inno com os diálogos nativos
+  (Repetir/Abortar); as validações próprias da etapa 2 usam
+  `MsgBox`, que segue o tema escuro.
+- **Gradiente vira cor sólida**: o fundo `#07303d → #02222c`
+  do mock vira o petróleo sólido `#012933`
+  (`WizardBackColor` é uma cor só; `WizardBackImageFile`
+  aceitaria uma imagem de fundo, mas imagem fixa não escala
+  com a janela sem distorcer).
+- **Fonte é a do Windows (Segoe UI)**, não Manrope: o Inno
+  usa a fonte do sistema no assistente.
+- **Barra de título, botões da janela e a confirmação de
+  cancelamento** ("Cancelar a instalação?") são nativos do
+  Inno/Windows, fora do alcance do script.
+- **A barra de progresso não é verde `#ABDF2E`** e não há a
+  checklist de 4 atividades da etapa 3 do mock: o medidor é
+  o controle nativo do estilo VCL; o status textual da
+  atividade atual é o equivalente que o Inno oferece.
+- **Pasta padrão** continua a por usuário
+  (`%LOCALAPPDATA%\Programs\VirtuxDesk`), não a
+  `C:\Program Files` do mock: é decisão funcional do fork
+  (instalação por usuário, sem elevação pra instalar), não
+  de design.
+- **Cores de texto dos controles sob o estilo VCL** (labels
+  da página customizada, textos das páginas internas) só se
+  confirmam com o instalador compilado rodando: o estilo
+  escuro pode prevalecer sobre o `Font.Color` de alguns
+  controles.
 
 ## Fluxo automatizado (GitHub Actions)
 
@@ -62,8 +217,11 @@ manual) faz o mesmo caminho sem montar nada na mão:
    A pasta do `rustdesk.exe` extraído vira
    `pacote-final\VirtuxDesk\` (com conferência de
    `rustdesk.exe`, `librustdesk.dll` e `data\`).
-3. Instala o Inno Setup 6 (Chocolatey) e compila este script
-   com o ISCC.
+3. Instala o Inno Setup 6 (Chocolatey — a versão atual do
+   pacote atende ao mínimo 6.7.1 do script) e compila este
+   script com o ISCC, medindo antes o tamanho de
+   `pacote-final\VirtuxDesk` e passando
+   `/DTamanhoPacoteMB=<MB>`.
 4. Publica o `VirtuxDesk-Setup.exe` como artefato da run e
    como asset da release do input `setup_tag` (padrão:
    `setup-design-rea`).
@@ -74,7 +232,8 @@ O fluxo manual acima continua valendo pra compilar localmente.
 
 Refeita em 22/12/2026 (a anterior chamava o executável do
 app e travava — ver "Correções pós-instalação real" no
-`DESIGN-APLICADO.md`):
+`DESIGN-APLICADO.md`). O tema escuro (`WizardStyle=modern
+dark`) vale também pro assistente de desinstalação.
 
 - `usUninstall` (antes dos arquivos saírem): o desinstalador
   fecha o app (`taskkill` no executável) e roda UMA limpeza
@@ -102,33 +261,17 @@ e está fora do que o script pode resolver.
 
 ## Limites do Inno Setup
 
-Registrados também no `DESIGN-APLICADO.md` (raiz do repo):
-
-- O assistente não aceita tema de cores próprio: o chrome
-  claro é do Inno. A marca entra pelo ícone do Setup
+- O chrome do assistente é o estilo VCL do Inno: desde
+  22/12/2026 é o **dark embutido** com o fundo no petróleo da
+  marca (ver "Design do instalador" acima) — não é um tema
+  livre como o de um app. A marca entra pelo ícone do Setup
   (`branding\virtux-desk.ico`, o `.ico` oficial da marca — o
   mesmo arquivo, byte a byte, de `res\icon.ico` e do
   `app_icon.ico` gravado no executável do app), pelas imagens
-  do assistente preparadas da arte oficial (abaixo) e pelos
-  textos. O arquivo sai como `VirtuxDesk-Setup.exe`,
-  com o VersionInfo completo da Virtux Desk (produto, empresa
-  e descrição) nas propriedades do arquivo.
-- Imagens do assistente (`WizardImageFile` e
-  `WizardSmallImageFile`): preparadas da arte oficial do repo
-  a pedido do dono (22/12/2026), sem distorcer a logo. Origem
-  das duas: `branding\01-icone-app.png` (a arte do ícone do
-  app, glifo verde sobre transparência, registrada no
-  `branding\BRANDING.md`). Geração: a arte foi recortada pelo
-  conteúdo, reduzida proporcionalmente (nunca esticada) e
-  centralizada sobre um fundo sólido no petróleo da marca
-  (`#012933`), nos tamanhos que o Inno espera —
-  `instalador\wizard-grande.bmp` (164×314, páginas de
-  boas-vindas e de conclusão) e `instalador\wizard-pequena.bmp`
-  (55×55, canto das páginas internas), os dois em BMP de
-  24 bits nesta pasta. A logo horizontal
-  (`branding\02-logo-horizontal.png`) não foi usada nas
-  imagens: o texto dela é escuro, feito pra fundo claro, e
-  some sobre o petróleo.
+  do assistente preparadas da arte oficial e pelos textos.
+  O arquivo sai como `VirtuxDesk-Setup.exe`, com o
+  VersionInfo completo da Virtux Desk (produto, empresa e
+  descrição) nas propriedades do arquivo.
 - Foco de teclado (retângulo pontilhado) e ordem de tabulação
   são os nativos do Inno; não há como trocar o foco por um
   contorno de 2 px sem abandonar o assistente padrão.
