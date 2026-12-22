@@ -167,7 +167,10 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   final Color? divider;
 
   static final light = ColorThemeExtension(
-    border: Color(0xFFCCCCCC),
+    // Virtux Desk (design REA): the light border follows the vd
+    // border token (#D6DBDD), like the dark extension below uses
+    // vdPetrolLight.
+    border: MyTheme.vdBorder,
     border2: Color(0xFFBBBBBB),
     border3: Colors.black26,
     highlight: Color(0xFFE5E5E5),
@@ -287,7 +290,10 @@ class MyTheme {
   static const Color vdContentBg = Color(0xFFF5F4F0);
   static const Color vdSurface = Color(0xFFFFFFFF);
   static const Color vdTextDark = Color(0xFF10242B);
-  static const Color vdTextSecondary = Color(0xFF64748B);
+  // Virtux Desk (design REA): secondary text darkened from #64748B
+  // to #5A6C83, the vd token value, for the 4.5:1 contrast floor on
+  // light surfaces.
+  static const Color vdTextSecondary = Color(0xFF5A6C83);
   static const Color vdBorder = Color(0xFFD6DBDD);
   static const Color vdDarkSurface = Color(0xFF082F38);
   static const Color vdTextOnDark = Color(0xFFF8FAFC);
@@ -512,7 +518,10 @@ class MyTheme {
       color: vdSurface,
       shadowColor: vdPetrol.withOpacity(0.18),
     ),
-    scaffoldBackgroundColor: Colors.white,
+    // Virtux Desk (design REA): the light page background is the vd
+    // content background (#F5F4F0), just as the dark theme uses
+    // vdPetrolDeep, instead of plain white.
+    scaffoldBackgroundColor: vdContentBg,
     dialogBackgroundColor: vdSurface,
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
@@ -551,14 +560,18 @@ class MyTheme {
             ),
           )
         : null,
+    // Virtux Desk (design REA): main text uses the vd dark petrol
+    // text token (#10242B) instead of the neutral black87.
     textTheme: const TextTheme(
-        titleLarge: TextStyle(fontSize: 19, color: Colors.black87),
-        titleSmall: TextStyle(fontSize: 14, color: Colors.black87),
-        bodySmall: TextStyle(fontSize: 12, color: Colors.black87, height: 1.25),
+        titleLarge: TextStyle(fontSize: 19, color: vdTextDark),
+        titleSmall: TextStyle(fontSize: 14, color: vdTextDark),
+        bodySmall: TextStyle(fontSize: 12, color: vdTextDark, height: 1.25),
         bodyMedium:
-            TextStyle(fontSize: 14, color: Colors.black87, height: 1.25),
+            TextStyle(fontSize: 14, color: vdTextDark, height: 1.25),
         labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
-    cardColor: grayBg,
+    // Virtux Desk (design REA): legacy card color is the vd surface
+    // (white), matching cardTheme above.
+    cardColor: vdSurface,
     // Virtux Desk (ciclo): hint text follows the vd secondary text
     // token, instead of the generic grey, matching the light labels.
     hintColor: vdTextSecondary,
@@ -1428,7 +1441,7 @@ Widget createDialogContent(String text) {
     spans.add(TextSpan(
       text: match.group(0) ?? '',
       style: const TextStyle(
-        color: Colors.blue,
+        color: MyTheme.accent,
         decoration: TextDecoration.underline,
       ),
       recognizer: TapGestureRecognizer()
