@@ -12,6 +12,7 @@ import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:debounce_throttle/debounce_throttle.dart';
@@ -336,7 +337,10 @@ class _ToolbarTheme {
 
   // Virtux Desk (Etapa 14): the floating session toolbar always uses the
   // dark petrol surface from the design system, in both app themes.
-  static const Color surfaceColor = MyTheme.vdDarkSurface;
+  // Virtux Desk (lote 23/12/2026, item 7): a superficie da barra passa
+  // a ser o petroleo solido #012933 (vdPetrol) da referencia aprovada
+  // da nova barra premium; os paineis seguem em vdDarkSurface.
+  static const Color surfaceColor = MyTheme.vdPetrol;
 
   // Virtux Desk (Etapa 14): top-level toolbar buttons are bare glyphs on
   // the dark surface (transparent tile); hover paints a petrol-light tile
@@ -359,7 +363,7 @@ class _ToolbarTheme {
 
   static double dividerSpaceToAction = isWindows ? 8 : 14;
 
-  static double menuBorderRadius = isWindows ? 5.0 : 7.0;
+  static double menuBorderRadius = 12.0;
   static EdgeInsets menuPadding = isWindows
       ? EdgeInsets.fromLTRB(4, 12, 4, 12)
       : EdgeInsets.fromLTRB(6, 14, 6, 14);
@@ -371,16 +375,25 @@ class _ToolbarTheme {
   static Color? dividerColor(BuildContext context) =>
       MyTheme.color(context).divider;
 
-  static MenuStyle defaultMenuStyle(BuildContext context) => MenuStyle(
-        side: MaterialStateProperty.all(BorderSide(
-          width: 1,
-          color: borderColor(context),
-        )),
-        shape: MaterialStatePropertyAll(RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.circular(_ToolbarTheme.menuBorderRadius))),
-        padding: MaterialStateProperty.all(_ToolbarTheme.menuPadding),
-      );
+  static MenuStyle defaultMenuStyle(BuildContext context) {
+    // Virtux Desk (lote 23/12/2026, item 7): paineis da sessao no
+    // cartao da referencia — #141E22 (vdDarkSurface) no escuro e
+    // branco (vdSurface) no claro, borda vdBorderDark/vdBorder e
+    // raio de 12.
+    final vdIsDark = Theme.of(context).brightness == Brightness.dark;
+    return MenuStyle(
+      backgroundColor: MaterialStatePropertyAll(
+          vdIsDark ? MyTheme.vdDarkSurface : MyTheme.vdSurface),
+      side: MaterialStateProperty.all(BorderSide(
+        width: 1,
+        color: vdIsDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
+      )),
+      shape: MaterialStatePropertyAll(RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.circular(_ToolbarTheme.menuBorderRadius))),
+      padding: MaterialStateProperty.all(_ToolbarTheme.menuPadding),
+    );
+  }
   static final defaultMenuButtonStyle = ButtonStyle(
     backgroundColor: MaterialStatePropertyAll(Colors.transparent),
     padding: MaterialStatePropertyAll(EdgeInsets.zero),
@@ -818,27 +831,34 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
   Widget _buildToolbar(
       BuildContext context, _ToolbarEdge edge, bool isHorizontal) {
     final List<Widget> toolbarItems = [];
+    // Virtux Desk (lote 23/12/2026, item 7): ordem da referencia
+    // aprovada — Fixar, Chat, Chamada de voz, Arquivos, Gravar,
+    // Monitor, Terminal, Bloquear entrada, Acoes, Exibicao, Teclado,
+    // Assistente e, separado por uma divisoria, o Encerrar. O antigo
+    // botao de ciclo de monitor (_MainMonitorSwitchButton) se funde
+    // ao botao Monitor: a troca de monitor segue disponivel nos
+    // mesmos callbacks do submenu de monitores
+    // (openMonitorInTheSameTab/openMonitorInNewTabOrWindow), e o
+    // seletor agora aparece tambem com um unico monitor (a
+    // referencia mostra "Monitor 1"), mantida a trava do modo
+    // privado.
     toolbarItems.add(_PinMenu(state: widget.state));
-    toolbarItems.add(Obx(() {
-      final privacyModeState = PrivacyModeState.find(widget.id);
-      if ((privacyModeState.isEmpty ||
-              allowDisplaySwitchInPrivacyMode(pi, privacyModeState.value)) &&
-          pi.displaysCount.value > 1 &&
-          mainGetLocalBoolOptionSync(kOptionAllowMonitorSwitchMainToolbar)) {
-        return _MainMonitorSwitchButton(id: widget.id, ffi: widget.ffi);
-      } else {
-        return const Offstage();
-      }
-    }));
     if (!isWebDesktop) {
       toolbarItems.add(_MobileActionMenu(ffi: widget.ffi));
     }
-
+    toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
+    if (!isWeb) {
+      toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
+    }
+    if (!isWeb) {
+      toolbarItems.add(_VdFileTransferButton(id: widget.id, ffi: widget.ffi));
+    }
+    if (!isWeb) toolbarItems.add(_RecordMenu());
     toolbarItems.add(Obx(() {
       final privacyModeState = PrivacyModeState.find(widget.id);
       if ((privacyModeState.isEmpty ||
               allowDisplaySwitchInPrivacyMode(pi, privacyModeState.value)) &&
-          pi.displaysCount.value > 1) {
+          pi.displaysCount.value >= 1) {
         return _MonitorMenu(
             id: widget.id,
             ffi: widget.ffi,
@@ -848,7 +868,10 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         return Offstage();
       }
     }));
-
+    if (!isWeb) {
+      toolbarItems.add(_VdTerminalButton(id: widget.id, ffi: widget.ffi));
+    }
+    toolbarItems.add(_VdBlockInputButton(id: widget.id, ffi: widget.ffi));
     toolbarItems
         .add(_ControlMenu(id: widget.id, ffi: widget.ffi, state: widget.state));
     if (bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) !=
@@ -866,14 +889,22 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
             'Y') {
       toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
     }
-    toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
-    if (!isWeb) {
-      toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
-    }
-    if (!isWeb) toolbarItems.add(_RecordMenu());
     if (!isWeb) toolbarItems.add(_AssistantMenu(ffi: widget.ffi));
+    // Virtux Desk (lote 23/12/2026, item 7): divisoria + Encerrar,
+    // como na referencia.
+    toolbarItems.add(isHorizontal
+        ? Container(
+            width: 1,
+            height: 28,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            color: MyTheme.vdBorderDark)
+        : Container(
+            height: 1,
+            width: 28,
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            color: MyTheme.vdBorderDark));
     toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
-    final toolbarBorderRadius = BorderRadius.all(Radius.circular(22.0));
+    final toolbarBorderRadius = BorderRadius.all(Radius.circular(12.0));
     // innerAxis: how the toolbar icons themselves flow.
     // outerAxis: how the toolbar block and the handle stack against each other
     // (perpendicular to the dock edge, so the handle hangs off the interior face).
@@ -955,17 +986,15 @@ class _PinMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Virtux Desk (lote 23/12/2026, item 7): botao rotulado Fixar,
+    // com o estado fixado no destaque lima da referencia.
     return Obx(
-      () => _IconMenuButton(
-        assetName: state.pin ? "assets/pinned.svg" : "assets/unpinned.svg",
+      () => _VdBarButton(
+        icon: state.pin ? LucideIcons.pin : LucideIcons.pinOff,
+        label: translate('Pin'),
         tooltip: state.pin ? 'Unpin Toolbar' : 'Pin Toolbar',
+        active: state.pin,
         onPressed: state.switchPin,
-        color: state.pin
-            ? _ToolbarTheme.tileActiveColor
-            : _ToolbarTheme.tileColor,
-        hoverColor: state.pin
-            ? _ToolbarTheme.tileActiveColor
-            : _ToolbarTheme.tileHoverColor,
       ),
     );
   }
@@ -1098,7 +1127,7 @@ class _MonitorMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final child = showMonitorsToolbar
         ? buildMultiMonitorMenu(context)
-        : Obx(() => buildMonitorMenu(context));
+        : Obx(() => _buildVdMonitorButton(context));
     final quarterTurns = _monitorMenuQuarterTurns(edge);
     if (quarterTurns == 0) return child;
     return RotatedBox(
@@ -1122,6 +1151,25 @@ class _MonitorMenu extends StatelessWidget {
             padding:
                 MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 6))),
         menuChildrenGetter: (_) => [buildMonitorSubmenuWidget(context)]);
+  }
+
+  // Virtux Desk (lote 23/12/2026, item 7): o seletor de monitor vira
+  // o botao rotulado "Monitor N" da referencia (com a seta de menu),
+  // abrindo o mesmo submenu de monitores de sempre
+  // (buildMonitorSubmenuWidget, com os mesmos callbacks).
+  Widget _buildVdMonitorButton(BuildContext context) {
+    final display = CurrentDisplayState.find(id).value;
+    final label = display == kAllDisplayValue
+        ? translate('All monitors')
+        : '${translate('Monitor')} ${display + 1}';
+    return _VdBarSubmenuButton(
+      tooltip: 'Select Monitor',
+      icon: LucideIcons.monitor,
+      label: label,
+      ffi: ffi,
+      showChevron: true,
+      menuChildrenGetter: (_) => [buildMonitorSubmenuWidget(context)],
+    );
   }
 
   Widget buildMultiMonitorMenu(BuildContext context) {
@@ -1332,6 +1380,96 @@ class _MonitorMenu extends StatelessWidget {
   }
 }
 
+/// Virtux Desk (lote 23/12/2026, item 7): botao direto Arquivos da
+/// barra — o mesmo vdConnectWithToken da entrada "Transferir
+/// arquivos" do painel Acoes, com as mesmas condicoes de exibicao
+/// (conexao padrao, desktop).
+class _VdFileTransferButton extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  const _VdFileTransferButton({Key? key, required this.id, required this.ffi})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    if (ffi.connType != ConnType.defaultConn || !isDesktop) {
+      return const Offstage();
+    }
+    return _VdBarButton(
+      icon: LucideIcons.folder,
+      label: translate('Files'),
+      tooltip: 'Transfer file',
+      onPressed: () =>
+          vdConnectWithToken(context, id, ffi, isFileTransfer: true),
+    );
+  }
+}
+
+/// Virtux Desk (lote 23/12/2026, item 7): botao direto Terminal da
+/// barra — o mesmo vdConnectWithToken da entrada Terminal do painel
+/// Acoes, com as mesmas condicoes de exibicao.
+class _VdTerminalButton extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  const _VdTerminalButton({Key? key, required this.id, required this.ffi})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    if (ffi.connType != ConnType.defaultConn ||
+        !isDesktop ||
+        bind.mainGetBuildinOption(key: kOptionHideToolbarTerminal) == 'Y' ||
+        isTerminalMenuHidden()) {
+      return const Offstage();
+    }
+    return _VdBarButton(
+      icon: LucideIcons.squareTerminal,
+      label: translate('Terminal'),
+      tooltip: 'Terminal',
+      onPressed: () => vdConnectWithToken(context, id, ffi, isTerminal: true),
+    );
+  }
+}
+
+/// Virtux Desk (lote 23/12/2026, item 7): botao direto Bloquear
+/// entrada da barra — o mesmo toggle da entrada do painel Acoes
+/// (sessionToggleOption 'block-input' + BlockInputState), com as
+/// mesmas condicoes de exibicao (remoto Windows, teclado liberado,
+/// permissao block_input).
+class _VdBlockInputButton extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  const _VdBlockInputButton({Key? key, required this.id, required this.ffi})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final ffiModel = ffi.ffiModel;
+    if (ffi.connType != ConnType.defaultConn ||
+        !ffiModel.keyboard ||
+        ffiModel.permissions['block_input'] == false ||
+        ffiModel.pi.platform != kPeerPlatformWindows) {
+      return const Offstage();
+    }
+    return Obx(() {
+      final blocked = BlockInputState.find(id).value;
+      return _VdBarButton(
+        icon: LucideIcons.hand,
+        label: translate(blocked ? 'Unblock input' : 'Block input'),
+        tooltip: blocked ? 'Unblock user input' : 'Block user input',
+        active: blocked,
+        onPressed: () {
+          final blockInput = BlockInputState.find(id);
+          bind.sessionToggleOption(
+              sessionId: ffi.sessionId,
+              value: '${blockInput.value ? 'un' : ''}block-input');
+          blockInput.value = !blockInput.value;
+        },
+      );
+    });
+  }
+}
+
 class _ControlMenu extends StatelessWidget {
   final String id;
   final FFI ffi;
@@ -1342,64 +1480,104 @@ class _ControlMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _IconSubmenuButton(
+    // Virtux Desk (lote 23/12/2026, item 7): o menu de acoes vira o
+    // botao rotulado Acoes (icone de raio, como pede a referencia) e o
+    // painel largo de 3 colunas. Os itens sao EXATAMENTE os de
+    // toolbarControls (mesmos child/onPressed/trailingIcon/dicas de
+    // atalho); os divisores de grupo da lista antiga somem porque no
+    // painel quem agrupa sao as colunas, na mesma ordem.
+    return _VdBarSubmenuButton(
         tooltip: 'Control Actions',
-        svg: "assets/actions.svg",
-        color: _ToolbarTheme.tileColor,
-        hoverColor: _ToolbarTheme.tileHoverColor,
+        icon: LucideIcons.zap,
+        label: translate('Actions'),
         ffi: ffi,
-        menuChildrenGetter: (_) => toolbarControls(context, id, ffi).map((e) {
-              if (e.divider) {
-                return Divider();
-              } else {
-                final hint = e.actionId == null
-                    ? null
-                    : ShortcutDisplay.formatFor(e.actionId!);
-                // Virtux Desk (ETAPA 15): leading icon column from the
-                // Tela 11 reference, when the item declares an icon.
-                // Items without one render exactly as before.
-                Widget content = e.child;
-                if (e.icon != null) {
-                  content = Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(e.icon, size: 20),
-                      const SizedBox(width: 12),
-                      Flexible(child: content),
-                    ],
-                  );
-                }
-                final child = hint == null
-                    ? content
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(child: content),
-                          Flexible(
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 16),
-                              child: Text(
-                                hint,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(context).hintColor,
-                                    ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                return MenuButton(
-                    child: child,
-                    onPressed: e.onPressed,
-                    ffi: ffi,
-                    trailingIcon: e.trailingIcon);
-              }
-            }).toList());
+        menuStyle: _vdPanelMenuStyle(context),
+        menuChildrenGetter: (_) => [_buildActionsPanel(context)]);
+  }
+
+  Widget _buildActionsPanel(BuildContext context) {
+    final entries =
+        toolbarControls(context, id, ffi).where((e) => !e.divider).toList();
+    final perCol = (entries.length / 3).ceil();
+    final columns = <Widget>[];
+    for (var start = 0; start < entries.length; start += perCol) {
+      final end =
+          start + perCol > entries.length ? entries.length : start + perCol;
+      columns.add(Expanded(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: entries
+              .sublist(start, end)
+              .map((e) => _panelItem(context, e))
+              .toList(),
+        ),
+      ));
+      if (end < entries.length) {
+        columns.add(Container(
+          width: 1,
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          color: Theme.of(context).brightness == Brightness.dark
+              ? MyTheme.vdBorderDark
+              : MyTheme.vdBorder,
+        ));
+      }
+    }
+    return Container(
+      width: 864,
+      padding: const EdgeInsets.all(10),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: columns,
+        ),
+      ),
+    );
+  }
+
+  Widget _panelItem(BuildContext context, TTextMenu e) {
+    final hint =
+        e.actionId == null ? null : ShortcutDisplay.formatFor(e.actionId!);
+    // Virtux Desk (ETAPA 15): leading icon column from the
+    // Tela 11 reference, when the item declares an icon.
+    // Items without one render exactly as before.
+    Widget content = e.child;
+    if (e.icon != null) {
+      content = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(e.icon, size: 20),
+          const SizedBox(width: 12),
+          Flexible(child: content),
+        ],
+      );
+    }
+    final child = hint == null
+        ? content
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: content),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 16),
+                  child: Text(
+                    hint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(
+                          color: Theme.of(context).hintColor,
+                        ),
+                  ),
+                ),
+              ),
+            ],
+          );
+    return MenuButton(
+        child: child, onPressed: e.onPressed, ffi: ffi, trailingIcon: e.trailingIcon);
   }
 }
 
@@ -1443,7 +1621,7 @@ class ScreenAdjustor {
             children: [
               MenuButton(
                   child: _vdMenuIconRow(
-                      Icons.crop_free, Text(translate('Adjust Window'))),
+                      LucideIcons.scan, Text(translate('Adjust Window'))),
                   onPressed: () => doAdjustWindow(context),
                   ffi: ffi),
               Divider(),
@@ -1805,31 +1983,41 @@ class _DisplayMenuState extends State<_DisplayMenu> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    menuChildrenGetter(_IconSubmenuButtonState state) {
-      final menuChildren = <Widget>[
+    menuChildrenGetter(_VdBarSubmenuButtonState state) {
+      // Virtux Desk (lote 23/12/2026, item 7): o menu Exibicao vira o
+      // painel de 4 grupos da referencia (VISAO, IMAGEM, SESSAO,
+      // TECLADO). As secoes sao exatamente as mesmas builders de
+      // antes, com os mesmos callbacks e as mesmas condicoes de
+      // exibicao; muda so a composicao (de lista unica pra colunas
+      // agrupadas) e a roupa.
+      final visao = <Widget>[
         _screenAdjustor.adjustWindow(context),
         viewStyle(customPercent: _customPercent),
         scrollStyle(state, colorScheme),
-        imageQuality(),
-        codec(),
         if (ffi.connType == ConnType.defaultConn)
           _ResolutionsMenu(
             id: widget.id,
             ffi: widget.ffi,
             screenAdjustor: _screenAdjustor,
           ),
+      ];
+      final imagem = <Widget>[
+        imageQuality(),
+        codec(),
+        if (ffi.connType == ConnType.defaultConn) cursorToggles(),
+      ];
+      final sessao = <Widget>[
+        toggles(),
         if (showVirtualDisplayMenu(ffi) && ffi.connType == ConnType.defaultConn)
           _SubmenuButton(
             ffi: widget.ffi,
             menuChildren: getVirtualDisplayMenuChildren(ffi, id, null),
-            child: _vdMenuIconRow(
-                Icons.devices_outlined, Text(translate("Virtual display"))),
+            child: _vdMenuIconRow(LucideIcons.monitorSmartphone,
+                Text(translate("Virtual display"))),
           ),
-        if (ffi.connType == ConnType.defaultConn) cursorToggles(),
-        Divider(),
-        toggles(),
       ];
-      // privacy mode
+      // privacy mode (mesma condicao e mesmos itens de antes; entra
+      // no fim do grupo SESSAO)
       final privacyModeState = PrivacyModeState.find(id);
       if (ffi.connType == ConnType.defaultConn &&
           (pi.features.privacyMode || privacyModeState.isNotEmpty) &&
@@ -1837,13 +2025,13 @@ class _DisplayMenuState extends State<_DisplayMenu> {
         final privacyModeList =
             toolbarPrivacyMode(privacyModeState, context, id, ffi);
         if (privacyModeList.length == 1) {
-          menuChildren.add(CkbMenuButton(
+          sessao.add(CkbMenuButton(
               value: privacyModeList[0].value,
               onChanged: privacyModeList[0].onChanged,
               child: privacyModeList[0].child,
               ffi: ffi));
         } else if (privacyModeList.length > 1) {
-          menuChildren.addAll([
+          sessao.addAll([
             Divider(),
             _SubmenuButton(
                 ffi: widget.ffi,
@@ -1858,15 +2046,26 @@ class _DisplayMenuState extends State<_DisplayMenu> {
           ]);
         }
       }
-      return menuChildren;
+      final teclado = <Widget>[
+        if (ffi.connType == ConnType.defaultConn)
+          _KeyboardModeSection(id: widget.id, ffi: widget.ffi),
+      ];
+      return [
+        _vdGroupedPanel(context, [
+          _VdPanelGroup(translate('View'), visao, width: 232),
+          _VdPanelGroup(translate('Image'), imagem, width: 248),
+          _VdPanelGroup(translate('Session'), sessao, width: 268),
+          _VdPanelGroup(translate('Keyboard'), teclado, width: 216),
+        ]),
+      ];
     }
 
-    return _IconSubmenuButton(
+    return _VdBarSubmenuButton(
       tooltip: 'Display Settings',
-      svg: "assets/display.svg",
+      icon: LucideIcons.monitorCog,
+      label: translate('Display'),
       ffi: widget.ffi,
-      color: _ToolbarTheme.tileColor,
-      hoverColor: _ToolbarTheme.tileHoverColor,
+      menuStyle: _vdPanelMenuStyle(context),
       menuChildrenGetter: menuChildrenGetter,
     );
   }
@@ -1931,7 +2130,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
     });
   }
 
-  scrollStyle(_IconSubmenuButtonState state, ColorScheme colorScheme) {
+  scrollStyle(_VdBarSubmenuButtonState state, ColorScheme colorScheme) {
     return futureBuilder(future: () async {
       final viewStyle =
           await bind.sessionGetViewStyle(sessionId: ffi.sessionId) ?? '';
@@ -1972,7 +2171,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
       return Obx(() => Column(children: [
             RdoMenuButton<String>(
               child: _vdMenuIconRow(
-                  Icons.play_arrow_outlined, Text(translate('ScrollAuto'))),
+                  LucideIcons.play, Text(translate('ScrollAuto'))),
               value: kRemoteScrollStyleAuto,
               groupValue: groupValue,
               onChanged: widget.ffi.canvasModel.imageOverflow.value
@@ -1983,7 +2182,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
             ),
             RdoMenuButton<String>(
               child: _vdMenuIconRow(
-                  Icons.view_sidebar_outlined, Text(translate('Scrollbar'))),
+                  LucideIcons.panelRight, Text(translate('Scrollbar'))),
               value: kRemoteScrollStyleBar,
               groupValue: groupValue,
               onChanged: widget.ffi.canvasModel.imageOverflow.value
@@ -1995,7 +2194,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
             if (!isWeb) ...[
               RdoMenuButton<String>(
                 child: _vdMenuIconRow(
-                    Icons.select_all, Text(translate('ScrollEdge'))),
+                    LucideIcons.expand, Text(translate('ScrollEdge'))),
                 value: kRemoteScrollStyleEdge,
                 groupValue: groupValue,
                 closeOnActivate: false,
@@ -2025,7 +2224,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
           return _SubmenuButton(
             ffi: widget.ffi,
             child: _vdMenuIconRow(
-                Icons.image_outlined, Text(translate('Image Quality'))),
+                LucideIcons.image, Text(translate('Image Quality'))),
             menuChildren: v
                 .map((e) => RdoMenuButton<String>(
                     value: e.value,
@@ -2048,7 +2247,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
           return _SubmenuButton(
               ffi: widget.ffi,
               child: _vdMenuIconRow(
-                  Icons.movie_outlined, Text(translate('Codec'))),
+                  LucideIcons.film, Text(translate('Codec'))),
               menuChildren: v
                   .map((e) => RdoMenuButton(
                       value: e.value,
@@ -2347,7 +2546,7 @@ class _ResolutionsMenuState extends State<_ResolutionsMenu> {
           ] +
           _supportedResolutionMenuButtons(),
       child: _vdMenuIconRow(
-          Icons.monitor_outlined, Text(translate("Resolution"))),
+          LucideIcons.monitor, Text(translate("Resolution"))),
     );
   }
 
@@ -2628,15 +2827,13 @@ class _KeyboardMenu extends StatelessWidget {
       return toggles;
     }
 
-    return _IconSubmenuButton(
+    return _VdBarSubmenuButton(
         tooltip: 'Keyboard Settings',
-        svg: "assets/keyboard_mouse.svg",
+        icon: LucideIcons.keyboard,
+        label: translate('Keyboard'),
         ffi: ffi,
-        color: _ToolbarTheme.tileColor,
-        hoverColor: _ToolbarTheme.tileHoverColor,
         menuChildrenGetter: (_) => [
-              keyboardMode(),
-              localKeyboardType(),
+              _KeyboardModeSection(id: id, ffi: ffi),
               inputSource(),
               Divider(),
               viewMode(),
@@ -2665,90 +2862,6 @@ class _KeyboardMenu extends StatelessWidget {
       }
     }
     return speedWidgets;
-  }
-
-  keyboardMode() {
-    return futureBuilder(future: () async {
-      return await bind.sessionGetKeyboardMode(sessionId: ffi.sessionId) ??
-          kKeyLegacyMode;
-    }(), hasData: (data) {
-      final groupValue = data as String;
-      List<InputModeMenu> modes = [
-        InputModeMenu(key: kKeyLegacyMode, menu: 'Legacy mode'),
-        InputModeMenu(key: kKeyMapMode, menu: 'Map mode'),
-        InputModeMenu(key: kKeyTranslateMode, menu: 'Translate mode'),
-      ];
-      List<RdoMenuButton> list = [];
-      final enabled = !ffi.ffiModel.viewOnly;
-      onChanged(String? value) async {
-        if (value == null) return;
-        await bind.sessionSetKeyboardMode(
-            sessionId: ffi.sessionId, value: value);
-        await ffi.inputModel.updateKeyboardMode();
-      }
-
-      // If use flutter to grab keys, we can only use one mode.
-      // Map mode and Legacy mode, at least one of them is supported.
-      String? modeOnly;
-      // Keep both map and legacy mode on web at the moment.
-      // TODO: Remove legacy mode after web supports translate mode on web.
-      if (isInputSourceFlutter && isDesktop) {
-        if (bind.sessionIsKeyboardModeSupported(
-            sessionId: ffi.sessionId, mode: kKeyMapMode)) {
-          modeOnly = kKeyMapMode;
-        } else if (bind.sessionIsKeyboardModeSupported(
-            sessionId: ffi.sessionId, mode: kKeyLegacyMode)) {
-          modeOnly = kKeyLegacyMode;
-        }
-      }
-
-      for (InputModeMenu mode in modes) {
-        if (modeOnly != null && mode.key != modeOnly) {
-          continue;
-        } else if (!bind.sessionIsKeyboardModeSupported(
-            sessionId: ffi.sessionId, mode: mode.key)) {
-          continue;
-        }
-
-        if (pi.isWayland && mode.key != kKeyMapMode) {
-          continue;
-        }
-
-        var text = translate(mode.menu);
-        if (mode.key == kKeyTranslateMode) {
-          text = '$text beta';
-        }
-        list.add(RdoMenuButton<String>(
-          child: Text(text),
-          value: mode.key,
-          groupValue: groupValue,
-          onChanged: enabled ? onChanged : null,
-          ffi: ffi,
-        ));
-      }
-      return Column(children: list);
-    });
-  }
-
-  localKeyboardType() {
-    final localPlatform = getLocalPlatformForKBLayoutType(pi.platform);
-    final visible = localPlatform != '';
-    if (!visible) return Offstage();
-    final enabled = !ffi.ffiModel.viewOnly;
-    return Column(
-      children: [
-        Divider(),
-        MenuButton(
-          child: Text(
-              '${translate('Local keyboard type')}: ${KBLayoutType.value}'),
-          trailingIcon: const Icon(Icons.settings),
-          ffi: ffi,
-          onPressed: enabled
-              ? () => showKBLayoutTypeChooser(localPlatform, ffi.dialogManager)
-              : null,
-        )
-      ],
-    );
   }
 
   inputSource() {
@@ -2891,37 +3004,18 @@ class _ChatMenuState extends State<_ChatMenu> {
 
   @override
   Widget build(BuildContext context) {
-    if (isWeb ||
-        bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) == 'Y') {
-      return buildTextChatButton();
-    } else {
-      return _IconSubmenuButton(
-          tooltip: 'Chat',
-          key: chatButtonKey,
-          svg: 'assets/chat.svg',
-          ffi: widget.ffi,
-          color: _ToolbarTheme.tileColor,
-          hoverColor: _ToolbarTheme.tileHoverColor,
-          menuChildrenGetter: (_) => [textChat(), voiceCall()]);
-    }
-  }
-
-  buildTextChatButton() {
-    return _IconMenuButton(
-      assetName: 'assets/message_24dp_5F6368.svg',
-      tooltip: 'Text chat',
+    // Virtux Desk (lote 23/12/2026, item 7): o Chat vira botao direto
+    // rotulado que abre o chat de texto (o mesmo _textChatOnPressed de
+    // sempre, com a posicao ancorada neste botao). A chamada de voz,
+    // que vivia como item deste submenu, ganhou o botao proprio ao
+    // lado (_VoiceCallMenu), com o mesmo sessionRequestVoiceCall.
+    return _VdBarButton(
       key: chatButtonKey,
+      icon: LucideIcons.messageCircle,
+      label: translate('Chat'),
+      tooltip: 'Text chat',
       onPressed: _textChatOnPressed,
-      color: _ToolbarTheme.tileColor,
-      hoverColor: _ToolbarTheme.tileHoverColor,
     );
-  }
-
-  textChat() {
-    return MenuButton(
-        child: Text(translate('Text chat')),
-        ffi: widget.ffi,
-        onPressed: _textChatOnPressed);
   }
 
   _textChatOnPressed() {
@@ -2937,14 +3031,6 @@ class _ChatMenuState extends State<_ChatMenu> {
     widget.ffi.chatModel.toggleChatOverlay(chatInitPos: initPos);
   }
 
-  voiceCall() {
-    return MenuButton(
-      child: Text(translate('Voice call')),
-      ffi: widget.ffi,
-      onPressed: () =>
-          bind.sessionRequestVoiceCall(sessionId: widget.ffi.sessionId),
-    );
-  }
 }
 
 class _VoiceCallMenu extends StatelessWidget {
@@ -2958,7 +3044,7 @@ class _VoiceCallMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    menuChildrenGetter(_IconSubmenuButtonState state) {
+    menuChildrenGetter(_VdBarSubmenuButtonState state) {
       final audioInput = AudioInput(
         builder: (devices, currentDevice, setDevice) {
           return Column(
@@ -2995,34 +3081,47 @@ class _VoiceCallMenu extends StatelessWidget {
       ];
     }
 
+    // Virtux Desk (lote 23/12/2026, item 7): a chamada de voz vira
+    // botao rotulado proprio. Parado, ele INICIA a chamada (o mesmo
+    // sessionRequestVoiceCall que vivia no submenu do Chat); em
+    // espera, cancela (o antigo botao vermelho de espera); conectado,
+    // abre o mesmo menu de dispositivos de audio + encerrar chamada.
+    // Quando a opcao de fabrica esconde a chamada de voz (ou na web),
+    // o botao de iniciar nao aparece — so os estados de uma chamada
+    // ja em andamento, como antes.
+    final voiceStartHidden = isWeb ||
+        bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) == 'Y';
     return Obx(
       () {
         switch (ffi.chatModel.voiceCallStatus.value) {
           case VoiceCallStatus.waitingForResponse:
-            return buildCallWaiting(context);
+            return _VdBarButton(
+              icon: LucideIcons.phoneOutgoing,
+              label: translate('Voice call'),
+              tooltip: 'Waiting',
+              danger: true,
+              onPressed: () =>
+                  bind.sessionCloseVoiceCall(sessionId: ffi.sessionId),
+            );
           case VoiceCallStatus.connected:
-            return _IconSubmenuButton(
+            return _VdBarSubmenuButton(
               tooltip: 'Voice call',
-              svg: 'assets/voice_call.svg',
-              color: _ToolbarTheme.tileColor,
-              hoverColor: _ToolbarTheme.tileHoverColor,
+              icon: LucideIcons.phone,
+              label: translate('Voice call'),
               menuChildrenGetter: menuChildrenGetter,
               ffi: ffi,
             );
           default:
-            return Offstage();
+            if (voiceStartHidden) return const Offstage();
+            return _VdBarButton(
+              icon: LucideIcons.phone,
+              label: translate('Voice call'),
+              tooltip: 'Voice call',
+              onPressed: () =>
+                  bind.sessionRequestVoiceCall(sessionId: ffi.sessionId),
+            );
         }
       },
-    );
-  }
-
-  Widget buildCallWaiting(BuildContext context) {
-    return _IconMenuButton(
-      assetName: "assets/call_wait.svg",
-      tooltip: "Waiting",
-      onPressed: () => bind.sessionCloseVoiceCall(sessionId: ffi.sessionId),
-      color: _ToolbarTheme.redColor,
-      hoverColor: _ToolbarTheme.hoverRedColor,
     );
   }
 }
@@ -3039,18 +3138,14 @@ class _RecordMenu extends StatelessWidget {
     final visible = !hideRecordingButton &&
         (recordingModel.start || ffi.permissions['recording'] != false);
     if (!visible) return Offstage();
-    return _IconMenuButton(
-      assetName: 'assets/rec.svg',
+    return _VdBarButton(
+      icon: LucideIcons.circleDot,
+      label: translate('Record'),
       tooltip: recordingModel.start
           ? 'Stop session recording'
           : 'Start session recording',
+      danger: recordingModel.start,
       onPressed: () => recordingModel.toggle(),
-      color: recordingModel.start
-          ? _ToolbarTheme.redColor
-          : _ToolbarTheme.tileColor,
-      hoverColor: recordingModel.start
-          ? _ToolbarTheme.hoverRedColor
-          : _ToolbarTheme.tileHoverColor,
     );
   }
 }
@@ -3270,12 +3365,12 @@ class _AssistantMenu extends StatelessWidget {
       valueListenable: _AssistantRuntime.instance.revision,
       builder: (context, _, __) {
         final running = _AssistantRuntime.instance.running;
-        return _IconMenuButton(
-          icon: const Icon(Icons.auto_awesome, color: Colors.white, size: 20),
+        return _VdBarButton(
+          icon: LucideIcons.sparkles,
+          label: translate('Assistant'),
           tooltip: 'AI Assistant',
+          active: running,
           onPressed: () => _showAssistantPanel(ffi),
-          color: running ? MyTheme.vdLime : _ToolbarTheme.tileColor,
-          hoverColor: running ? MyTheme.vdLime : _ToolbarTheme.tileHoverColor,
         );
       },
     );
@@ -3451,17 +3546,366 @@ class _CloseMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _IconMenuButton(
-      assetName: 'assets/close.svg',
+    return _VdBarButton(
+      icon: LucideIcons.power,
+      label: translate('End session'),
       tooltip: 'Close',
+      danger: true,
       onPressed: () async {
         if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
           return;
         }
         closeConnection(id: id);
       },
-      color: _ToolbarTheme.redColor,
-      hoverColor: _ToolbarTheme.hoverRedColor,
+    );
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// Virtux Desk (lote 23/12/2026, item 7): a nova barra de sessao premium.
+// Os botoes de primeiro nivel viram icone Lucide + rotulo em UMA linha
+// sobre a barra petroleo #012933 (raio 12, altura total de ~60 px), com
+// hover animado em 200 ms na curva expo-out do pacote de direcao. Os
+// paineis (Acoes e Exibicao) sao cartoes largos com os MESMOS itens e
+// callbacks dos menus antigos — so a composicao e a roupa mudam.
+// ---------------------------------------------------------------------------
+
+/// Estilo dos paineis largos (Acoes/Exibicao): sem o padding padrao de
+/// menu, porque o painel interno ja traz o seu.
+MenuStyle _vdPanelMenuStyle(BuildContext context) =>
+    _ToolbarTheme.defaultMenuStyle(context).copyWith(
+      padding: const MaterialStatePropertyAll(EdgeInsets.zero),
+    );
+
+class _VdBarButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final String? tooltip;
+  final VoidCallback? onPressed;
+  final bool active;
+  final bool danger;
+  const _VdBarButton({
+    Key? key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.tooltip,
+    this.active = false,
+    this.danger = false,
+  }) : super(key: key);
+
+  @override
+  State<_VdBarButton> createState() => _VdBarButtonState();
+}
+
+class _VdBarButtonState extends State<_VdBarButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = widget.danger
+        ? MyTheme.vdErrorOnDark
+        : (widget.active ? MyTheme.vdLime : Colors.white);
+    final bg = widget.danger
+        ? (_hover
+            ? MyTheme.vdErrorOnDark.withOpacity(0.14)
+            : Colors.transparent)
+        : widget.active
+            ? MyTheme.vdSurfaceElevated
+            : (_hover ? MyTheme.vdPetrolLight : Colors.transparent);
+    final pill = AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: const Cubic(0.16, 1, 0.3, 1),
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: widget.danger
+              ? MyTheme.vdErrorOnDark.withOpacity(0.55)
+              : (widget.active ? MyTheme.vdLime : Colors.transparent),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(widget.icon, size: 20, color: fg),
+          const SizedBox(width: 7),
+          Text(
+            widget.label,
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+    Widget button = MenuItemButton(
+      style: _ToolbarTheme.defaultMenuButtonStyle,
+      onHover: (value) => setState(() => _hover = value),
+      onPressed: widget.onPressed,
+      child: pill,
+    );
+    if (widget.tooltip != null) {
+      button = Tooltip(message: translate(widget.tooltip!), child: button);
+    }
+    return MenuBar(children: [
+      button.marginSymmetric(
+          horizontal: _ToolbarTheme.buttonHMargin,
+          vertical: _ToolbarTheme.buttonVMargin)
+    ]);
+  }
+}
+
+class _VdBarSubmenuButton extends StatefulWidget {
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final bool showChevron;
+  final List<Widget> Function(_VdBarSubmenuButtonState state)
+      menuChildrenGetter;
+  final MenuStyle? menuStyle;
+  final FFI? ffi;
+  const _VdBarSubmenuButton({
+    Key? key,
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.menuChildrenGetter,
+    this.showChevron = false,
+    this.menuStyle,
+    this.ffi,
+  }) : super(key: key);
+
+  @override
+  State<_VdBarSubmenuButton> createState() => _VdBarSubmenuButtonState();
+}
+
+class _VdBarSubmenuButtonState extends State<_VdBarSubmenuButton> {
+  bool _hover = false;
+
+  @override // discard @protected
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: const Cubic(0.16, 1, 0.3, 1),
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 11),
+      decoration: BoxDecoration(
+        color: _hover ? MyTheme.vdPetrolLight : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(widget.icon, size: 20, color: Colors.white),
+          const SizedBox(width: 7),
+          Text(
+            widget.label,
+            maxLines: 1,
+            softWrap: false,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Colors.white,
+            ),
+          ),
+          if (widget.showChevron) ...[
+            const SizedBox(width: 4),
+            const Icon(LucideIcons.chevronDown, size: 14, color: Colors.white),
+          ],
+        ],
+      ),
+    );
+    final button = SizedBox(
+      height: 48 + _ToolbarTheme.buttonVMargin * 2,
+      child: SubmenuButton(
+        menuStyle: widget.menuStyle ?? _ToolbarTheme.defaultMenuStyle(context),
+        style: _ToolbarTheme.defaultMenuButtonStyle,
+        onHover: (value) => setState(() => _hover = value),
+        menuChildren: widget
+            .menuChildrenGetter(this)
+            .map((e) => _buildPointerTrackWidget(e, widget.ffi))
+            .toList(),
+        child: Tooltip(message: translate(widget.tooltip), child: pill),
+      ),
+    );
+    return MenuBar(children: [
+      button.marginSymmetric(horizontal: _ToolbarTheme.buttonHMargin)
+    ]);
+  }
+}
+
+/// Grupo nomeado de um painel largo da barra (titulo em lima no escuro
+/// e petroleo no claro, como na referencia aprovada).
+class _VdPanelGroup extends StatelessWidget {
+  final String title;
+  final double width;
+  final List<Widget> children;
+  const _VdPanelGroup(this.title, this.children, {this.width = 236});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            child: Text(
+              title.toUpperCase(),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: isDark ? MyTheme.vdLime : MyTheme.vdPetrol,
+              ),
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// Junta os grupos lado a lado com divisorias finas entre eles.
+Widget _vdGroupedPanel(BuildContext context, List<Widget> groups) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final children = <Widget>[];
+  for (var i = 0; i < groups.length; i++) {
+    if (i > 0) {
+      children.add(Container(
+        width: 1,
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
+      ));
+    }
+    children.add(groups[i]);
+  }
+  return Container(
+    padding: const EdgeInsets.all(12),
+    child: IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
+}
+
+/// Modo de teclado + tipo de teclado local: a mesma logica e os mesmos
+/// callbacks que o menu Teclado sempre teve, extraidos pra serem
+/// reusados pelo grupo TECLADO do painel Exibicao sem duplicar regra.
+class _KeyboardModeSection extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  const _KeyboardModeSection({Key? key, required this.id, required this.ffi})
+      : super(key: key);
+
+  PeerInfo get pi => ffi.ffiModel.pi;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ffi.ffiModel.keyboard) return const Offstage();
+    return Column(children: [keyboardMode(), localKeyboardType()]);
+  }
+
+  keyboardMode() {
+    return futureBuilder(future: () async {
+      return await bind.sessionGetKeyboardMode(sessionId: ffi.sessionId) ??
+          kKeyLegacyMode;
+    }(), hasData: (data) {
+      final groupValue = data as String;
+      List<InputModeMenu> modes = [
+        InputModeMenu(key: kKeyLegacyMode, menu: 'Legacy mode'),
+        InputModeMenu(key: kKeyMapMode, menu: 'Map mode'),
+        InputModeMenu(key: kKeyTranslateMode, menu: 'Translate mode'),
+      ];
+      List<RdoMenuButton> list = [];
+      final enabled = !ffi.ffiModel.viewOnly;
+      onChanged(String? value) async {
+        if (value == null) return;
+        await bind.sessionSetKeyboardMode(
+            sessionId: ffi.sessionId, value: value);
+        await ffi.inputModel.updateKeyboardMode();
+      }
+
+      // If use flutter to grab keys, we can only use one mode.
+      // Map mode and Legacy mode, at least one of them is supported.
+      String? modeOnly;
+      // Keep both map and legacy mode on web at the moment.
+      // TODO: Remove legacy mode after web supports translate mode on web.
+      if (isInputSourceFlutter && isDesktop) {
+        if (bind.sessionIsKeyboardModeSupported(
+            sessionId: ffi.sessionId, mode: kKeyMapMode)) {
+          modeOnly = kKeyMapMode;
+        } else if (bind.sessionIsKeyboardModeSupported(
+            sessionId: ffi.sessionId, mode: kKeyLegacyMode)) {
+          modeOnly = kKeyLegacyMode;
+        }
+      }
+
+      for (InputModeMenu mode in modes) {
+        if (modeOnly != null && mode.key != modeOnly) {
+          continue;
+        } else if (!bind.sessionIsKeyboardModeSupported(
+            sessionId: ffi.sessionId, mode: mode.key)) {
+          continue;
+        }
+
+        if (pi.isWayland && mode.key != kKeyMapMode) {
+          continue;
+        }
+
+        var text = translate(mode.menu);
+        if (mode.key == kKeyTranslateMode) {
+          text = '$text beta';
+        }
+        list.add(RdoMenuButton<String>(
+          child: Text(text),
+          value: mode.key,
+          groupValue: groupValue,
+          onChanged: enabled ? onChanged : null,
+          ffi: ffi,
+        ));
+      }
+      return Column(children: list);
+    });
+  }
+
+  localKeyboardType() {
+    final localPlatform = getLocalPlatformForKBLayoutType(pi.platform);
+    final visible = localPlatform != '';
+    if (!visible) return const Offstage();
+    final enabled = !ffi.ffiModel.viewOnly;
+    return Column(
+      children: [
+        Divider(),
+        MenuButton(
+          child: Text(
+              '${translate('Local keyboard type')}: ${KBLayoutType.value}'),
+          trailingIcon: const Icon(LucideIcons.settings),
+          ffi: ffi,
+          onPressed: enabled
+              ? () => showKBLayoutTypeChooser(localPlatform, ffi.dialogManager)
+              : null,
+        )
+      ],
     );
   }
 }
