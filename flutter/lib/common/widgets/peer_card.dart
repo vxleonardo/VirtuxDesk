@@ -1009,7 +1009,7 @@ abstract class BasePeerCard extends StatelessWidget {
   MenuEntryBase<String> _addFavAction(String id) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) => _menuIconText(
-          LucideLucideIcons.star, translate('Add to Favorites'), style),
+          LucideIcons.star, translate('Add to Favorites'), style),
       proc: () {
         () async {
           final favs = (await bind.mainGetFav()).toList();
