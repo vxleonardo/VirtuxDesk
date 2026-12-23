@@ -14,6 +14,7 @@ import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/shortcut_model.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
 import 'package:get/get.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 bool isEditOsPassword = false;
@@ -450,6 +451,26 @@ void showWaylandKeyboardInputWarningDialog(
   unawaited(dialogFuture.whenComplete(() => dialogClosed = true));
 }
 
+/// Virtux Desk (lote 23/12/2026, item 7): conexao derivada da sessao
+/// atual (arquivos, camera, terminal, tunelamento) com o token da
+/// conexao — o mesmo caminho que as entradas do menu Acoes usam.
+void vdConnectWithToken(BuildContext context, String id, FFI ffi,
+    {bool isFileTransfer = false,
+    bool isViewCamera = false,
+    bool isTcpTunneling = false,
+    bool isTerminal = false}) {
+  final connToken = bind.sessionGetConnToken(sessionId: ffi.sessionId);
+  connect(context, id,
+      loginMethod: bind.sessionGetCommonSync(
+              sessionId: ffi.sessionId, key: 'login_method', param: '') ??
+          '',
+      isFileTransfer: isFileTransfer,
+      isViewCamera: isViewCamera,
+      isTerminal: isTerminal,
+      isTcpTunneling: isTcpTunneling,
+      connToken: connToken);
+}
+
 List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   final ffiModel = ffi.ffiModel;
   final pi = ffiModel.pi;
@@ -477,7 +498,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Request Elevation')),
-          icon: Icons.shield_outlined,
+          icon: LucideIcons.shield,
           onPressed: () =>
               showRequestElevationDialog(sessionId, ffi.dialogManager)),
     );
@@ -491,7 +512,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
         child: Row(children: [
           Text(translate('OS Password')),
         ]),
-        icon: Icons.key_outlined,
+        icon: LucideIcons.keyRound,
         trailingIcon: Transform.scale(
           scale: (isDesktop || isWebDesktop) ? 0.8 : 1,
           child: IconButton(
@@ -501,7 +522,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
               }
               handleOsPasswordEditIcon(sessionId, ffi.dialogManager);
             },
-            icon: Icon(Icons.edit, color: isMobile ? MyTheme.accent : null),
+            icon: Icon(LucideIcons.pencil, color: isMobile ? MyTheme.accent : null),
           ),
         ),
         onPressed: () => handleOsPasswordAction(sessionId, ffi.dialogManager),
@@ -522,7 +543,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
           'Y') {
     v.add(TTextMenu(
         child: Text(translate('Send clipboard keystrokes')),
-        icon: Icons.content_paste_outlined,
+        icon: LucideIcons.clipboardPaste,
         onPressed: () async {
           Future<void> sendClipboardKeystrokes() async {
             ClipboardData? data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -559,7 +580,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
               sessionId.toString()))) {
     v.add(TTextMenu(
         child: Text(translate('wayland-keyboard-input-reset-choice-tip')),
-        icon: Icons.keyboard_outlined,
+        icon: LucideIcons.keyboard,
         onPressed: () async {
           var persistedCleared = false;
           try {
@@ -592,28 +613,27 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
 
   // https://github.com/rustdesk/rustdesk/pull/9731
   // Does not work for connection established by "accept".
+  // Virtux Desk (lote 23/12/2026, item 7): o corpo virou a funcao
+  // top-level vdConnectWithToken, reusada pelos botoes diretos
+  // Arquivos/Terminal da nova barra de sessao (mesmo caminho de
+  // conexao, mesmo token).
   connectWithToken(
       {bool isFileTransfer = false,
       bool isViewCamera = false,
       bool isTcpTunneling = false,
       bool isTerminal = false}) {
-    final connToken = bind.sessionGetConnToken(sessionId: ffi.sessionId);
-    connect(context, id,
-        loginMethod: bind.sessionGetCommonSync(
-                sessionId: ffi.sessionId, key: 'login_method', param: '') ??
-            '',
+    vdConnectWithToken(context, id, ffi,
         isFileTransfer: isFileTransfer,
         isViewCamera: isViewCamera,
-        isTerminal: isTerminal,
         isTcpTunneling: isTcpTunneling,
-        connToken: connToken);
+        isTerminal: isTerminal);
   }
 
   if (isDefaultConn && isDesktop) {
     v.add(
       TTextMenu(
           child: Text(translate('Transfer file')),
-          icon: Icons.folder_outlined,
+          icon: LucideIcons.folder,
           onPressed: () => connectWithToken(isFileTransfer: true)),
     );
     if (bind.mainGetBuildinOption(key: kOptionHideToolbarViewCamera) != 'Y' &&
@@ -621,7 +641,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       v.add(
         TTextMenu(
             child: Text(translate('View camera')),
-            icon: Icons.camera_alt_outlined,
+            icon: LucideIcons.video,
             onPressed: () => connectWithToken(isViewCamera: true)),
       );
     }
@@ -634,7 +654,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       v.add(
         TTextMenu(
             child: Text('${translate('Terminal')} (beta)'),
-            icon: Icons.terminal,
+            icon: LucideIcons.squareTerminal,
             onPressed: () => connectWithToken(isTerminal: true)),
       );
     }
@@ -643,7 +663,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       v.add(
         TTextMenu(
             child: Text(translate('TCP tunneling')),
-            icon: Icons.hub_outlined,
+            icon: LucideIcons.network,
             onPressed: () => connectWithToken(isTcpTunneling: true)),
       );
     }
@@ -653,7 +673,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Note')),
-          icon: Icons.note_alt_outlined,
+          icon: LucideIcons.notebookPen,
           onPressed: () async {
             bool isLogin =
                 bind.mainGetLocalOption(key: 'access_token').isNotEmpty;
@@ -684,7 +704,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text('${translate("Insert Ctrl + Alt + Del")}'),
-          icon: Icons.keyboard_outlined,
+          icon: LucideIcons.keyboard,
           onPressed: () => bind.sessionCtrlAltDel(sessionId: sessionId),
           actionId: kShortcutActionSendCtrlAltDel),
     );
@@ -698,7 +718,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Restart remote device')),
-          icon: Icons.restart_alt,
+          icon: LucideIcons.rotateCw,
           onPressed: () =>
               showRestartRemoteDevice(pi, id, sessionId, ffi.dialogManager),
           actionId: kShortcutActionRestartRemote),
@@ -709,7 +729,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
     v.add(
       TTextMenu(
           child: Text(translate('Insert Lock')),
-          icon: Icons.lock_outline,
+          icon: LucideIcons.lock,
           onPressed: () => bind.sessionLockScreen(sessionId: sessionId),
           actionId: kShortcutActionInsertLock),
     );
@@ -728,8 +748,8 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
         // initial value): person_off when the action blocks the input,
         // person when it unblocks.
         icon: BlockInputState.find(id).value
-            ? Icons.person_outlined
-            : Icons.person_off_outlined,
+            ? LucideIcons.user
+            : LucideIcons.hand,
         onPressed: () {
           RxBool blockInput = BlockInputState.find(id);
           bind.sessionToggleOption(
@@ -756,7 +776,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
       bind.peerGetSessionsCount(id: id, connType: ffi.connType.index) == 1) {
     v.add(TTextMenu(
         child: Text(translate('Switch Sides')),
-        icon: Icons.swap_horiz,
+        icon: LucideIcons.arrowLeftRight,
         onPressed: () =>
             showConfirmSwitchSidesDialog(sessionId, id, ffi.dialogManager),
         actionId: kShortcutActionSwitchSides));
@@ -765,7 +785,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
   if (pi.version.isNotEmpty) {
     v.add(TTextMenu(
       child: Text(translate('Refresh')),
-      icon: Icons.refresh,
+      icon: LucideIcons.refreshCw,
       onPressed: () => sessionRefreshVideo(sessionId, pi),
       actionId: kShortcutActionRefresh,
     ));
@@ -804,7 +824,7 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
         sessionId: sessionId, key: 'is_screenshot_supported', param: '');
     if ('true' == isScreenshotSupported) {
       v.add(TTextMenu(
-        icon: Icons.photo_camera_outlined,
+        icon: LucideIcons.camera,
         child: Text(ffi.ffiModel.timerScreenshot != null
             ? '${translate('Taking screenshot')} ...'
             : translate('Take screenshot')),
