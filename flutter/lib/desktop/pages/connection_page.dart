@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -532,7 +533,7 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                 waitDuration: const Duration(milliseconds: 350),
                 message: translate("id_input_tip"),
                 child: Icon(
-                  Icons.help_outline_outlined,
+                  LucideIcons.circleHelp,
                   size: 16,
                   color: secondaryColor,
                 ),
@@ -631,7 +632,7 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                           filled: false,
                           counterText: '',
                           prefixIcon: Icon(
-                            Icons.search_outlined,
+                            LucideIcons.search,
                             size: 20,
                             color: secondaryColor,
                           ),
@@ -646,13 +647,13 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                               children: [
                                 if (value.text.isNotEmpty)
                                   IconButton(
-                                    icon: Icon(Icons.close,
+                                    icon: Icon(LucideIcons.x,
                                         size: 20, color: secondaryColor),
                                     tooltip: translate('Clear'),
                                     onPressed: _clearRemoteId,
                                   ),
                                 IconButton(
-                                  icon: Icon(Icons.content_paste,
+                                  icon: Icon(LucideIcons.clipboardPaste,
                                       size: 20, color: secondaryColor),
                                   tooltip: translate('Paste'),
                                   onPressed: _pasteRemoteId,
@@ -788,7 +789,7 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.arrow_forward, size: 20),
+                        const Icon(LucideIcons.arrowRight, size: 20),
                         const SizedBox(width: 8),
                         Text(
                           translate("Connect"),
@@ -830,10 +831,10 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
                   child: Obx(() => _menuOpen.value
                       ? Transform.rotate(
                           angle: pi,
-                          child: const Icon(Icons.keyboard_arrow_down,
+                          child: const Icon(LucideIcons.chevronDown,
                               size: 22, color: MyTheme.vdPetrolDeep),
                         )
-                      : const Icon(Icons.keyboard_arrow_down,
+                      : const Icon(LucideIcons.chevronDown,
                           size: 22, color: MyTheme.vdPetrolDeep)),
                 ),
               ),
