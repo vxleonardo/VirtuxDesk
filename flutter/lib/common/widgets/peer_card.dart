@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -167,7 +168,7 @@ class _PeerCardState extends State<_PeerCard>
                   Positioned(
                     top: 1,
                     left: 1,
-                    child: Icon(Icons.key, size: 6, color: Colors.white),
+                    child: Icon(LucideIcons.keyRound, size: 6, color: Colors.white),
                   ),
               ],
             )),
@@ -411,7 +412,7 @@ class _PeerCardState extends State<_PeerCard>
           Positioned(
             top: 4,
             left: 12,
-            child: Icon(Icons.key, size: 12, color: Colors.white),
+            child: Icon(LucideIcons.keyRound, size: 12, color: Colors.white),
           ),
         if (colors.isNotEmpty)
           Positioned(
@@ -441,10 +442,10 @@ class _PeerCardState extends State<_PeerCard>
         padding: const EdgeInsets.all(12),
         child: selected
             ? Icon(
-                Icons.check_box,
+                LucideIcons.squareCheck,
                 color: MyTheme.accent,
               )
-            : Icon(Icons.check_box_outline_blank),
+            : Icon(LucideIcons.square),
       );
       return isWebDesktop
           ? Semantics(
@@ -458,7 +459,7 @@ class _PeerCardState extends State<_PeerCard>
       if (isWebDesktop) return _actionMoreWeb(peer);
       return InkWell(
           child: const Padding(
-              padding: EdgeInsets.all(12), child: Icon(Icons.more_vert)),
+              padding: EdgeInsets.all(12), child: Icon(LucideIcons.ellipsisVertical)),
           onTapDown: (e) {
             final x = e.globalPosition.dx;
             final y = e.globalPosition.dy;
@@ -476,10 +477,10 @@ class _PeerCardState extends State<_PeerCard>
     if (peerTabModel.multiSelectionMode) {
       final icon = selected
           ? Icon(
-              Icons.check_box,
+              LucideIcons.squareCheck,
               color: MyTheme.accent,
             )
-          : Icon(Icons.check_box_outline_blank);
+          : Icon(LucideIcons.square);
       final checkbox = isWebDesktop
           ? Semantics(
               container: true,
@@ -653,19 +654,19 @@ abstract class BasePeerCard extends StatelessWidget {
     final IconData icon;
     Color? iconColor;
     if (isTerminalRunAsAdmin) {
-      icon = Icons.admin_panel_settings_outlined;
+      icon = LucideIcons.shieldCheck;
     } else if (isTerminal) {
-      icon = Icons.terminal;
+      icon = LucideIcons.squareTerminal;
     } else if (isFileTransfer) {
-      icon = Icons.folder_outlined;
+      icon = LucideIcons.folder;
     } else if (isViewCamera) {
-      icon = Icons.camera_alt_outlined;
+      icon = LucideIcons.video;
     } else if (isTcpTunneling) {
-      icon = Icons.hub_outlined;
+      icon = LucideIcons.network;
     } else if (isRDP) {
-      icon = Icons.desktop_windows_outlined;
+      icon = LucideIcons.monitor;
     } else {
-      icon = Icons.arrow_forward;
+      icon = LucideIcons.arrowRight;
       iconColor = Theme.of(context).brightness == Brightness.dark
           ? MyTheme.vdLime
           : MyTheme.idColor;
@@ -720,7 +721,7 @@ abstract class BasePeerCard extends StatelessWidget {
       text: translate('Request approval'),
       dismissParentOnCanceled: true,
       arrowScale: 1.0,
-      icon: Icons.verified_user_outlined,
+      icon: LucideIcons.shieldCheck,
       padding: menuPadding,
       entries: [
         action('Connect'),
@@ -800,11 +801,11 @@ abstract class BasePeerCard extends StatelessWidget {
   MenuEntryBase<String> _rdpAction(BuildContext context, String id) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) => _menuIconText(
-          Icons.desktop_windows_outlined, translate('RDP'), style,
+          LucideIcons.monitor, translate('RDP'), style,
           trailing: Transform.scale(
               scale: 0.8,
               child: IconButton(
-                icon: const Icon(Icons.edit),
+                icon: const Icon(LucideIcons.pencil),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(
                   minWidth: kMinInteractiveDimension - 8,
@@ -829,7 +830,7 @@ abstract class BasePeerCard extends StatelessWidget {
   MenuEntryBase<String> _wolAction(String id) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) =>
-          _menuIconText(Icons.power_settings_new, translate('WOL'), style),
+          _menuIconText(LucideIcons.power, translate('WOL'), style),
       proc: () {
         bind.mainWol(id: id);
       },
@@ -843,7 +844,7 @@ abstract class BasePeerCard extends StatelessWidget {
   MenuEntryBase<String> _createShortCutAction(String id) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) => _menuIconText(
-          Icons.launch, translate('Create desktop shortcut'), style),
+          LucideIcons.externalLink, translate('Create desktop shortcut'), style),
       proc: () {
         bind.mainCreateShortcut(id: id);
         showToast(translate('Successful'));
@@ -892,7 +893,7 @@ abstract class BasePeerCard extends StatelessWidget {
     return MenuEntrySwitch<String>(
       switchType: SwitchType.scheckbox,
       text: translate('Always connect via relay'),
-      icon: Icons.repeat,
+      icon: LucideIcons.repeat,
       getter: () async {
         return await _isForceAlwaysRelay(id);
       },
@@ -912,7 +913,7 @@ abstract class BasePeerCard extends StatelessWidget {
   MenuEntryBase<String> _renameAction(String id) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) =>
-          _menuIconText(Icons.edit_outlined, translate('Rename'), style),
+          _menuIconText(LucideIcons.pencil, translate('Rename'), style),
       proc: () async {
         String oldName = await _getAlias(id);
         renameDialog(
@@ -941,7 +942,7 @@ abstract class BasePeerCard extends StatelessWidget {
       // Virtux Desk (ETAPA 11): destructive entry last, fully in vdError
       // with the leading trash icon, as in the Tela 16 reference.
       childBuilder: (TextStyle? style) => _menuIconText(
-          Icons.delete_outline,
+          LucideIcons.trash2,
           translate('Delete'),
           style?.copyWith(color: MyTheme.vdError),
           iconColor: MyTheme.vdError),
@@ -1008,7 +1009,7 @@ abstract class BasePeerCard extends StatelessWidget {
   MenuEntryBase<String> _addFavAction(String id) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) => _menuIconText(
-          Icons.star_outline, translate('Add to Favorites'), style),
+          LucideLucideIcons.star, translate('Add to Favorites'), style),
       proc: () {
         () async {
           final favs = (await bind.mainGetFav()).toList();
@@ -1029,7 +1030,7 @@ abstract class BasePeerCard extends StatelessWidget {
       String id, Future<void> Function() reloadFunc) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) => _menuIconText(
-          Icons.star, translate('Remove from Favorites'), style),
+          LucideIcons.star, translate('Remove from Favorites'), style),
       proc: () {
         () async {
           final favs = (await bind.mainGetFav()).toList();
@@ -1049,7 +1050,7 @@ abstract class BasePeerCard extends StatelessWidget {
   MenuEntryBase<String> _addToAb(Peer peer) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) => _menuIconText(
-          Icons.contacts_outlined, translate('Add to address book'), style),
+          LucideIcons.contact, translate('Add to address book'), style),
       proc: () {
         () async {
           addPeersToAbDialog([Peer.copy(peer)]);
@@ -1249,7 +1250,7 @@ class AddressBookPeerCard extends BasePeerCard {
   MenuEntryBase<String> _editTagAction(String id) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) =>
-          _menuIconText(Icons.label_outlined, translate('Edit Tag'), style),
+          _menuIconText(LucideIcons.tag, translate('Edit Tag'), style),
       proc: () {
         editAbTagDialog(gFFI.abModel.getPeerTags(id), (selectedTag) async {
           await gFFI.abModel.changeTagForPeers([id], selectedTag);
@@ -1264,7 +1265,7 @@ class AddressBookPeerCard extends BasePeerCard {
   MenuEntryBase<String> _editNoteAction(String id) {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) =>
-          _menuIconText(Icons.note_alt_outlined, translate('Edit note'), style),
+          _menuIconText(LucideIcons.notebookPen, translate('Edit note'), style),
       proc: () {
         editAbPeerNoteDialog(id);
       },
@@ -1281,7 +1282,7 @@ class AddressBookPeerCard extends BasePeerCard {
   MenuEntryBase<String> _changeSharedAbPassword() {
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) => _menuIconText(
-          Icons.key_outlined,
+          LucideIcons.keyRound,
           translate(
               peer.password.isEmpty ? 'Set shared password' : 'Change Password'),
           style),
@@ -1298,7 +1299,7 @@ class AddressBookPeerCard extends BasePeerCard {
     final text = names.join(', ');
     return MenuEntryButton<String>(
       childBuilder: (TextStyle? style) =>
-          _menuIconText(Icons.list_alt_outlined, translate('Exist in'), style),
+          _menuIconText(LucideIcons.clipboardList, translate('Exist in'), style),
       proc: () {
         gFFI.dialogManager.show((setState, close, context) {
           return CustomAlertDialog(
@@ -1309,7 +1310,7 @@ class AddressBookPeerCard extends BasePeerCard {
             actions: [
               dialogButton(
                 "OK",
-                icon: Icon(Icons.done_rounded),
+                icon: Icon(LucideIcons.check),
                 onPressed: close,
               ),
             ],
@@ -1455,8 +1456,8 @@ void _rdpDialog(String id) async {
                                     onPressed: () =>
                                         secure.value = !secure.value,
                                     icon: Icon(secure.value
-                                        ? Icons.visibility_off
-                                        : Icons.visibility))),
+                                        ? LucideIcons.eyeOff
+                                        : LucideIcons.eye))),
                             controller: passwordController,
                           ).workaroundFreezeLinuxMint()),
                     ),
@@ -1501,7 +1502,7 @@ Widget build_more(BuildContext context,
               : (invert
                   ? Theme.of(context).scaffoldBackgroundColor
                   : Theme.of(context).colorScheme.background),
-          child: Icon(Icons.more_vert,
+          child: Icon(LucideIcons.ellipsisVertical,
               size: 18,
               color: hover.value
                   ? Theme.of(context).textTheme.titleLarge?.color
@@ -1681,8 +1682,8 @@ class _PeerTableRowState extends State<PeerTableRow> {
             if (peerTabModel.multiSelectionMode)
               Icon(
                 peerTabModel.isPeerSelected(peer.id)
-                    ? Icons.check_box
-                    : Icons.check_box_outline_blank,
+                    ? LucideIcons.squareCheck
+                    : LucideIcons.square,
                 color: peerTabModel.isPeerSelected(peer.id)
                     ? (isDark ? MyTheme.vdLime : MyTheme.vdPetrol)
                     : null,
@@ -1757,7 +1758,7 @@ class _PeerTableRowState extends State<PeerTableRow> {
                   borderRadius: BorderRadius.circular(20),
                   onTap: () =>
                       connectInPeerTab(context, peer, PeerTabIndex.recent),
-                  child: Icon(Icons.arrow_forward, size: 20, color: textColor),
+                  child: Icon(LucideIcons.arrowRight, size: 20, color: textColor),
                 ),
               ),
             ),
@@ -1772,7 +1773,7 @@ class _PeerTableRowState extends State<PeerTableRow> {
                   menuPos = RelativeRect.fromLTRB(x, y, x, y);
                 },
                 onTap: showPeerMenu,
-                child: Icon(Icons.more_vert, size: 20, color: textColor),
+                child: Icon(LucideIcons.ellipsisVertical, size: 20, color: textColor),
               ),
             ),
           ],
