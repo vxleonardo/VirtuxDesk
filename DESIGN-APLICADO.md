@@ -982,3 +982,206 @@ transparência**, com o petróleo #012933 exato composto na
 imagem (mesmo tratamento dos BMPs originais), nos mesmos
 nomes e tamanhos que o `.iss` referencia. Detalhe no
 `instalador/LEIA-ME.md`.
+
+## Lote da Home + barra de sessão premium (23/12/2026, rodada própria)
+
+Correções pedidas pelo dono sobre prints da Home nova e da
+sessão, item a item (commits na branch `design/virtux-rea`).
+
+### Item 1 — respiro do campo do ID (`feac780e`)
+
+No card Seu Dispositivo, o texto do ID ficava colado dentro
+do campo. Os dois campos do card (ID e senha temporária)
+ganharam o mesmo preenchimento interno
+(`EdgeInsets.symmetric(horizontal: 12, vertical: 12)`) e 6 px
+de respiro entre o rótulo e o campo. Arquivo:
+`flutter/lib/desktop/pages/desktop_home_page.dart`.
+
+### Item 2 — cards da Home com a mesma altura (`d22cba4e`)
+
+A linha dos cards (`_buildVdCardsRow`) usava
+`CrossAxisAlignment.start` e o Nova Conexão ficava mais
+baixo que o Seu Dispositivo. Com `stretch`, os dois dividem
+a altura da linha. No empilhado (< 700 px) nada muda.
+
+### Item 3 — "Entrar" fora da sidebar (`a13417bb`)
+
+O item de conta/login do rodapé da `VdSidebar`
+(`_buildAccountFooter` + `_onAccountTap` + import de
+`login.dart`) foi removido inteiro. O rodapé mostra só o
+status do serviço, como o dono desenhou. Como a sidebar é
+compartilhada, a remoção vale também na página de
+Configurações. O login pelas Configurações (seção de conta
+do upstream) não foi tocado.
+
+### Item 4 — coluna de cartões de ajuda fora da Home (`65cf7c55`)
+
+`_buildVdBottomCards` e `_buildVdInstallBanner` saíram do
+shell VD: a Home termina nos cards principais + Recentes,
+com 20 px de respiro no fim. Era essa coluna que mostrava o
+cartão "Status" ("Sua instalação está com uma versão
+desatualizada" + "Iniciar atualização", ramo
+`mainIsInstalledLowerVersion` de `buildHelpCards`) e os
+demais cartões de ajuda do upstream. `buildHelpCards`
+continua existindo e em uso no painel do modo somente
+entrada (`buildLeftPane`). Os cortes de update da rodada
+anterior (15cb8ea7) não foram tocados.
+
+### Item 5 — microinterações (`a8efb9b8`, `847f2390`, `ebcaf5bc`, sidebar em `a13417bb`)
+
+- Sidebar: a transição de seleção subiu de 150 pra 240 ms
+  (mesma curva expo-out de sempre).
+- Home: a troca de seção (Início/Dispositivos/Favoritos)
+  cruza com fade + deslize mínimo de 0,012 em 240 ms
+  (`AnimatedSwitcher`, respeitando `disableAnimations`).
+- Cards Seu Dispositivo e Nova Conexão: sombra suave que
+  nasce no hover (`AnimatedContainer` 220 ms, expo-out).
+- Alternador grade/lista dos Recentes: fundo da seleção
+  virou `AnimatedContainer` de 220 ms.
+- Barra de sessão: todos os botões novos têm hover animado
+  de 200 ms (`_VdBarButton`/`_VdBarSubmenuButton`).
+Nenhum comportamento funcional muda; é só apresentação.
+
+### Item 6 — ícones Lucide (`282f069e` + trocas)
+
+O dono achou os ícones Material "grossos e sem definição".
+Troca pro Lucide de traço fino nas superfícies do produto:
+`vd_sidebar.dart` (navegação), `desktop_home_page.dart`
+(cards, alternador, menus da Home), `connection_page.dart`
+(card Nova Conexão), `peer_card.dart` (cards e menus de
+dispositivo), `remote_toolbar.dart` e o campo `icon:` das
+entradas de `toolbar.dart` (menus da sessão).
+
+**Desvio registrado:** a missão pedia a dependência
+`lucide_icons`, mas esse pacote é Dart 2 apenas
+(`sdk: >=2.12.0 <3.0.0` nas 279 versões, última 0.257.0) e
+não resolve no `sdk: ^3.1.0` deste app. Entrou o pacote
+mantido do projeto Lucide pra Flutter,
+`lucide_icons_flutter: ^4.0.5` (import
+`package:lucide_icons_flutter/lucide_icons.dart`, classe
+`LucideIcons`), que é o sucessor oficial. Todos os nomes de
+ícone usados foram conferidos no pacote baixado.
+
+**Sem equivalente Lucide (mantido o Material, 1 caso):**
+`Icons.key_off_outlined` ("Esquecer senha", em
+`peer_card.dart`) — o Lucide não tem "chave desligada".
+
+Fora do alcance desta rodada (não são superfícies VD):
+os ícones internos da página de Configurações do upstream
+(`desktop_setting_page.dart`) além da sidebar
+compartilhada, e os ícones dentro dos filhos de algumas
+entradas móveis de `toolbar.dart` (gravação mobile).
+
+### Item 7 — barra de sessão premium (`d2b55c97`, `362aa2f0`)
+
+A barra da janela de sessão foi redesenhada seguindo a
+referência aprovada (`~/workspace/virtuxdesk-design/
+barra-sessao-referencia.png`, guardada fora do repo):
+
+- Barra petróleo #012933 (`_ToolbarTheme.surfaceColor` =
+  `vdPetrol`), raio 12, botões de 48 px + margens = ~60 px
+  de altura, todos com ícone Lucide + rótulo em UMA linha.
+- Ordem: Fixar, Chat, Chamada de voz, Arquivos, Gravar,
+  Monitor N (seletor, seta, destaque lima no estado), 
+  Terminal, Bloquear entrada, Ações, Exibição, Teclado,
+  Assistente; divisória; Encerrar em vermelho suave
+  (`vdErrorOnDark` #F28B82, com contorno).
+- **Painel Ações** (botão com ícone de RAIO, `LucideIcons.zap`):
+  cartão de 864 px com os itens de `toolbarControls` em 3
+  colunas, na mesma ordem, com ícone, dica de atalho e
+  `trailingIcon` de cada entrada — o renderizador é o mesmo
+  código do menu antigo, muda só a composição.
+- **Painel Exibição**: cartão com 4 grupos (VISÃO, IMAGEM,
+  SESSÃO, TECLADO) com as MESMAS seções de antes
+  (`adjustWindow`, `viewStyle` com o slider de escala
+  personalizada, `scrollStyle`, `imageQuality`, `codec`,
+  `_ResolutionsMenu`, tela virtual, toggles de cursor,
+  toggles de exibição, modo privado) e o grupo TECLADO
+  reusando `_KeyboardModeSection` — a lógica de modo de
+  teclado/tipo local extraída do `_KeyboardMenu` sem mudar
+  uma linha de comportamento, compartilhada pelos dois
+  lugares.
+- Menus da sessão em geral: fundo de cartão novo
+  (#141E22 no escuro, branco no claro), borda
+  vdBorderDark/vdBorder e raio 12 no
+  `_ToolbarTheme.defaultMenuStyle`.
+- Chaves i18n novas só em en/pt_BR (padrão da casa):
+  Pin, Actions, Assistant, Record, Files, View, Image,
+  Session, End session, Block input, Unblock input
+  (`396f5cbf`, `b22f1b49`).
+
+**Decisões e desvios do item 7:**
+
+1. **Botão de ciclo de monitor fundido ao botão Monitor.**
+   O `_MainMonitorSwitchButton` (clique = próximo monitor)
+   saiu da barra; a troca de monitor continua nos mesmos
+   callbacks do submenu (`_MonitorMenu.onPressed` →
+   `openMonitorInTheSameTab`/`openMonitorInNewTabOrWindow`).
+   A classe ficou no arquivo, sem uso, pra referência. E o
+   seletor passou a aparecer também com 1 monitor só (a
+   referência mostra "Monitor 1"); a trava do modo privado
+   foi mantida.
+2. **Chat e Chamada de voz viraram botões diretos.** O
+   submenu do Chat tinha exatamente dois itens (chat de
+   texto e chamada de voz); os dois viraram botões da barra
+   com os mesmos callbacks (`_textChatOnPressed` e
+   `sessionRequestVoiceCall`). Parada, a chamada de voz
+   inicia pelo botão próprio; em espera/conectada, o botão
+   mostra os estados que o `_VoiceCallMenu` já tinha
+   (cancelar / menu de dispositivos de áudio). Com a opção
+   de fábrica `hideToolbarVoiceCall = 'Y'` (ou na web), o
+   botão de iniciar some, como antes.
+3. **Arquivos, Terminal e Bloquear entrada diretos** reusam
+   os callbacks das entradas do painel Ações:
+   `vdConnectWithToken` (extraído do fechamento
+   `connectWithToken` de `toolbarControls`, sem mudar o
+   corpo) e o toggle `block-input` espelhado linha a linha
+   da entrada do menu, com as mesmas condições de exibição.
+4. **"Redefinir tela" (Reset canvas) não existe no desktop
+   hoje** — é entrada só do menu móvel em
+   `toolbarControls` (`isMobile`). Não foi criada função
+   nova; no painel Exibição do desktop ela simplesmente não
+   aparece, como já não aparecia no menu antigo.
+5. O botão de ações móveis (`_MobileActionMenu`, só com
+   aparelho Android) segue como ícone puro ao lado do Fixar:
+   a referência não tem equivalente pra ele.
+
+**Prova de preservação (grep, antes × depois):**
+
+- `remote_toolbar.dart`: nenhum `bind.*` removido nem
+  adicionado; nenhuma função de ação
+  (`show*`/`handle*`/`open*`/`close*`) removida.
+- `toolbar.dart`: nenhum `bind.*` removido nem adicionado;
+  os rótulos de `toolbarControls` são idênticos (diff de
+  `translate(...)` vazio) — as 15 ações do painel são as
+  mesmas, na mesma ordem.
+- Os submenus com estado (escala, codec, resolução com
+  slider, qualidade) são os mesmos widgets de antes,
+  recompos­tos nos grupos.
+
+### Item 8 — instalador para o serviço antes de copiar (`900d0944`)
+
+`instalador/virtux-desk.iss`: no `CurStepChanged(ssInstall)`
+(novo ramo, antes da cópia dos arquivos), a instalação
+agora (1) fecha os processos do app (`PararAppInstalado`,
+o mesmo taskkill da desinstalação), (2) se o serviço existe
+(`sc query`, sem elevação), para ele com UMA elevação
+(`sc stop` + `net stop`, que espera a parada concluir) e
+(3) repete o taskkill. Se nada existir, segue sem erro e
+sem prompt. No pós-instalação, se o serviço existia e a
+opção de instalar o serviço está desmarcada, ele é
+religado (`ReligarServicoParado`) pra atualização não
+deixar o aparelho sem serviço; com a opção marcada, o
+fluxo de sempre (`--install-service`) já reinstala e sobe.
+Isso mata o "DeleteFile falhou, código 5" da instalação de
+23/12/2026 sem mudar páginas, pasta nem a conferência
+`sc query` do resumo.
+
+### Conferência visual pendente (máquina real)
+
+Nada aqui foi conferido em render real; conferir no app
+instalado, nos dois temas: a barra de sessão inteira
+(largura dos painéis Ações/Exibição em janelas menores, os
+rótulos em uma linha), a Home sem o rodapé de cartões, os
+cards na mesma altura, a sidebar sem o Entrar e os ícones
+Lucide em todas as telas tocadas.
