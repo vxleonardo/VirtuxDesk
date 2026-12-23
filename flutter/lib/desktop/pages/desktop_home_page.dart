@@ -1225,6 +1225,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 ),
                 const SizedBox(height: 18),
                 Text(translate('Access ID'), style: labelStyle),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
@@ -1239,7 +1240,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           readOnly: true,
                           decoration: const InputDecoration(
                             border: InputBorder.none,
-                            contentPadding: EdgeInsets.symmetric(vertical: 6),
+                            // Virtux Desk (lote 23/12/2026, item 1): mesmo
+                            // respiro interno do campo do ID acima.
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 12),
                           ),
                           style: TextStyle(
                             fontSize: 28,
@@ -1267,6 +1271,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
                 ),
                 Text(translate('Temporary Password'), style: labelStyle),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
@@ -1284,8 +1289,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                               obscureText: !_vdPasswordVisible.value,
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
-                                contentPadding:
-                                    EdgeInsets.symmetric(vertical: 6),
+                                // Virtux Desk (lote 23/12/2026, item 1):
+                                // respiro interno do campo (o texto do ID
+                                // ficava colado nas bordas): mesmo
+                                // preenchimento horizontal/vertical do
+                                // campo de senha abaixo e do padrao de
+                                // inputs da Home.
+                                contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 12),
                               ),
                               style: TextStyle(
                                 fontSize: 16,
