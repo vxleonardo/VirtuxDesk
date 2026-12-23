@@ -776,7 +776,7 @@ begin
     else
       Resumo := Resumo + #13#10 + 'Servico do Windows nao instalado (opcao desmarcada): o aparelho so recebe conexoes com o aplicativo aberto.';
     WizardForm.FinishedLabel.Caption :=
-      'O Virtux Desk esta pronto neste computador. Quando o suporte pedir, abra o programa e informe o ID que aparece na tela inicial.' +
-      #13#10#13#10 + Resumo;
+      'O Virtux Desk esta pronto neste computador. Quando o suporte pedir, abra o programa e informe o ID que aparece na tela inicial.'
+      + #13#10#13#10 + Resumo;
   end;
 end;
