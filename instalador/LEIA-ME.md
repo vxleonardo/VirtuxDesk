@@ -55,6 +55,36 @@ cópia da master também ganhou o passo que mede
 ISCC, igual ao da branch (sem a diretiva o script usa o padrão
 de 90 MB, então isso era divergência, não a causa da falha).
 
+Com o checkout corrigido, a compilação expôs dois erros que
+já estavam no script desenhado e que nenhuma compilação tinha
+alcançado antes:
+
+1. Run 51205404689: "Error on line 780: Unknown preprocessor
+   directive". A linha 780 do `[Code]` começava com `#13#10`
+   (quebra de linha em Pascal Script), e o pré-processador do
+   Inno trata qualquer linha iniciada por `#` como diretiva.
+   Correção no commit `df264973`: a quebra de linha foi movida
+   pro `+` no início da linha de continuação, com a expressão
+   idêntica.
+2. Run 51206369882: "Error on line 297: 'BEGIN' expected".
+   Comentários `{ }` do Pascal Script não aninham: constantes
+   com chaves (`{sys}`, `{sysnative}`, `{app}`) escritas
+   DENTRO de comentários fechavam o bloco no meio, e o resto
+   do texto do comentário virava "código". Uma varredura
+   léxica da seção `[Code]` inteira achou 3 blocos assim
+   (linhas 295-302, 384-388 e 461-468). Correção no commit
+   `2744c3b9`: dentro dos comentários, as constantes passaram
+   a ser escritas com aspas simples ('sys', 'sysnative',
+   'app'), sem chaves. Regra pra quem editar o script: nunca
+   escrever constante com chaves dentro de comentário `{ }`,
+   nem começar linha de código com `#`.
+
+Desfecho: a run 51206654953 compilou e publicou o
+`VirtuxDesk-Setup.exe` desenhado (25.603.589 bytes) na release
+`setup-design-rea`, a partir do `.msi` de 27.617.255 bytes da
+release `design/virtux-rea`.
+
+
 ## O que o Setup faz, etapa por etapa
 
 1. **Boas-vindas** — página inicial do Inno com os textos da
