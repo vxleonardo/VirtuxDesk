@@ -300,6 +300,9 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
   Iterable<Peer> _autocompleteOpts = [];
 
   final _menuOpen = false.obs;
+  // Virtux Desk (lote 23/12/2026, item 5): hover do card (sombra
+  // suave animada, igual ao card Seu Dispositivo).
+  final RxBool _vdCardHover = false.obs;
   Offset _menuOffset = Offset.zero;
 
   @override
@@ -505,15 +508,30 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
     final titleColor = isDark ? MyTheme.vdTextOnDark : MyTheme.vdTextDark;
     final secondaryColor =
         isDark ? MyTheme.vdTextSecondaryOnDark : MyTheme.vdTextSecondary;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? MyTheme.vdSurfaceElevated : MyTheme.vdSurface,
-        borderRadius: const BorderRadius.all(Radius.circular(16)),
-        border: Border.all(
-          color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
-        ),
-      ),
+    return MouseRegion(
+      onEnter: (_) => _vdCardHover.value = true,
+      onExit: (_) => _vdCardHover.value = false,
+      child: Obx(() => AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: const Cubic(0.16, 1, 0.3, 1),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: isDark ? MyTheme.vdSurfaceElevated : MyTheme.vdSurface,
+              borderRadius: const BorderRadius.all(Radius.circular(16)),
+              border: Border.all(
+                color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
+              ),
+              boxShadow: _vdCardHover.value
+                  ? [
+                      BoxShadow(
+                        color:
+                            Colors.black.withOpacity(isDark ? 0.35 : 0.10),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ]
+                  : null,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -841,7 +859,7 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
             ],
           ),
         ],
-      ),
+          )),
     );
   }
 }
