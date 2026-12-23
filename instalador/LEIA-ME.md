@@ -197,6 +197,18 @@ Aplicado:
   composição. A logo horizontal
   (`branding\02-logo-horizontal.png`) segue fora das
   imagens: o texto dela é escuro, feito pra fundo claro.
+- **Correção de 23/12/2026 — fundo das imagens composto,
+  sem transparência** — no teste em máquina real, os PNGs
+  com alfa renderizaram o glifo sobre um quadrado de fundo
+  diferente do fundo do assistente (o dono viu e reprovou:
+  "logo com fundo estranho"), apesar do
+  `WizardImageBackColor`/`WizardBackColor` em #012933. Os
+  6 PNGs foram regerados SEM canal alfa, com o petróleo
+  #012933 exato já composto na imagem (o mesmo tratamento
+  dos BMPs originais): a imagem inteira é o fundo da marca,
+  então ela se funde com o `WizardBackColor` e não sobra
+  quadrado em nenhuma página. Nomes e tamanhos não
+  mudaram; o `.iss` segue apontando pros mesmos arquivos.
 - **Progresso real** — a etapa 3 é a página de instalação do
   Inno: o medidor acompanha a cópia de verdade e o status
   mostra a atividade atual (arquivo sendo copiado, atalhos,

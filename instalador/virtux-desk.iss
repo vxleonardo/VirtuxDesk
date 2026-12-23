@@ -37,8 +37,9 @@
 ; da spec (WizardSizePercent + ajuste em InitializeWizard).
 ; A marca entra pelo icone do Setup, pelas imagens do
 ; assistente da arte oficial sem distorcer (PNGs
-; wizard-grande-*.png e wizard-pequena-*.png, com
-; transparencia sobre o petroleo) e pelos textos. O que o
+; wizard-grande-*.png e wizard-pequena-*.png, SEM
+; transparencia, com o petroleo #012933 ja composto na
+; imagem) e pelos textos. O que o
 ; Inno nao entrega da spec esta listado no LEIA-ME.md desta
 ; pasta (trilho de etapas, botao primario verde, painel de
 ; erro dentro da pagina).
@@ -119,10 +120,12 @@ SetupIconFile={#SourcePath}..\branding\virtux-desk.ico
 ; Imagens do assistente geradas da arte oficial do repo
 ; (branding/01-icone-app.png, a arte do icone do app), com a
 ; arte centralizada SEM esticar, nas mesmas proporcoes das
-; imagens anteriores, agora em PNG com transparencia (o
-; Inno 6.5.2+ aceita PNG): quem da o petroleo atras e o
-; WizardImageBackColor/WizardBackColor, entao nao sobra
-; borda de quadrado em nenhum fundo do assistente. Tres
+; imagens anteriores, em PNG SEM transparencia: o petroleo
+; #012933 vai composto na propria imagem (correcao de
+; 23/12/2026: com alfa, o assistente renderizava o glifo
+; sobre um quadrado de fundo diferente do WizardBackColor;
+; com o fundo ja pintado na imagem, o quadrado some em
+; qualquer fundo do assistente). Tres
 ; tamanhos de cada (100%, 150% e 200%) pro Inno escolher o
 ; melhor pra escala da tela: a grande (164x314) nas paginas
 ; de boas-vindas e de conclusao e a pequena (55x55) no canto
