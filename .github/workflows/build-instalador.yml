@@ -29,6 +29,11 @@ on:
         required: true
         default: "setup-design-rea"
         type: string
+      instalador_ref:
+        description: "Ref com as fontes do instalador (instalador/ e branding/)"
+        required: false
+        default: "design/virtux-rea"
+        type: string
 
 permissions:
   contents: write
@@ -40,6 +45,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # As fontes do instalador (instalador\virtux-desk.iss,
+          # os PNGs do assistente e branding\virtux-desk.ico) vivem
+          # na branch design/virtux-rea; a master guarda este
+          # workflow so pro dispatch. Sem o ref explicito, o checkout
+          # trazia a ref do dispatch (master), onde instalador/ NAO
+          # existe, e o ISCC morria com "The system cannot find the
+          # path specified" (run 51203824505, 22/12/2026). Com o ref
+          # fixo, o .iss compilado e todos os arquivos que ele
+          # referencia vem sempre da mesma arvore.
+          ref: ${{ inputs.instalador_ref }}
 
       - name: Baixar o MSI da release do app
         shell: pwsh
