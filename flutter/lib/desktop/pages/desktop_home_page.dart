@@ -1110,11 +1110,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           ),
           const SizedBox(height: 8),
           Expanded(child: _buildVdSectionBody(context)),
-          if (_vdSection == 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 10, 28, 20),
-              child: _buildVdBottomCards(context),
-            ),
+          // Virtux Desk (lote 23/12/2026, item 4): a Home termina nos
+          // cards principais + Recentes. A coluna de cartoes de ajuda
+          // do upstream que vivia aqui embaixo (buildHelpCards: o
+          // cartao "Status" de versao desatualizada com o botao de
+          // atualizar, o de instalacao e os demais) saiu inteira a
+          // pedido do dono. buildHelpCards segue existindo pro painel
+          // do modo somente entrada (buildLeftPane).
+          const SizedBox(height: 20),
         ],
       ),
     );
@@ -1554,100 +1557,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
-  Widget _buildVdBottomCards(BuildContext context) {
-    // Virtux Desk ETAPA 03: a pending system error keeps the priority it
-    // had in the old layout (buildHelpCards shows it before the install
-    // card), so the discreet install banner only replaces the plain
-    // "not installed" card.
-    if (isWindows &&
-        !bind.isDisableInstallation() &&
-        !bind.mainIsInstalled() &&
-        systemError.isEmpty) {
-      return _buildVdInstallBanner(context);
-    }
-    return FutureBuilder<Widget>(
-      future: Future.value(
-          Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
-      builder: (_, data) {
-        if (data.hasData) {
-          return data.data!;
-        } else {
-          return const Offstage();
-        }
-      },
-    );
-  }
-
-  Widget _buildVdInstallBanner(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: MyTheme.vdBannerBg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: MyTheme.vdWarn,
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  translate('Recommended installation'),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: MyTheme.vdTextDark,
-                  ),
-                ),
-                Text(
-                  translate('install_banner_tip'),
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: MyTheme.vdTextDark,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Virtux Desk ETAPA 03: the UAC explanation of the original
-          // install card ("install_tip") stays accessible from the
-          // discreet banner through this tooltip.
-          Tooltip(
-            waitDuration: const Duration(milliseconds: 350),
-            message: translate('install_tip'),
-            child: Icon(
-              Icons.info_outline,
-              size: 20,
-              color: MyTheme.vdTextDark.withOpacity(0.55),
-            ),
-          ),
-          const SizedBox(width: 12),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: MyTheme.vdTextDark,
-              elevation: 0,
-              side: const BorderSide(color: MyTheme.vdBorder),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(9),
-              ),
-            ),
-            onPressed: () async {
-              await rustDeskWinManager.closeAllSubWindows();
-              bind.mainGotoInstall();
-            },
-            child: Text(translate('Install')),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
