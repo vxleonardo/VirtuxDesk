@@ -294,12 +294,12 @@ end;
 
 { reg.exe NATIVO (64 bits): este instalador roda em modo
   32 bits (sem ArchitecturesInstallIn64BitMode), entao o
-  {sys} dele e o SysWOW64 e o reg.exe de la e 32 bits - a
+  'sys' dele e o SysWOW64 e o reg.exe de la e 32 bits - a
   escrita em HKLM\Software cairia redirecionada pro
   Wow6432Node, onde o nucleo (64 bits) nao le a chave
-  principal. {sysnative} alcanca o System32 real a partir
+  principal. 'sysnative' alcanca o System32 real a partir
   de um processo 32 bits. Sem o arquivo (Windows 32 bits,
-  fora do alvo deste instalador), cai pro {sys}. }
+  fora do alvo deste instalador), cai pro 'sys'. }
 
 function RegExeNativo(): String;
 begin
@@ -381,7 +381,7 @@ begin
     elevacao for recusada ou falhar, a desinstalacao
     CONTINUA e termina mesmo assim - o que ficar pra tras
     esta documentado no LEIA-ME.md desta pasta. }
-  { O cmd roda pelo {sysnative} (64 bits) pra alcancar a
+  { O cmd roda pelo 'sysnative' (64 bits) pra alcancar a
     vista nativa do registro; e os DOIS InstallState saem:
     o nativo (instalacoes novas) e o do Wow6432Node
     (instalacoes feitas pela versao anterior deste Setup,
@@ -464,7 +464,7 @@ end;
   com Procurar, espaco calculado na hora, as duas opcoes
   explicadas e a revisao das escolhas ao vivo. A pasta
   escolhida e gravada no DirEdit da pagina de pasta (que
-  fica fora da tela): e dele que sai o {app} da instalacao,
+  fica fora da tela): e dele que sai o 'app' da instalacao,
   o mesmo mecanismo de sempre. }
 
 function QuerAtalhoDesktop: Boolean;
