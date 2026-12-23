@@ -81,6 +81,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   final RxInt _vdSectionRx = 0.obs;
   StreamSubscription<int>? _vdSectionSubscription;
   final RxBool _vdPasswordVisible = false.obs;
+  // Virtux Desk (lote 23/12/2026, item 5): hover do card Seu
+  // Dispositivo (sombra suave animada, padrao das microinteracoes).
+  final RxBool _vdDeviceCardHover = false.obs;
 
   final RxBool _block = false.obs;
 
@@ -1110,7 +1113,32 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             child: _buildVdCardsRow(context),
           ),
           const SizedBox(height: 8),
-          Expanded(child: _buildVdSectionBody(context)),
+          // Virtux Desk (lote 23/12/2026, item 5): a troca de secao
+          // (Inicio/Dispositivos/Favoritos) cruza com fade + deslize
+          // minimo em 240 ms na curva expo-out do pacote de direcao,
+          // sem corte seco e sem nada aparecendo do nada.
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: MediaQuery.of(context).disableAnimations
+                  ? Duration.zero
+                  : const Duration(milliseconds: 240),
+              switchInCurve: const Cubic(0.16, 1, 0.3, 1),
+              switchOutCurve: const Cubic(0.16, 1, 0.3, 1),
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                          begin: const Offset(0, 0.012), end: Offset.zero)
+                      .animate(animation),
+                  child: child,
+                ),
+              ),
+              child: KeyedSubtree(
+                key: ValueKey<int>(_vdSection),
+                child: _buildVdSectionBody(context),
+              ),
+            ),
+          ),
           // Virtux Desk (lote 23/12/2026, item 4): a Home termina nos
           // cards principais + Recentes. A coluna de cartoes de ajuda
           // do upstream que vivia aqui embaixo (buildHelpCards: o
@@ -1201,17 +1229,35 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         isDark ? MyTheme.vdTextSecondaryOnDark : MyTheme.vdTextSecondary;
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          // Superficie elevada no escuro (#1B282D) e branca
-          // no claro, borda no token do tema.
-          color: isDark ? MyTheme.vdSurfaceElevated : MyTheme.vdSurface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
-          ),
-        ),
+      // Virtux Desk (lote 23/12/2026, item 5): hover do card com
+      // sombra suave animada (220 ms, expo-out), igual ao card Nova
+      // Conexao; so apresentacao, nenhum comportamento muda.
+      child: MouseRegion(
+        onEnter: (_) => _vdDeviceCardHover.value = true,
+        onExit: (_) => _vdDeviceCardHover.value = false,
+        child: Obx(() => AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: const Cubic(0.16, 1, 0.3, 1),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                // Superficie elevada no escuro (#1B282D) e branca
+                // no claro, borda no token do tema.
+                color: isDark ? MyTheme.vdSurfaceElevated : MyTheme.vdSurface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark ? MyTheme.vdBorderDark : MyTheme.vdBorder,
+                ),
+                boxShadow: _vdDeviceCardHover.value
+                    ? [
+                        BoxShadow(
+                          color: Colors.black
+                              .withOpacity(isDark ? 0.35 : 0.10),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ]
+                    : null,
+              ),
         child: Consumer<ServerModel>(
           builder: (context, model, child) {
             final showOneTime = model.approveMode != 'click' &&
@@ -1384,6 +1430,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             );
           },
         ),
+            )),
       ),
     );
   }
@@ -1533,7 +1580,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
-      child: Container(
+      // Virtux Desk (lote 23/12/2026, item 5): a selecao do
+      // alternador grade/lista desliza em 220 ms (expo-out).
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: const Cubic(0.16, 1, 0.3, 1),
         width: 42,
         height: 34,
         margin: const EdgeInsets.all(2),
