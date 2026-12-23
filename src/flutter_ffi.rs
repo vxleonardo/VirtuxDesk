@@ -2819,18 +2819,10 @@ pub fn main_get_common(key: String) -> String {
                     format!("error:{}", e)
                 }
             }
-        } else if let Some(release_page_url) = key.strip_prefix("verified-download-url-") {
-            #[cfg(any(target_os = "windows", target_os = "macos"))]
-            {
-                return match verified_update_artifact_for_release_page_url(release_page_url) {
-                    Ok(artifact) => artifact.url,
-                    Err(e) => format!("error:{}", e),
-                };
-            }
-            #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-            {
-                "error:unsupported".to_owned()
-            }
+        } else if key.starts_with("verified-download-url-") {
+            // Virtux Desk: software updates from the upstream RustDesk
+            // project are disabled. Never resolve an update artifact.
+            "error:Software updates are disabled in Virtux Desk.".to_owned()
         } else {
             "".to_owned()
         }
@@ -2863,18 +2855,6 @@ fn push_update_me_error(error: String) {
         flutter::APP_TYPE_MAIN,
         serde_json::ser::to_string(&data).unwrap_or("".to_owned()),
     );
-}
-
-#[cfg(any(target_os = "windows", target_os = "macos"))]
-fn verified_update_artifact_for_release_page_url(
-    release_page_url: &str,
-) -> ResultType<crate::update_metadata::VerifiedUpdateArtifact> {
-    #[cfg(target_os = "windows")]
-    let update_msi = crate::platform::windows::is_msi_installed()? && !crate::is_custom_client();
-    #[cfg(target_os = "macos")]
-    let update_msi = false;
-    let query = crate::updater::current_update_artifact_query(update_msi);
-    crate::updater::verified_update_artifact_for_release_page_url(release_page_url, query)
 }
 
 pub fn main_set_common(_key: String, _value: String) {
@@ -2912,96 +2892,33 @@ pub fn main_set_common(_key: String, _value: String) {
     }
     #[cfg(any(target_os = "windows", target_os = "macos"))]
     {
-        use crate::updater::get_update_download_file_from_url;
         if _key == "download-new-version" {
-            let download_url = _value.clone();
+            // Virtux Desk: software updates from the upstream RustDesk
+            // project are disabled. Never download an update artifact;
+            // report the request as an error to the UI.
             let event_key = "download-new-version".to_owned();
-            let data =
-                match crate::updater::verified_update_artifact_for_download_url(&download_url) {
-                    Ok(artifact) => {
-                        if let Some(download_file) =
-                            get_update_download_file_from_url(&artifact.url)
-                        {
-                            let options = crate::hbbs_http::downloader::DownloadOptions {
-                                expected_size: artifact.size,
-                                artifact_sha256: artifact.sha256,
-                            };
-                            match crate::hbbs_http::downloader::download_file(
-                                artifact.url,
-                                Some(download_file),
-                                options,
-                            ) {
-                                Ok(id) => HashMap::from([("name", event_key), ("id", id)]),
-                                Err(e) => {
-                                    HashMap::from([("name", event_key), ("error", e.to_string())])
-                                }
-                            }
-                        } else {
-                            HashMap::from([
-                                ("name", event_key),
-                                ("error", "Invalid download url".to_owned()),
-                            ])
-                        }
-                    }
-                    Err(e) => HashMap::from([
-                        ("name", event_key),
-                        ("error", format!("Failed to verify update metadata, {}", e)),
-                    ]),
-                };
+            let data = HashMap::from([
+                ("name", event_key),
+                (
+                    "error",
+                    "Software updates are disabled in Virtux Desk.".to_owned(),
+                ),
+            ]);
             let _res = flutter::push_global_event(
                 flutter::APP_TYPE_MAIN,
                 serde_json::ser::to_string(&data).unwrap_or("".to_owned()),
             );
         } else if _key == "update-me" {
-            let artifact = match crate::updater::verified_update_artifact_for_download_url(&_value)
-            {
-                Ok(artifact) => artifact,
-                Err(e) => {
-                    let error = format!("Failed to verify update metadata, {}", e);
-                    log::error!("{}", error);
-                    push_update_me_error(error);
-                    return;
-                }
-            };
-            let Some(new_version_file) = get_update_download_file_from_url(&artifact.url) else {
-                let error = "Failed to resolve downloaded update file path".to_owned();
-                log::error!("{}", error);
-                push_update_me_error(error);
-                return;
-            };
-            let Some(new_version_file_str) = new_version_file.to_str() else {
-                let error = "Invalid UTF-8 path for downloaded update file".to_owned();
-                log::error!("{}", error);
-                push_update_me_error(error);
-                return;
-            };
-            log::debug!(
-                "New version file is downloaded, update begin, {:?}",
-                new_version_file_str
-            );
-            #[cfg(target_os = "windows")]
-            let update_res = crate::platform::update_to_verified(
-                new_version_file_str,
-                &artifact.sha256,
-                artifact.size,
-            );
-            #[cfg(target_os = "macos")]
-            let update_res = crate::platform::macos::update_to_verified_dmg(
-                new_version_file_str,
-                &artifact.sha256,
-                Some(artifact.size),
-            );
-            if update_res.is_err() {
-                crate::updater::remove_update_file(&new_version_file);
-            }
-            match update_res {
-                Ok(_) => log::info!("Update process is launched successfully!"),
-                Err(e) => {
-                    let error = format!("Failed to update to new version, {}", e);
-                    log::error!("{}", error);
-                    push_update_me_error(error);
-                }
-            }
+            // Virtux Desk: software updates from the upstream RustDesk
+            // project are disabled. Never replace this installation with
+            // a downloaded build; report the request as an error to the
+            // UI. (In the incident of 2026-12-23 this path replaced the
+            // whole Virtux Desk installation with the official RustDesk
+            // build and deleted the Flutter `data` folder.)
+            let error = "Software updates are disabled in Virtux Desk.".to_owned();
+            log::error!("{}", error);
+            push_update_me_error(error);
+            return;
         }
     }
 

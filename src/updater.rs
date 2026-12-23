@@ -99,13 +99,16 @@ pub fn update_controlling_session_count(count: usize) {
 
 #[allow(dead_code)]
 pub fn start_auto_update() {
-    let _sender = TX_MSG.lock().unwrap();
+    // Virtux Desk: auto-update is disabled on purpose (see check_update).
+    // The background update thread is never started, so no periodic or
+    // startup update check ever runs in the service/server process.
 }
 
 #[allow(dead_code)]
 pub fn manually_check_update() -> ResultType<()> {
-    let sender = TX_MSG.lock().unwrap();
-    sender.send(UpdateMsg::CheckUpdate)?;
+    // Virtux Desk: update checks are disabled on purpose (see
+    // check_update). A manual check request is accepted and ignored:
+    // there is never an update to offer.
     Ok(())
 }
 
@@ -186,7 +189,19 @@ fn start_auto_update_check_(rx_msg: Receiver<UpdateMsg>) {
     }
 }
 
+#[allow(unreachable_code)]
 fn check_update(manually: bool) -> ResultType<()> {
+    // Virtux Desk: the upstream RustDesk update machinery is disabled on
+    // purpose. Virtux Desk must never download or install a build from
+    // the original RustDesk project: the official build wipes the Virtux
+    // branding, the embedded server settings and the install layout (it
+    // replaced the whole installation in the incident of 2026-12-23).
+    // Updates are distributed by Virtux Tech only, through the official
+    // Virtux Desk installer. This function therefore always reports "no
+    // update" and never downloads or executes anything. The upstream
+    // body below is kept unreachable for reference only.
+    let _ = manually;
+    return Ok(());
     // On macOS, auto-update is handled by check_update_as_root() in the service process.
     // The shared check_update() path is only used for manual update checks from the GUI.
     #[cfg(target_os = "macos")]
@@ -512,7 +527,11 @@ pub fn start_auto_update_macos() {
 }
 
 #[cfg(target_os = "macos")]
+#[allow(unreachable_code)]
 pub fn check_update_as_root() -> ResultType<bool> {
+    // Virtux Desk: auto-update is disabled on purpose (see check_update).
+    // The root scheduler never downloads or installs an upstream build.
+    return Ok(false);
     let _update_lock = acquire_mac_update_lock()?;
     // Allow-auto-update setting
     if !config::Config::get_bool_option(keys::OPTION_ALLOW_AUTO_UPDATE) {
