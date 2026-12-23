@@ -29,6 +29,32 @@ desvio restante e o motivo técnico.
    diretiva, vale o padrão de 90 MB do script. O workflow
    mede a pasta e passa o valor sozinho.
 
+## Correção do workflow de CI (22/12/2026) — causa da run 51203824505
+
+A primeira compilação do instalador desenhado pelo workflow
+`build-instalador.yml` falhou no passo do ISCC com
+"The system cannot find the path specified" (exit code 2, em
+~1 segundo). Causa raiz: o workflow é disparado a partir da
+**master** (é lá que ele fica registrado pro dispatch), mas o
+passo de checkout não tinha `ref` explícito e trazia a própria
+master — e a pasta `instalador/` (o `.iss`, os PNGs do
+assistente) e a `branding/` (o `virtux-desk.ico`) **só existem
+nesta branch**. Sem o script no disco, o ISCC imprimia o banner
+e morria antes de compilar qualquer coisa. Não era erro do
+script nem dos PNGs novos: era desencontro de ref entre o
+workflow e as fontes.
+
+Correção (commits `a983a8c3` na master e `1fbc9d85` nesta
+branch, com o workflow idêntico nas duas): o checkout passou a
+usar o input `instalador_ref` (padrão `design/virtux-rea`), de
+modo que o `.iss` compilado e todos os arquivos que ele
+referencia (`wizard-grande-*.png`, `wizard-pequena-*.png`,
+`branding\virtux-desk.ico`) vêm sempre da mesma árvore. A
+cópia da master também ganhou o passo que mede
+`pacote-final\VirtuxDesk` e passa `/DTamanhoPacoteMB` pro
+ISCC, igual ao da branch (sem a diretiva o script usa o padrão
+de 90 MB, então isso era divergência, não a causa da falha).
+
 ## O que o Setup faz, etapa por etapa
 
 1. **Boas-vindas** — página inicial do Inno com os textos da
