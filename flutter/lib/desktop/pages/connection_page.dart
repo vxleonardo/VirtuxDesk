@@ -859,7 +859,7 @@ class _RemoteIdConnectCardState extends State<RemoteIdConnectCard> {
             ],
           ),
         ],
-          )),
+          ))),
     );
   }
 }
