@@ -14,6 +14,7 @@ import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/common/widgets/peer_card.dart';
 import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
 import 'package:flutter_hbb/common/widgets/vd_sidebar.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
@@ -185,7 +186,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   child: InkWell(
                     child: Obx(
                       () => Icon(
-                        Icons.settings,
+                        LucideIcons.settings,
                         color: _editHover.value
                             ? textColor
                             : textColor?.withOpacity(0.65),
@@ -285,7 +286,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                         ),
                         IconButton(
                           onPressed: () => onCopyId(model.serverId.text),
-                          icon: Icon(Icons.content_copy, size: 16),
+                          icon: Icon(LucideIcons.copy, size: 16),
                           tooltip: translate("Copy to clipboard"),
                           padding: EdgeInsets.only(left: 6.0),
                           constraints: BoxConstraints(),
@@ -317,7 +318,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 ? Theme.of(context).scaffoldBackgroundColor
                 : Theme.of(context).colorScheme.background,
             child: Icon(
-              Icons.more_vert_outlined,
+              LucideIcons.ellipsisVertical,
               size: 20,
               color: hover.value ? textColor : textColor?.withOpacity(0.65),
             ),
@@ -398,8 +399,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                   !vdOldPassVisible.value,
                               icon: Icon(
                                   vdOldPassVisible.value
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
+                                      ? LucideIcons.eye
+                                      : LucideIcons.eyeOff,
                                   size: 19,
                                   color: textColor),
                               padding: EdgeInsets.only(top: 4),
@@ -413,7 +414,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                 ClipboardData(text: model.serverPasswd.text));
                             showToast(translate("Copied"));
                           },
-                          icon: Icon(Icons.copy_outlined,
+                          icon: Icon(LucideIcons.copy,
                               size: 19, color: textColor),
                           tooltip: translate("Copy to clipboard"),
                           padding: EdgeInsets.only(top: 4),
@@ -428,7 +429,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                             child: Obx(() => RotatedBox(
                                 quarterTurns: 2,
                                 child: Icon(
-                                  Icons.refresh,
+                                  LucideIcons.refreshCw,
                                   color: refreshHover.value
                                       ? textColor
                                       : Color(0xFFDDDDDD),
@@ -443,7 +444,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                             message: translate('Change Password'),
                             child: Obx(
                               () => Icon(
-                                Icons.edit,
+                                LucideIcons.pencil,
                                 color: editHover.value
                                     ? textColor
                                     : Color(0xFFDDDDDD),
@@ -796,7 +797,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             right: 0,
             child: IconButton(
               icon: Icon(
-                Icons.close,
+                LucideIcons.x,
                 color: cardTitleColor,
                 size: 20,
               ),
@@ -1264,7 +1265,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.copy_outlined,
+                      icon: Icon(LucideIcons.copy,
                           size: 19, color: iconColor),
                       tooltip: translate('Copy to clipboard'),
                       onPressed: () {
@@ -1315,8 +1316,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     Obx(() => IconButton(
                           icon: Icon(
                             _vdPasswordVisible.value
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
+                                ? LucideIcons.eye
+                                : LucideIcons.eyeOff,
                             size: 20,
                             color: iconColor,
                           ),
@@ -1325,7 +1326,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                         )),
                     if (showOneTime)
                       IconButton(
-                        icon: Icon(Icons.copy_outlined,
+                        icon: Icon(LucideIcons.copy,
                             size: 19, color: iconColor),
                         tooltip: translate('Copy to clipboard'),
                         onPressed: () {
@@ -1348,7 +1349,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.refresh,
+                              Icon(LucideIcons.refreshCw,
                                   size: 19, color: iconColor),
                               const SizedBox(width: 6),
                               Text(
@@ -1369,7 +1370,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           waitDuration: const Duration(milliseconds: 350),
                           message: translate('Change Password'),
                           child: Icon(
-                            Icons.edit_outlined,
+                            LucideIcons.pencil,
                             color: iconColor,
                             size: 20,
                           ).marginOnly(left: 4),
@@ -1499,12 +1500,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           mainAxisSize: MainAxisSize.min,
           children: [
             _vdToggleButton(
-              icon: Icons.view_list_outlined,
+              icon: LucideIcons.list,
               selected: !isGrid,
               onTap: () => _vdSetPeerUiType(PeerUiType.list),
             ),
             _vdToggleButton(
-              icon: Icons.grid_view_outlined,
+              icon: LucideIcons.layoutGrid,
               selected: isGrid,
               onTap: () => _vdSetPeerUiType(PeerUiType.grid),
             ),
@@ -1634,7 +1635,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
       title: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.key, color: MyTheme.accent),
+          Icon(LucideIcons.keyRound, color: MyTheme.accent),
           Text(translate("Set Password")).paddingOnly(left: 10),
         ],
       ),
@@ -1657,8 +1658,8 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
                         suffixIcon: IconButton(
                           icon: Icon(
                               vdSetPassVisible
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
+                                  ? LucideIcons.eye
+                                  : LucideIcons.eyeOff,
                               size: 19),
                           onPressed: () {
                             setState(() {
@@ -1711,7 +1712,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
             if (statusTip.isNotEmpty)
               Row(
                 children: [
-                  Icon(Icons.info, color: Colors.amber, size: 18)
+                  Icon(LucideIcons.info, color: Colors.amber, size: 18)
                       .marginOnly(right: 6),
                   Expanded(
                       child: Text(
@@ -1747,13 +1748,13 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
       actions: (() {
         final cancelButton = dialogButton(
           "Cancel",
-          icon: Icon(Icons.close_rounded),
+          icon: Icon(LucideIcons.x),
           onPressed: close,
           isOutline: true,
         );
         final removeButton = dialogButton(
           "Remove",
-          icon: Icon(Icons.delete_outline_rounded),
+          icon: Icon(LucideIcons.trash2),
           onPressed: () async {
             setState(() {
               errMsg0 = "";
@@ -1774,7 +1775,7 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
         );
         final okButton = dialogButton(
           "OK",
-          icon: Icon(Icons.done_rounded),
+          icon: Icon(LucideIcons.check),
           onPressed: canSubmit ? submit : null,
         );
         if (!isDesktop && !isWebDesktop && localPasswordSet) {
