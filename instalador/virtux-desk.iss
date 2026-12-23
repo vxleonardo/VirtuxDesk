@@ -186,6 +186,11 @@ Filename: "{app}\{#AppExe}"; Description: "Abrir o {#AppNome} agora"; Flags: now
 var
   ResultadoFirewall: Integer;
   ResultadoServico: Integer;
+  { Endurecimento (lote 23/12/2026, item 8): o servico existia
+    antes da copia dos arquivos? Se existia e foi parado pra
+    copia, ele volta a rodar no pos-instalacao mesmo quando a
+    opcao de servico esta desmarcada (ver CurStepChanged). }
+  ServicoExistiaAntesDaCopia: Boolean;
 
 { Pagina customizada da etapa 2 (local e opcoes) e o estado
   das duas opcoes. As variaveis Opcao* sao a fonte da verdade
@@ -399,8 +404,61 @@ begin
     Log('Virtux Desk: a limpeza elevada da desinstalacao nao executou (elevacao recusada ou falhou). Servico, regra de firewall e registro de instalacao podem precisar de remocao manual - ver instalador\LEIA-ME.md.');
 end;
 
+{ Endurecimento (lote 23/12/2026, item 8): ANTES de copiar os
+  arquivos (ssInstall), parar o servico e encerrar os processos
+  do app. Sem isso, a instalacao por cima da anterior travava
+  no "DeleteFile falhou, codigo 5" quando uma DLL (ex.:
+  desktop_drop_plugin.dll) estava presa pelo processo antigo
+  rodando - aconteceu de verdade em 23/12/2026 e a saida foi
+  fechar o processo na mao no Gerenciador de Tarefas.
+  Ordem: (1) taskkill nos processos do usuario (o instalador
+  roda como o proprio usuario, nao precisa elevar); (2) o
+  servico roda como SYSTEM, entao a parada dele pede UMA
+  elevacao (sc stop despacha, net stop ESPERA a parada
+  concluir) - e so quando o servico existe (sc query nao pede
+  elevacao), pra instalacao nova nao ganhar um prompt a toa;
+  (3) segunda passada do taskkill, pro processo que o servico
+  possa ter reaberto durante a parada. Nada aqui trava a
+  instalacao: comando que volta com erro e ignorado. }
+
+procedure PararServicoEAppAntesDeCopiar();
+var
+  Codigo: Integer;
+  Cmd: String;
+begin
+  PararAppInstalado();
+  ServicoExistiaAntesDaCopia := ServicoForkExiste();
+  if ServicoExistiaAntesDaCopia then
+  begin
+    Cmd := '/c sc stop VirtuxDesk & net stop VirtuxDesk';
+    if not ShellExec('runas', ExpandConstant('{sysnative}\cmd.exe'),
+      Cmd, '', SW_HIDE, ewWaitUntilTerminated, Codigo) then
+      Log('Virtux Desk: nao foi possivel parar o servico antes de copiar os arquivos (elevacao recusada ou falhou). Se alguma DLL estiver presa, o Inno pode pedir pra fechar o aplicativo.');
+  end;
+  PararAppInstalado();
+end;
+
+{ Religamento do servico que a parada pre-copia derrubou:
+  usado quando a opcao de instalar o servico esta desmarcada
+  numa instalacao por cima (o fluxo normal, com a opcao
+  marcada, ja reinstala e sobe o servico pelo
+  --install-service). UMA elevacao, comando que volta na
+  hora; se falhar, fica o log. }
+
+procedure ReligarServicoParado();
+var
+  Codigo: Integer;
+begin
+  if not ShellExec('runas', ExpandConstant('{sysnative}\cmd.exe'),
+    '/c sc start VirtuxDesk', '', SW_HIDE, ewWaitUntilTerminated,
+    Codigo) then
+    Log('Virtux Desk: o servico existia antes da atualizacao e foi parado pra copia, mas nao religou (elevacao recusada ou falhou). Ele volta sozinho na proxima reinicializacao do Windows (inicio automatico), ou abra o Virtux Desk e instale o servico pela tela inicial.');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then
+    PararServicoEAppAntesDeCopiar();
   if CurStep = ssPostInstall then
   begin
     if not RegistrarLocalInstalacao() then
@@ -442,6 +500,14 @@ begin
       end
       else
         Log('Virtux Desk: servico do Windows instalado pelo mecanismo do motor (--install-service) e confirmado por sc query.');
+    end
+    else if ServicoExistiaAntesDaCopia then
+    begin
+      { A opcao esta desmarcada, mas o servico EXISTIA e foi
+        parado pela etapa pre-copia: religa pra atualizacao
+        nao deixar o aparelho sem servico. }
+      ReligarServicoParado();
+      Log('Virtux Desk: servico do Windows ja existia e foi religado apos a copia (opcao de instalar desmarcada nesta instalacao).');
     end
     else
       Log('Virtux Desk: servico do Windows NAO instalado (opcao desmarcada pelo usuario na etapa de opcoes).');
