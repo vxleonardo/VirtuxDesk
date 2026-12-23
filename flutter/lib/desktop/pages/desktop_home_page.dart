@@ -1164,8 +1164,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             ],
           );
         }
+        // Virtux Desk (lote 23/12/2026, item 2): os dois cards
+        // dividem a mesma altura (stretch): o Nova Conexão ficava
+        // mais baixo que o Seu Dispositivo.
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!isOutgoingOnly) Expanded(child: _buildVdDeviceCard(context)),
             if (!isOutgoingOnly) const SizedBox(width: 20),
@@ -1240,8 +1243,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           readOnly: true,
                           decoration: const InputDecoration(
                             border: InputBorder.none,
-                            // Virtux Desk (lote 23/12/2026, item 1): mesmo
-                            // respiro interno do campo do ID acima.
+                            // Virtux Desk (lote 23/12/2026, item 1):
+                            // respiro interno do campo (o texto do ID
+                            // ficava colado nas bordas): preenchimento
+                            // horizontal/vertical igual ao do campo de
+                            // senha abaixo e ao padrao de inputs da Home.
                             contentPadding: EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 12),
                           ),
@@ -1290,11 +1296,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
                                 // Virtux Desk (lote 23/12/2026, item 1):
-                                // respiro interno do campo (o texto do ID
-                                // ficava colado nas bordas): mesmo
-                                // preenchimento horizontal/vertical do
-                                // campo de senha abaixo e do padrao de
-                                // inputs da Home.
+                                // mesmo respiro interno do campo do ID
+                                // acima.
                                 contentPadding: EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 12),
                               ),
