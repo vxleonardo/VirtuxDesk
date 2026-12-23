@@ -1185,3 +1185,45 @@ instalado, nos dois temas: a barra de sessão inteira
 rótulos em uma linha), a Home sem o rodapé de cartões, os
 cards na mesma altura, a sidebar sem o Entrar e os ícones
 Lucide em todas as telas tocadas.
+
+### Adendo de build do lote (23/12/2026, pós-publicação)
+
+Três correções de build que o lote exigiu, registradas pra
+não se repetirem:
+
+1. **pubspec.lock atualizado junto (`007105a9`).** Adicionar
+   dependência no `pubspec.yaml` sem atualizar o
+   `pubspec.lock` quebra os jobs `generate-bridge`, que rodam
+   `flutter pub get --enforce-lockfile` (run 51417490918,
+   exit 65: "Unable to satisfy pubspec.yaml using
+   pubspec.lock"). A entrada do `lucide_icons_flutter 4.0.5`
+   entrou no lock com o sha256 oficial do pub.dev; é
+   dependência só do SDK do Flutter, então é uma entrada só.
+2. **Diffs de lock dos bridges regenerados (`24b692be`,
+   `f17313a0`).** Os bridges aplicam
+   `.github/patches/flutter_3.22_bridge_pubspec.lock.diff` e
+   `flutter_3.44_pubspec.lock.diff` sobre o lock; a entrada
+   nova caía dentro do contexto do hunk que remove o pacote
+   `macros` e os dois `git apply` quebravam (run 51426136186:
+   "patch failed: flutter/pubspec.lock:895"). Os dois diffs
+   foram regenerados pelo mesmo procedimento documentado
+   nos próprios arquivos (aplicar o diff antigo no lock
+   antigo, inserir a entrada nova no resultado e salvar o
+   `git diff` contra o lock novo), e conferidos: aplicados
+   sobre o lock novo, produzem byte a byte o lock antigo
+   corrigido + a entrada do Lucide.
+3. **Prefixo duplicado num ícone (`9b928f15`).** A troca em
+   massa de ícones gerou um `LucideLucideIcons.star` em
+   `peer_card.dart` (erro G4127D1E8 no `flutter_assemble` do
+   run 51432289360 — foi o ÚNICO erro de compilação Dart do
+   lote). Corrigido pra `LucideIcons.star`; varredura por
+   `LucideLucide` nos demais arquivos tocados: limpa.
+
+**Publicação deste lote:** run do app 51441546617 (job
+Windows x86_64 com sucesso, confirmação em duas leituras —
+a API chegou a mostrar o job como concluído numa leitura
+isolada enquanto ele ainda rodava); `.msi` novo de
+29.125.445 bytes (22:09:25Z) na release da branch; run do
+instalador 51450105665 com sucesso; `VirtuxDesk-Setup.exe`
+de **27.019.669 bytes** (22:12:02Z) na release
+`setup-design-rea` — link permanente de sempre.
