@@ -855,3 +855,130 @@ modo somente entrada. O dropdown do autocomplete do campo
 unificado merece um clique real: ele foi reenvolvido num
 `Obx` pra borda de foco reagir ao foco, e o comportamento
 da lista de sugestões precisa ser confirmado ao vivo.
+
+## Atualizador herdado DESARMADO + logo do instalador (23/12/2026)
+
+Incidente que motivou a rodada (prova em máquina real, PC do
+dono): o Setup com a Home nova foi instalado; o app abriu,
+avisou que a versão estava antiga e mandou atualizar; a
+atualização rodou de madrugada (arquivos da pasta de
+instalação sobrescritos às 01:05–01:08), apagou a pasta
+`data` (onde mora a interface Flutter; sem ela o app não
+abre), criou um atalho `VirtuxDesk.lnk` na Área de Trabalho
+Pública e o programa parou de abrir. Ou seja: a build oficial
+do RustDesk se instalou por cima do Virtux Desk.
+
+### Caminhos de atualização que existiam (antes)
+
+A trava de 18/12/2026 (commit `cbf3342e4d`) tinha cortado só
+a ponta: `do_check_software_update()` (`src/common.rs:1189`)
+retorna cedo e nunca preenche `SOFTWARE_UPDATE_URL`. Todo o
+resto da máquina seguia armado, e nenhuma guarda de "cliente
+customizado" protege o fork: o `APP_NAME` segue `RustDesk`
+(decisão de marca registrada neste mapa), logo
+`is_custom_client()` (`src/common.rs:2726`) é **falso** e os
+atalhos `if is_custom_client() { return }` não valem pra nós.
+
+1. **Check da UI (Flutter e Sciter)** —
+   `check_software_update()` (`src/common.rs:1069`) lia a
+   opção `enable-check-update` e disparava a thread de
+   `do_check_software_update()`. Chamadores:
+   `src/flutter_ffi.rs:1829` (`main_get_software_update_url`,
+   chamado pelo Dart 1s após abrir, em
+   `flutter/lib/common.dart` `checkUpdate()`) e
+   `src/ui.rs:105` (UI Sciter).
+2. **Check automático no processo de serviço** —
+   `RendezvousMediator::start_all`
+   (`src/rendezvous_mediator.rs:325`, Windows, instalado,
+   modo servidor) chamava `updater::start_auto_update()`, que
+   subia a thread `start_auto_update_check_`
+   (`src/updater.rs:152`): primeira checagem 30s após subir
+   e depois **diariamente**, via `check_update(false)`.
+3. **Execução automática** — `check_update()`
+   (`src/updater.rs:187`): com `allow-auto-update` ligado,
+   lia `SOFTWARE_UPDATE_URL`, resolvia o artefato assinado
+   da página de release do GitHub
+   (`verified_update_artifact_from_release_page_url`,
+   `src/updater/artifact.rs:110` monta a URL
+   `github.com/rustdesk/rustdesk/releases/download/...`),
+   baixava, e no Windows executava a substituição:
+   `update_new_version()` → MSI via
+   `platform::update_me_msi()` ou o exe baixado lançado
+   elevado com `--update` (`launch_privileged_process`).
+4. **Fluxo manual da UI Flutter** — o card "nova versão" da
+   Home (`desktop_home_page.dart:523`, botão Update →
+   `handleUpdate`, `update_progress.dart:20`) chamava as
+   chaves FFI `verified-download-url-*` (resolver artefato),
+   `download-new-version` (baixar) e `update-me` (instalar
+   via `platform::update_to_verified`), todas em
+   `src/flutter_ffi.rs` (ramos do `main_get_common`/
+   `main_set_common`). O gatilho do card é o evento
+   `check_software_update_finish` com a URL — que só nasce
+   de `SOFTWARE_UPDATE_URL` preenchida.
+5. **macOS root** — `start_auto_update_macos()` /
+   `check_update_as_root()` (`src/updater.rs:497,515`):
+   mesmo ciclo, como root, via LaunchDaemon.
+6. **Braço executor solto** — `--update` na CLI
+   (`src/core_main.rs:254`) → `platform::update_me()`:
+   é o que o exe baixado roda sobre a instalação (no
+   incidente, quem executou foi a build oficial baixada,
+   com o código dela; o nosso `--update` segue existindo
+   pro reparo local, ver "preservado" abaixo).
+
+### O que foi cortado (commit `37beecfc`)
+
+- `src/common.rs` — `check_software_update()` virou no-op:
+  nunca mais dispara thread de verificação, qualquer que
+  seja a opção. `do_check_software_update()` segue com o
+  retorno antecipado de 18/12 (corpo de rede inalcançável);
+  `SOFTWARE_UPDATE_URL` nunca é preenchida.
+- `src/updater.rs` — `start_auto_update()` virou no-op (a
+  thread diária nunca sobe); `manually_check_update()`
+  aceita e ignora; `check_update()` retorna `Ok(())` de
+  imediato, com o corpo de download/execução inalcançável;
+  `check_update_as_root()` (macOS) retorna `Ok(false)` de
+  imediato.
+- `src/flutter_ffi.rs` — as três chaves de execução da UI
+  (`verified-download-url-*`, `download-new-version`,
+  `update-me`) respondem o erro `Software updates are
+  disabled in Virtux Desk.` e nunca baixam nem instalam
+  artefato; o helper local
+  `verified_update_artifact_for_release_page_url` foi
+  removido. Sem URL de update, o card de "nova versão" da
+  Home nunca aparece (`mainGetNewVersion()` lê a mesma
+  `SOFTWARE_UPDATE_URL`, sempre vazia).
+
+**Preservado de propósito:** `mainUpdateMe()` /
+`platform::update_me()` — a reinstalação local a partir do
+próprio exe em execução (card "sua instalação está numa
+versão menor"), sem rede e sem URL: só copia a própria
+build, nunca uma build baixada. Nenhuma função de sessão,
+o servidor embutido, as chaves e a versão do app foram
+tocados.
+
+**Prova por grep (árvore final desta rodada):**
+`do_check_software_update()` só é chamado dos dois corpos
+inalcançáveis de `src/updater.rs` (linhas 218 e 579);
+`check_update(` só é chamado dentro da thread que não sobe
+mais (e, se subir, retorna no primeiro passo);
+`update_new_version(`/`update_me_msi(` só são chamados do
+corpo inalcançável de `check_update()`;
+`update_to_verified(` não tem mais nenhum chamador;
+`SOFTWARE_UPDATE_URL` só é preenchida em
+`src/common.rs:1175`, dentro de
+`process_software_update_check_response`, cujo único
+chamador é a cauda inalcançável de
+`do_check_software_update()`.
+
+### Logo do instalador (commit `ae22f2ba`)
+
+No print do dono, o V do canto superior direito do
+assistente aparecia sobre um quadrado de fundo diferente do
+fundo da janela: os 6 PNGs do wizard tinham canal alfa e a
+composição sobre o `WizardBackColor` não casou na prática.
+Correção: os 6 PNGs (`wizard-grande-100/150/200.png`,
+`wizard-pequena-100/150/200.png`) foram regerados **sem
+transparência**, com o petróleo #012933 exato composto na
+imagem (mesmo tratamento dos BMPs originais), nos mesmos
+nomes e tamanhos que o `.iss` referencia. Detalhe no
+`instalador/LEIA-ME.md`.
