@@ -127,3 +127,5 @@ jobs:
           body: "Instalador do Virtux Desk (Inno Setup) compilado a partir dos binarios da release `${{ inputs.release_tag }}`."
           prerelease: true
           files: saida-instalador/VirtuxDesk-Setup.exe
+
+# registro de workflows pos-importacao
