@@ -1711,6 +1711,9 @@ fn get_after_install(
         })
         .unwrap_or_default();
 
+    // The script below also registers the legacy `rustdesk` scheme and the
+    // legacy `.rustdesk` extension literally (not derived from `ext`), so
+    // links and files created before the rebrand keep opening in the new app.
     format!("
     chcp 65001
     reg add HKEY_CLASSES_ROOT\\.{ext} /f
@@ -1729,6 +1732,19 @@ fn get_after_install(
     reg add HKEY_CLASSES_ROOT\\{ext}\\shell\\open /f
     reg add HKEY_CLASSES_ROOT\\{ext}\\shell\\open\\command /f
     reg add HKEY_CLASSES_ROOT\\{ext}\\shell\\open\\command /f /ve /t REG_SZ /d \"\\\"{nested_exe}\\\" \\\"%%1\\\"\"
+    reg add HKEY_CLASSES_ROOT\\.rustdesk /f
+    reg add HKEY_CLASSES_ROOT\\.rustdesk\\DefaultIcon /f
+    reg add HKEY_CLASSES_ROOT\\.rustdesk\\DefaultIcon /f /ve /t REG_SZ  /d \"\\\"{nested_exe}\\\",0\"
+    reg add HKEY_CLASSES_ROOT\\.rustdesk\\shell /f
+    reg add HKEY_CLASSES_ROOT\\.rustdesk\\shell\\open /f
+    reg add HKEY_CLASSES_ROOT\\.rustdesk\\shell\\open\\command /f
+    reg add HKEY_CLASSES_ROOT\\.rustdesk\\shell\\open\\command /f /ve /t REG_SZ /d \"\\\"{nested_exe}\\\" --play \\\"%%1\\\"\"
+    reg add HKEY_CLASSES_ROOT\\rustdesk /f
+    reg add HKEY_CLASSES_ROOT\\rustdesk /f /v \"URL Protocol\" /t REG_SZ /d \"\"
+    reg add HKEY_CLASSES_ROOT\\rustdesk\\shell /f
+    reg add HKEY_CLASSES_ROOT\\rustdesk\\shell\\open /f
+    reg add HKEY_CLASSES_ROOT\\rustdesk\\shell\\open\\command /f
+    reg add HKEY_CLASSES_ROOT\\rustdesk\\shell\\open\\command /f /ve /t REG_SZ /d \"\\\"{nested_exe}\\\" \\\"%%1\\\"\"
     reg add HKEY_CLASSES_ROOT\\.{ext} /f /v FIREWALLRULES /t REG_SZ /d \"{firewall_rules}\"
     if not \"%errorlevel%\"==\"0\" echo WARNING: Failed to save FIREWALLRULES. Continuing installation; future upgrades may use the default. 1>&2
     if \"{firewall_rules}\"==\"1\" (

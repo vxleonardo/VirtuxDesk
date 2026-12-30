@@ -2650,8 +2650,10 @@ bool handleUriLink({List<String>? cmdArgs, Uri? uri, String? uriString}) {
   List<String>? args;
   if (cmdArgs != null && cmdArgs.isNotEmpty) {
     args = cmdArgs;
-    // rustdesk <uri link>
-    if (args[0].startsWith(bind.mainUriPrefixSync())) {
+    // virtuxdesk <uri link> (the legacy rustdesk:// prefix is also accepted,
+    // so links created before the rebrand keep working in cold start)
+    if (args[0].startsWith(bind.mainUriPrefixSync()) ||
+        args[0].startsWith('rustdesk://')) {
       final uri = Uri.tryParse(args[0]);
       if (uri != null) {
         args = urlLinkToCmdArgs(uri);

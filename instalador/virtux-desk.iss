@@ -351,6 +351,24 @@ begin
     Codigo) and (Codigo = 0);
 end;
 
+{ Servico legado do nome antigo (build anterior ao rebrand):
+  quem rodou o build antigo tem o servico "RustDesk"
+  registrado no SCM, apontando pro executavel antigo. Sem
+  remover, ele fica orfao depois da instalacao do Virtux
+  Desk. Espelho de ServicoForkExiste, trocando so o nome
+  consultado; a remocao em si acontece em
+  PararServicoEAppAntesDeCopiar, na mesma elevacao que ja
+  para o servico atual. }
+
+function ServicoLegadoExiste(): Boolean;
+var
+  Codigo: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\sc.exe'),
+    'query RustDesk', '', SW_HIDE, ewWaitUntilTerminated,
+    Codigo) and (Codigo = 0);
+end;
+
 { Desinstalacao autossuficiente (correcao de 22/12/2026):
   o desenho anterior chamava o executavel do app
   (virtuxdesk.exe --uninstall-service) com espera SEM limite
@@ -418,19 +436,42 @@ end;
   concluir) - e so quando o servico existe (sc query nao pede
   elevacao), pra instalacao nova nao ganhar um prompt a toa;
   (3) segunda passada do taskkill, pro processo que o servico
-  possa ter reaberto durante a parada. Nada aqui trava a
+  possa ter reaberto durante a parada; (4) na MESMA elevacao
+  do item (2), se existir o servico legado "RustDesk" (build
+  anterior ao rebrand), ele e parado, removido do SCM e a
+  regra de firewall dele e apagada - sem isso ele fica orfao
+  apontando pro executavel antigo. Nada aqui trava a
   instalacao: comando que volta com erro e ignorado. }
 
 procedure PararServicoEAppAntesDeCopiar();
 var
   Codigo: Integer;
   Cmd: String;
+  LegadoExiste: Boolean;
 begin
   PararAppInstalado();
   ServicoExistiaAntesDaCopia := ServicoForkExiste();
+  LegadoExiste := ServicoLegadoExiste();
+  Cmd := '';
   if ServicoExistiaAntesDaCopia then
+    Cmd := 'sc stop VirtuxDesk & net stop VirtuxDesk';
+  if LegadoExiste then
   begin
-    Cmd := '/c sc stop VirtuxDesk & net stop VirtuxDesk';
+    { Faxina do servico legado "RustDesk": para, remove do
+      SCM e apaga a regra de firewall que o build antigo
+      criava ("RustDesk Service", nome derivado do APP_NAME
+      antigo no script pos-instalacao do nucleo). Tudo na
+      MESMA elevacao da parada do servico atual - um prompt
+      UAC so. }
+    if Cmd <> '' then
+      Cmd := Cmd + ' & ';
+    Cmd := Cmd + 'sc stop RustDesk & net stop RustDesk' +
+      ' & sc delete RustDesk' +
+      ' & netsh advfirewall firewall delete rule name="RustDesk Service"';
+  end;
+  if Cmd <> '' then
+  begin
+    Cmd := '/c ' + Cmd;
     if not ShellExec('runas', ExpandConstant('{sysnative}\cmd.exe'),
       Cmd, '', SW_HIDE, ewWaitUntilTerminated, Codigo) then
       Log('Virtux Desk: nao foi possivel parar o servico antes de copiar os arquivos (elevacao recusada ou falhou). Se alguma DLL estiver presa, o Inno pode pedir pra fechar o aplicativo.');
