@@ -3100,7 +3100,7 @@ jobs:
             cargo build --locked --features inline${{ matrix.job.extra_features }} --release --bins --jobs 1
             # make debian package
             mkdir -p ./Release
-            mv ./target/release/rustdesk ./Release/virtuxdesk
+            mv ./target/release/virtuxdesk ./Release/virtuxdesk
             wget -O ./Release/libsciter-gtk.so https://github.com/c-smile/sciter-sdk/raw/f33df075d9eb2f8d252cb88f1b2c8096e56197ed/bin.lnx/${{ matrix.job.sciter_arch }}/libsciter-gtk.so
             case ${{ matrix.job.sciter_arch }} in
               x64) SCITER_SHA256=a1682fbf55e004f1862d6ace31b5220121d20906bdbf308d0a9237b451e4db86 ;;

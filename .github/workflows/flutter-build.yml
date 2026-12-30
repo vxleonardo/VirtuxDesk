@@ -256,8 +256,8 @@ jobs:
           # installer without spaces (validate_install_app_name). The
           # display name "Virtux Desk" lives in the Dart side
           # (kAppDisplayName) and in the brand artwork, not here.
-          $oldName = 'APP_NAME: RwLock<String> = RwLock::new("RustDesk".to_owned());'
-          $newName = 'APP_NAME: RwLock<String> = RwLock::new("VirtuxDesk".to_owned());'
+          $oldName = 'APP_NAME: RwLock<String> = RwLock::new(APP_NAME_DEFAULT.to_owned());'
+          $newName = 'APP_NAME: RwLock<String> = RwLock::new(APP_NAME_DEFAULT.to_owned());'
           if (-not $content.Contains($oldServer)) { throw "RENDEZVOUS_SERVERS constant not found in $cfg" }
           if (-not $content.Contains($oldKey)) { throw "RS_PUB_KEY constant not found in $cfg" }
           if (-not $content.Contains($oldName)) { throw "APP_NAME constant not found in $cfg" }
@@ -3120,7 +3120,7 @@ jobs:
             cargo build --locked --features inline${{ matrix.job.extra_features }} --release --bins --jobs 1
             # make debian package
             mkdir -p ./Release
-            mv ./target/release/rustdesk ./Release/virtuxdesk
+            mv ./target/release/virtuxdesk ./Release/virtuxdesk
             wget -O ./Release/libsciter-gtk.so https://github.com/c-smile/sciter-sdk/raw/f33df075d9eb2f8d252cb88f1b2c8096e56197ed/bin.lnx/${{ matrix.job.sciter_arch }}/libsciter-gtk.so
             case ${{ matrix.job.sciter_arch }} in
               x64) SCITER_SHA256=a1682fbf55e004f1862d6ace31b5220121d20906bdbf308d0a9237b451e4db86 ;;

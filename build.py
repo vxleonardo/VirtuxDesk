@@ -686,7 +686,7 @@ def build_flutter_deb(version, features):
         'cp ../res/virtuxdesk.desktop tmpdeb/usr/share/applications/virtuxdesk.desktop')
     system2(
         'cp ../res/virtuxdesk-link.desktop tmpdeb/usr/share/applications/virtuxdesk-link.desktop')
-        os.system(
+    system2(
         'cp ../res/virtuxdesk-link-legacy.desktop tmpdeb/usr/share/applications/virtuxdesk-link-legacy.desktop')
     system2(
         "echo \"#!/bin/sh\" >> tmpdeb/usr/share/virtuxdesk/files/polkit && chmod a+x tmpdeb/usr/share/virtuxdesk/files/polkit")
@@ -782,7 +782,7 @@ def build_deb_from_folder(version, binary_folder):
         'cp ../res/virtuxdesk.desktop tmpdeb/usr/share/applications/virtuxdesk.desktop')
     system2(
         'cp ../res/virtuxdesk-link.desktop tmpdeb/usr/share/applications/virtuxdesk-link.desktop')
-        os.system(
+    system2(
         'cp ../res/virtuxdesk-link-legacy.desktop tmpdeb/usr/share/applications/virtuxdesk-link-legacy.desktop')
     system2(
         "echo \"#!/bin/sh\" >> tmpdeb/usr/share/virtuxdesk/files/polkit && chmod a+x tmpdeb/usr/share/virtuxdesk/files/polkit")
@@ -1070,7 +1070,7 @@ def main():
                     'cp res/virtuxdesk.desktop tmpdeb/usr/share/applications/virtuxdesk.desktop')
                 system2(
                     'cp res/virtuxdesk-link.desktop tmpdeb/usr/share/applications/virtuxdesk-link.desktop')
-                    os.system(
+                system2(
                     'cp res/virtuxdesk-link-legacy.desktop tmpdeb/usr/share/applications/virtuxdesk-link-legacy.desktop')
                 os.system('cp -a DEBIAN/* tmpdeb/DEBIAN/')
                 system2('strip tmpdeb/usr/bin/virtuxdesk')

@@ -1248,7 +1248,7 @@ pub fn portable_service_logon_helper_paths() -> Option<(PathBuf, PathBuf)> {
         .join("AppData")
         .join("Local")
         .join("rustdesk-sciter");
-    let dst = dir.join("rustdesk.exe");
+    let dst = dir.join("virtuxdesk.exe");
     Some((dir, dst))
 }
 
@@ -1439,7 +1439,7 @@ fn get_reg_of_hkcr(subkey: &str, name: &str) -> Option<String> {
 /// File name of the application binary inside the install folder.
 ///
 /// The Virtux Desk packaging keeps the binary file named
-/// `rustdesk.exe` (branding/BRANDING.md), while the install
+/// `virtuxdesk.exe` (branding/BRANDING.md), while the install
 /// identifier ([`crate::get_app_name`]) is `VirtuxDesk`. The
 /// identifier names the service, the registry keys and the
 /// config folders; it is not the file name. Every on-disk
@@ -1452,7 +1452,7 @@ fn get_reg_of_hkcr(subkey: &str, name: &str) -> Option<String> {
 /// exist. Windows file and image matching is case-insensitive,
 /// so this also covers copies installed as `RustDesk.exe` by
 /// the MSI route.
-const APP_EXE_FILE_NAME: &str = "rustdesk.exe";
+const APP_EXE_FILE_NAME: &str = "virtuxdesk.exe";
 
 pub fn get_install_info() -> (String, String, String, String) {
     let info = get_install_info_with_subkey(get_valid_subkey());
@@ -4494,7 +4494,7 @@ pub fn is_x64() -> bool {
 }
 
 pub fn try_kill_rustdesk_main_window_process() -> ResultType<()> {
-    // Kill rustdesk.exe without extra arg, should only be called by --server
+    // Kill virtuxdesk.exe without extra arg, should only be called by --server
     // We can find the exact process which occupies the ipc, see more from https://github.com/winsiderss/systeminformer
     let app_name = crate::get_app_name().to_lowercase();
     log::info!("try kill main window process");
