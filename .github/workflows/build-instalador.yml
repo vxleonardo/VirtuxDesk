@@ -10,18 +10,18 @@ name: Build Instalador (Inno Setup)
 # Windows por versao - o .exe portatil (empacotador proprio do
 # RustDesk, sem formato confiavel de extracao) e o .msi (WiX). O .msi
 # e gerado pelo flutter-build.yml a partir da pasta solta do app
-# (./rustdesk, com rustdesk.exe, librustdesk.dll e data\), entao a
+# (./virtuxdesk, com virtuxdesk.exe, libvirtuxdesk.dll e data\), entao a
 # instalacao administrativa dele (msiexec /a) devolve essa mesma
 # arvore de arquivos: e dela que o pacote-final e montado. Os nomes
 # de asset seguem o padrao da release publicada da master
-# (rustdesk-1.5.5-x86_64.msi); o download usa curinga pra nao
+# (virtuxdesk-1.5.5-x86_64.msi); o download usa curinga pra nao
 # depender da versao.
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Tag da release com os binarios do app (asset rustdesk-*-x86_64.msi)"
+        description: "Tag da release com os binarios do app (asset virtuxdesk-*-x86_64.msi)"
         required: true
         type: string
       setup_tag:
@@ -63,25 +63,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force -Path binarios | Out-Null
-          gh release download "${{ inputs.release_tag }}" --pattern "rustdesk-*-x86_64.msi" --dir binarios
+          gh release download "${{ inputs.release_tag }}" --pattern "virtuxdesk-*-x86_64.msi" --dir binarios
           if ($LASTEXITCODE -ne 0) { throw "gh release download falhou pra release '${{ inputs.release_tag }}'." }
-          $msi = Get-ChildItem binarios -Filter "rustdesk-*-x86_64.msi" | Select-Object -First 1
-          if (-not $msi) { throw "Nenhum asset rustdesk-*-x86_64.msi na release '${{ inputs.release_tag }}'." }
+          $msi = Get-ChildItem binarios -Filter "virtuxdesk-*-x86_64.msi" | Select-Object -First 1
+          if (-not $msi) { throw "Nenhum asset virtuxdesk-*-x86_64.msi na release '${{ inputs.release_tag }}'." }
           Write-Host "MSI baixado: $($msi.FullName)"
 
       - name: Montar o pacote-final a partir do MSI
         shell: pwsh
         run: |
-          $msi = Get-ChildItem binarios -Filter "rustdesk-*-x86_64.msi" | Select-Object -First 1
+          $msi = Get-ChildItem binarios -Filter "virtuxdesk-*-x86_64.msi" | Select-Object -First 1
           $extraido = Join-Path $PWD "extraido"
           $proc = Start-Process msiexec.exe -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$extraido`"" -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw "msiexec /a falhou com o codigo $($proc.ExitCode)." }
-          $exe = Get-ChildItem $extraido -Recurse -Filter "rustdesk.exe" | Select-Object -First 1
-          if (-not $exe) { throw "rustdesk.exe nao encontrado na arvore extraida do MSI." }
+          $exe = Get-ChildItem $extraido -Recurse -Filter "virtuxdesk.exe" | Select-Object -First 1
+          if (-not $exe) { throw "virtuxdesk.exe nao encontrado na arvore extraida do MSI." }
           $destino = Join-Path $PWD "pacote-final\VirtuxDesk"
           New-Item -ItemType Directory -Force -Path $destino | Out-Null
           Copy-Item -Path (Join-Path $exe.Directory.FullName "*") -Destination $destino -Recurse -Force
-          foreach ($esperado in @("rustdesk.exe", "librustdesk.dll", "data")) {
+          foreach ($esperado in @("virtuxdesk.exe", "libvirtuxdesk.dll", "data")) {
             if (-not (Test-Path (Join-Path $destino $esperado))) { throw "Pacote incompleto: '$esperado' nao esta em pacote-final\VirtuxDesk." }
           }
           Get-ChildItem $destino | Select-Object Name

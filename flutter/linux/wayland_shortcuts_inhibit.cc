@@ -259,7 +259,7 @@ void wayland_shortcuts_inhibit_register_channel(FlView* view) {
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   FlMethodChannel* channel = fl_method_channel_new(
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
-      "org.rustdesk.rustdesk/shortcuts_inhibit", FL_METHOD_CODEC(codec));
+      "org.virtuxdesk.virtuxdesk/shortcuts_inhibit", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(
       channel, on_shortcuts_inhibit_method_call, view, nullptr);
   g_object_set_data_full(G_OBJECT(view), "shortcuts-inhibit-channel", channel,

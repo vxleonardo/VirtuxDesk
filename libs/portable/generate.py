@@ -58,7 +58,7 @@ def write_package_metadata(md5_table: dict, output_folder: str, exe: str):
 
 def write_blob(md5_table: dict, output_path: str, exe: str):
     with open(output_path, "wb") as f:
-        f.write("rustdesk".encode(encoding=encoding))
+        f.write("virtuxdesk".encode(encoding=encoding))
         for path in md5_table.keys():
             (compressed_data, md5_code) = md5_table[path]
             data_length = len(compressed_data)
@@ -73,7 +73,7 @@ def write_blob(md5_table: dict, output_path: str, exe: str):
             # md5 code
             f.write(md5_code)
         # end
-        f.write("rustdesk".encode(encoding=encoding))
+        f.write("virtuxdesk".encode(encoding=encoding))
         # executable
         f.write(exe.encode(encoding='utf-8'))
     print(f"Metadata has been written to {output_path}")
@@ -106,7 +106,7 @@ if __name__ == '__main__':
     parser.add_option("-o", "--output", dest="output_folder",
                       help="the root of portable packer project, default is './'")
     parser.add_option("-e", "--executable", dest="executable",
-                      help="specify startup file in --folder, default is rustdesk.exe")
+                      help="specify startup file in --folder, default is virtuxdesk.exe")
     parser.add_option("-t", "--target", dest="target",
                       help="the target used by cargo")
     parser.add_option("-l", "--level", dest="level", type="int",
@@ -120,11 +120,11 @@ if __name__ == '__main__':
                       help="omit the executable from the blob, for a template whose "
                            "executable ships in the package instead")
     (options, args) = parser.parse_args()
-    folder = options.folder or './rustdesk'
+    folder = options.folder or './virtuxdesk'
     output_folder = os.path.abspath(options.output_folder or './')
 
     if not options.executable:
-        options.executable = 'rustdesk.exe'
+        options.executable = 'virtuxdesk.exe'
     if not options.executable.startswith(folder):
         options.executable = folder + '/' + options.executable
     # Note: the simple check `options.executable.startswith(folder)` is incorrect.

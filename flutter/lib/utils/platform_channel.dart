@@ -5,7 +5,7 @@ import 'package:flutter_hbb/common.dart';
 
 enum SystemWindowTheme { light, dark }
 
-/// The platform channel for RustDesk.
+/// The platform channel for Virtux Desk.
 class RdPlatformChannel {
   RdPlatformChannel._();
 
@@ -14,9 +14,9 @@ class RdPlatformChannel {
   static RdPlatformChannel get instance => _windowUtil;
 
   final MethodChannel _hostMethodChannel =
-      MethodChannel("org.rustdesk.rustdesk/host");
+      MethodChannel("org.virtuxdesk.virtuxdesk/host");
   final MethodChannel _shortcutsInhibitChannel =
-      MethodChannel("org.rustdesk.rustdesk/shortcuts_inhibit");
+      MethodChannel("org.virtuxdesk.virtuxdesk/shortcuts_inhibit");
 
   /// Let this sub-window inhibit compositor shortcuts on Wayland while it has
   /// focus.

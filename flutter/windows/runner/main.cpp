@@ -12,10 +12,10 @@
 #include "utils.h"
 #include "service_control.h"
 
-typedef char** (*FUNC_RUSTDESK_CORE_MAIN)(int*);
-typedef void (*FUNC_RUSTDESK_FREE_ARGS)( char**, int);
-typedef int (*FUNC_RUSTDESK_GET_APP_NAME)(wchar_t*, int);
-typedef int (*FUNC_RUSTDESK_IS_DISABLE_INSTALLATION)();
+typedef char** (*FUNC_VIRTUXDESK_CORE_MAIN)(int*);
+typedef void (*FUNC_VIRTUXDESK_FREE_ARGS)( char**, int);
+typedef int (*FUNC_VIRTUXDESK_GET_APP_NAME)(wchar_t*, int);
+typedef int (*FUNC_VIRTUXDESK_IS_DISABLE_INSTALLATION)();
 /// Note: `--server`, `--service` are already handled in [core_main.rs].
 const std::vector<std::string> parameters_white_list = {"--install", "--cm"};
 
@@ -27,21 +27,21 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (auto result = service_control::HandleCommand(command_line)) {
     return static_cast<int>(*result);
   }
-  HINSTANCE hInstance = LoadLibraryA("librustdesk.dll");
+  HINSTANCE hInstance = LoadLibraryA("libvirtuxdesk.dll");
   if (!hInstance)
   {
-    std::cout << "Failed to load librustdesk.dll." << std::endl;
+    std::cout << "Failed to load libvirtuxdesk.dll." << std::endl;
     return EXIT_FAILURE;
   }
-  FUNC_RUSTDESK_CORE_MAIN rustdesk_core_main =
-      (FUNC_RUSTDESK_CORE_MAIN)GetProcAddress(hInstance, "rustdesk_core_main_args");
-  if (!rustdesk_core_main)
+  FUNC_VIRTUXDESK_CORE_MAIN virtuxdesk_core_main =
+      (FUNC_VIRTUXDESK_CORE_MAIN)GetProcAddress(hInstance, "virtuxdesk_core_main_args");
+  if (!virtuxdesk_core_main)
   {
-    std::cout << "Failed to get rustdesk_core_main." << std::endl;
+    std::cout << "Failed to get virtuxdesk_core_main." << std::endl;
     return EXIT_FAILURE;
   }
-  FUNC_RUSTDESK_FREE_ARGS free_c_args =
-      (FUNC_RUSTDESK_FREE_ARGS)GetProcAddress(hInstance, "free_c_args");
+  FUNC_VIRTUXDESK_FREE_ARGS free_c_args =
+      (FUNC_VIRTUXDESK_FREE_ARGS)GetProcAddress(hInstance, "free_c_args");
   if (!free_c_args)
   {
     std::cout << "Failed to get free_c_args." << std::endl;
@@ -55,7 +55,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   int args_len = 0;
-  char** c_args = rustdesk_core_main(&args_len);
+  char** c_args = virtuxdesk_core_main(&args_len);
   if (!c_args)
   {
     std::string args_str = "";
@@ -67,10 +67,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   std::vector<std::string> rust_args(c_args, c_args + args_len);
   free_c_args(c_args, args_len);
-  FUNC_RUSTDESK_IS_DISABLE_INSTALLATION rustdesk_is_disable_installation =
-      (FUNC_RUSTDESK_IS_DISABLE_INSTALLATION)GetProcAddress(hInstance, "rustdesk_is_disable_installation");
+  FUNC_VIRTUXDESK_IS_DISABLE_INSTALLATION virtuxdesk_is_disable_installation =
+      (FUNC_VIRTUXDESK_IS_DISABLE_INSTALLATION)GetProcAddress(hInstance, "virtuxdesk_is_disable_installation");
   bool is_disable_installation =
-      rustdesk_is_disable_installation && rustdesk_is_disable_installation() != 0;
+      virtuxdesk_is_disable_installation && virtuxdesk_is_disable_installation() != 0;
   const auto installParam = std::string("--install");
   // Flutter reads the original process command line, not only rust_args, so
   // remove the `--install` injected by the portable wrapper here as well. This
@@ -85,13 +85,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   // Virtux Desk: fallback display name for the window titles. The
-  // running name comes from the core (get_rustdesk_app_name) below;
+  // running name comes from the core (get_virtuxdesk_app_name) below;
   // this literal only applies if that call is unavailable.
   std::wstring app_name = L"Virtux Desk";
-  FUNC_RUSTDESK_GET_APP_NAME get_rustdesk_app_name = (FUNC_RUSTDESK_GET_APP_NAME)GetProcAddress(hInstance, "get_rustdesk_app_name");
-  if (get_rustdesk_app_name) {
+  FUNC_VIRTUXDESK_GET_APP_NAME get_virtuxdesk_app_name = (FUNC_VIRTUXDESK_GET_APP_NAME)GetProcAddress(hInstance, "get_virtuxdesk_app_name");
+  if (get_virtuxdesk_app_name) {
     wchar_t app_name_buffer[512] = {0};
-    if (get_rustdesk_app_name(app_name_buffer, 512) == 0) {
+    if (get_virtuxdesk_app_name(app_name_buffer, 512) == 0) {
       app_name = std::wstring(app_name_buffer);
     }
   }

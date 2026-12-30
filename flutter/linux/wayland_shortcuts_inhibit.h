@@ -19,7 +19,7 @@
 // @param view The FlView of the sub-window
 void wayland_shortcuts_inhibit_init_for_subwindow(void* view);
 
-// Register the "org.rustdesk.rustdesk/shortcuts_inhibit" channel on a
+// Register the "org.virtuxdesk.virtuxdesk/shortcuts_inhibit" channel on a
 // sub-window's engine. Its "enable" method calls
 // wayland_shortcuts_inhibit_init_for_subwindow() for that sub-window, so only
 // the windows whose Dart side asks for it inhibit compositor shortcuts.

@@ -49,10 +49,10 @@
 #define AppNome "Virtux Desk"
 #define AppVersao "1.5.5"
 #define AppEditor "Virtux Tech"
-; O executavel do fork mantem o nome rustdesk.exe de proposito
+; O executavel do fork mantem o nome virtuxdesk.exe de proposito
 ; (ver branding/BRANDING.md): servico, scripts e a DLL do nucleo
 ; dependem desse nome. Nome de exibicao e outra coisa.
-#define AppExe "rustdesk.exe"
+#define AppExe "virtuxdesk.exe"
 
 ; Tamanho do pacote em MB: aparece na etapa de opcoes como
 ; "espaco necessario" e serve pra conferencia de espaco
@@ -353,7 +353,7 @@ end;
 
 { Desinstalacao autossuficiente (correcao de 22/12/2026):
   o desenho anterior chamava o executavel do app
-  (rustdesk.exe --uninstall-service) com espera SEM limite
+  (virtuxdesk.exe --uninstall-service) com espera SEM limite
   dentro do usUninstall. Esse caminho (a) mira o caminho e o
   nome de instalacao que o nucleo derivava - que nao eram os
   desta instalacao, (b) pode bloquear por dentro (handoff

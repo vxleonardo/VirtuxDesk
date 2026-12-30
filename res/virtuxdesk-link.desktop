@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Virtux Desk
+NoDisplay=true
+MimeType=x-scheme-handler/virtuxdesk;
+TryExec=virtuxdesk
+Exec=virtuxdesk %u
+Icon=virtuxdesk
+Terminal=false
+Type=Application
+StartupNotify=false
+StartupWMClass=virtuxdesk

@@ -7060,7 +7060,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustdesk"
+name = "virtuxdesk"
 version = "1.5.5"
 dependencies = [
  "android-wakelock",
@@ -7176,7 +7176,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustdesk-portable-packer"
+name = "virtuxdesk-portable-packer"
 version = "1.5.5"
 dependencies = [
  "brotli",
