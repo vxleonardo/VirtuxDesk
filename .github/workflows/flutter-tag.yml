@@ -28,3 +28,5 @@ jobs:
       upload-tag: ${{ github.ref_name }}
       publish-update-metadata: ${{ github.repository == 'rustdesk/rustdesk' }}
       build-apple: ${{ inputs.build_apple || false }}
+
+# registro do workflow apos a importacao do repositorio
