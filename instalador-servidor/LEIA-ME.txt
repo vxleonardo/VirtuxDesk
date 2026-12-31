@@ -1,0 +1,49 @@
+VIRTUXDESK SERVER
+=================
+
+Este pacote instala o servidor proprio do VirtuxDesk nesta maquina:
+
+- VirtuxDesk ID Server (hbbs): registra os aparelhos e faz o encontro
+  das conexoes. Portas TCP 21115, TCP/UDP 21116 e TCP 21118.
+- VirtuxDesk Relay Server (hbbr): repassa o trafego quando a conexao
+  direta nao e possivel. Portas TCP 21117 e TCP 21119.
+
+Os dois rodam como servicos do Windows e sobem sozinhos com a maquina.
+As regras de firewall dessas portas sao criadas na instalacao e
+removidas na desinstalacao.
+
+CONFIGURAR OS CLIENTES
+----------------------
+1. Abra "Status do Servidor VirtuxDesk" no menu Iniciar: ele mostra os
+   enderecos desta maquina e a CHAVE PUBLICA do servidor.
+2. Em cada VirtuxDesk (cliente), abra Configuracoes > Rede >
+   Servidor ID/Relay e preencha:
+   - Servidor de ID: o endereco desta maquina que os clientes alcancam
+     (IP da rede local, IP do Tailscale ou o endereco da VPS).
+   - Key: a chave publica mostrada no status.
+   - Servidor de Relay e Servidor da API: deixar em branco.
+3. O status do cliente tem que virar "Pronto para conexoes".
+
+ARQUIVOS IMPORTANTES (pasta bin, dentro da pasta de instalacao)
+---------------------------------------------------------------
+- id_ed25519 e id_ed25519.pub: o par de chaves do servidor. A privada
+  NUNCA sai desta maquina. Faca backup das duas: se a chave mudar,
+  todos os clientes precisam ser reconfigurados (ou a build refeita
+  com a chave nova embutida).
+- db_v2.sqlite3 (gerado na pasta de configuracao do servico): banco de
+  aparelhos registrados. Entre no backup junto com as chaves.
+
+LOGS
+----
+Pasta "logs" da instalacao (hbbs.out.log, hbbr.out.log e os .err).
+
+DESINSTALAR
+-----------
+Pelo Painel de Controle, como qualquer programa. Os servicos e as
+regras de firewall sao removidos. As chaves e o banco ficam na pasta
+de instalacao, pra uma reinstalacao reaproveitar a mesma identidade.
+
+LICENCA
+-------
+Os binarios do servidor sao do projeto rustdesk-server, sob a licenca
+AGPL-3.0 (arquivo LICENCA-AGPL.txt neste pacote).

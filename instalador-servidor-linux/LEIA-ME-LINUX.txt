@@ -1,0 +1,105 @@
+VIRTUXDESK SERVER - LINUX
+=========================
+
+Este pacote instala o servidor proprio do VirtuxDesk numa VPS Linux
+(Debian ou Ubuntu), com os binarios oficiais do rustdesk-server 1.1.16
+(licenca AGPL-3.0):
+
+- VirtuxDesk ID Server (hbbs, servico virtuxdesk-hbbs): registra os
+  aparelhos e faz o encontro das conexoes. Portas 21115/TCP e
+  21116/TCP+UDP.
+- VirtuxDesk Relay Server (hbbr, servico virtuxdesk-hbbr): repassa o
+  trafego quando a conexao direta nao e possivel. Porta 21117/TCP.
+
+As portas de websocket (21118 e 21119) ficam FECHADAS de proposito,
+conforme o checklist de seguranca do projeto: o VirtuxDesk nao tem
+cliente web, entao elas nao sao necessarias.
+
+Os dois rodam como servicos systemd, com usuario proprio (virtuxdesk)
+e reinicio automatico. O hbbs sobe com exigencia de chave: so cliente
+que tem a chave publica do servidor consegue registrar ID.
+
+PRE-REQUISITOS
+--------------
+- VPS com Debian ou Ubuntu, acesso root (ou sudo).
+- Portas 21115/TCP, 21116/TCP+UDP e 21117/TCP liberadas. O instalador
+  cria as regras no ufw ou no firewalld, se um deles existir. Se a
+  provedora da VPS tiver firewall no painel dela (a maioria tem),
+  libere as mesmas portas la tambem.
+- Recomendado: um nome DNS apontando pra VPS (exemplo:
+  desk.suaempresa.com.br). Com nome DNS, a VPS pode trocar de IP sem
+  precisar reconfigurar os clientes.
+
+COMO RODAR
+----------
+1. Copie esta pasta pra dentro da VPS.
+2. De permissao de execucao e rode como root, informando o endereco
+   publico da VPS (nome DNS preferido, ou o IP publico):
+
+   chmod +x instalar-servidor-linux.sh
+   sudo ./instalar-servidor-linux.sh desk.suaempresa.com.br
+
+   Sem o endereco, o script tenta detectar o IP publico sozinho.
+3. No fim, o instalador mostra a CHAVE PUBLICA do servidor na tela.
+   Anote: ela e o campo Key na configuracao de cada cliente.
+4. O script pode rodar de novo quando precisar: ele NAO apaga as
+   chaves nem o banco existentes.
+
+ONDE FICA CADA COISA
+--------------------
+- Binarios: /opt/virtuxdesk-server/bin (hbbs e hbbr).
+- Dados: /var/lib/virtuxdesk-server
+  - id_ed25519: chave PRIVADA do servidor. Nunca sai desta maquina.
+  - id_ed25519.pub: chave publica. E o campo Key dos clientes.
+  - db_v2.sqlite3: banco com os aparelhos registrados.
+- Servicos: virtuxdesk-hbbs e virtuxdesk-hbbr (systemd).
+
+Pra ver a chave publica de novo, a qualquer momento:
+
+  cat /var/lib/virtuxdesk-server/id_ed25519.pub
+
+BACKUP (OBRIGATORIO)
+--------------------
+Copie id_ed25519, id_ed25519.pub e db_v2.sqlite3 pro cofre da Virtux
+(gerenciador de senhas ou cofre equivalente), com acesso registrado.
+Sem esse backup, perder a VPS significa trocar a chave do servidor,
+e chave nova obriga reconfigurar todos os clientes (ou gerar build
+nova do aplicativo com a chave nova embutida).
+
+STATUS E LOGS
+-------------
+  systemctl status virtuxdesk-hbbs virtuxdesk-hbbr
+  systemctl restart virtuxdesk-hbbs virtuxdesk-hbbr
+  journalctl -u virtuxdesk-hbbs -f     (log ao vivo do ID server)
+  journalctl -u virtuxdesk-hbbr -f     (log ao vivo do relay)
+
+Os logs guardam IDs, IPs e horarios de atendimento: tratar como dado
+sensivel. Sugestao: configurar retencao de 90 dias no journald da VPS.
+
+CONFIGURAR OS CLIENTES
+----------------------
+Em cada VirtuxDesk (cliente), abra Configuracoes > Rede >
+Servidor ID/Relay e preencha:
+- Servidor de ID: o endereco publico desta VPS (nome DNS ou IP).
+- Key: a chave publica (id_ed25519.pub).
+- Servidor de Relay e Servidor da API: deixar em branco.
+O status do cliente tem que virar "Pronto para conexoes".
+
+DESINSTALAR (MANTENDO AS CHAVES)
+--------------------------------
+  sudo systemctl disable --now virtuxdesk-hbbs virtuxdesk-hbbr
+  sudo rm /etc/systemd/system/virtuxdesk-hbbs.service
+  sudo rm /etc/systemd/system/virtuxdesk-hbbr.service
+  sudo systemctl daemon-reload
+  sudo rm -rf /opt/virtuxdesk-server
+
+A pasta /var/lib/virtuxdesk-server NAO e apagada: as chaves e o banco
+ficam, pra uma reinstalacao reaproveitar a mesma identidade do
+servidor. Apague a pasta so se a intencao for aposentar o servidor
+de vez (e faca o backup antes).
+
+LICENCA
+-------
+Os binarios do servidor sao do projeto rustdesk-server, sob a licenca
+AGPL-3.0 (o texto integral acompanha o pacote do servidor Windows,
+arquivo LICENCA-AGPL.txt).
