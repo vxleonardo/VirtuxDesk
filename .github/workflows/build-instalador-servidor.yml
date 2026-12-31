@@ -1,0 +1,54 @@
+name: Build Instalador do Servidor (Inno Setup)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag da release que recebe o VirtuxDesk-Server-Setup.exe"
+        required: true
+        default: "server-setup"
+
+jobs:
+  build-server-setup:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar os binarios oficiais do servidor (rustdesk-server 1.1.16)
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/rustdesk/rustdesk-server/releases/download/1.1.16/rustdesk-server-windows-x86_64-unsigned.zip'
+          Invoke-WebRequest $url -OutFile server.zip
+          Expand-Archive server.zip -DestinationPath server-src -Force
+          New-Item -ItemType Directory -Force instalador-servidor/pacote | Out-Null
+          Copy-Item server-src/x86_64/hbbs.exe instalador-servidor/pacote/
+          Copy-Item server-src/x86_64/hbbr.exe instalador-servidor/pacote/
+          Copy-Item server-src/x86_64/rustdesk-utils.exe instalador-servidor/pacote/
+
+      - name: Baixar o NSSM (gerenciador de servicos, dominio publico)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://nssm.cc/release/nssm-2.24.zip' -OutFile nssm.zip
+          Expand-Archive nssm.zip -DestinationPath nssm-src -Force
+          Copy-Item nssm-src/nssm-2.24/win64/nssm.exe instalador-servidor/pacote/
+
+      - name: Instalar o Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Compilar o instalador do servidor
+        shell: pwsh
+        working-directory: instalador-servidor
+        run: |
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' virtuxdesk-server.iss
+          Get-ChildItem Output | Select-Object Name, Length
+
+      - name: Publicar na release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: VirtuxDesk Server Setup
+          body: "Instalador do servidor proprio do VirtuxDesk (hbbs + hbbr como servicos do Windows, marca Virtux)."
+          files: instalador-servidor/Output/VirtuxDesk-Server-Setup.exe
